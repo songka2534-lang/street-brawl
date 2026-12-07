@@ -75,6 +75,7 @@ button.on{background:linear-gradient(#f7d983,#d9a83a);color:#2a1d05;border-color
 .walkui .rot{display:flex;gap:6px}.walkui .rot button{flex:1;font-size:20px;padding:0}
 .joy{position:fixed;left:max(22px,env(safe-area-inset-left));bottom:140px;width:120px;height:120px;border-radius:50%;background:rgba(10,16,30,.35);border:2px solid rgba(255,255,255,.35);display:grid;place-items:center;touch-action:none}
 .joy i{width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.75);display:block}
+body.ingame .joy{bottom:max(24px,calc(env(safe-area-inset-bottom) + 12px))!important;left:max(28px,calc(env(safe-area-inset-left) + 16px));width:136px;height:136px;background:rgba(10,16,30,.42);z-index:8}body.ingame .joy i{width:58px;height:58px}
 @media (max-width:600px){.walkui{width:108px;padding:8px;gap:6px;top:auto;bottom:auto;top:96px;transform:none}}
 </style>
 <div id="walkui" class="walkui" hidden><span>มุมกล้อง</span><button data-z=".1">ใกล้</button><button data-z=".3" class="on">ปกติ</button><button data-z=".6">กว้าง</button><button data-z="1">ไกล</button>
@@ -1126,7 +1127,7 @@ void main(){ vec2 d = vUv - uC; vec2 da = vec2(d.x * uAsp, d.y); float r = lengt
   $('#gfxX').addEventListener('click', () => { gfx.hidden = true; });
   setQ(Q);
   const hint = $('#hint'), hideHint = () => hint.classList.add('hide'); setTimeout(hideHint, 9000);
-  const bar = $('.bar'), placeHint = () => { const b = (innerHeight - bar.getBoundingClientRect().top + 10) + 'px'; hint.style.bottom = b; $('#joy').style.bottom = b; }; placeHint(); addEventListener('resize', placeHint);
+  const bar = $('.bar'), placeHint = () => { if (document.body.classList.contains('ingame')) return; const b = (innerHeight - bar.getBoundingClientRect().top + 10) + 'px'; hint.style.bottom = b; $('#joy').style.bottom = b; }; placeHint(); addEventListener('resize', placeHint);
   $('#barT').addEventListener('click', e => { const min = bar.classList.toggle('min'); e.currentTarget.textContent = min ? 'ปุ่มควบคุม ▴' : 'ซ่อนแถบ ▾'; e.currentTarget.setAttribute('aria-expanded', String(!min)); placeHint(); });
   renderer.domElement.addEventListener('pointerdown', e => { if (walking || GAMEON) { if (e.pointerType === 'touch') touches.set(e.pointerId, [e.clientX, e.clientY]); return; } hideHint(); if (touring) stopTour(); else if (tw) { tw = null; } setCamBtn(''); });
   renderer.domElement.addEventListener('wheel', e => { if (walking || GAMEON) { WK.zt = clampZ(WK.zt + e.deltaY * .0009); return; } if (touring) stopTour(); tw = null; }, { passive: true });
