@@ -180,7 +180,7 @@ body.home .title,body.home .bar,body.home .boss,body.home .walkui,body.home #lab
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
   /* auto-update: when a newer version is deployed, reload once so the plain link always runs the latest build */
-  const APPV = '1209c';
+  const APPV = '1209d';
   try { if (/github\.io$/.test(location.hostname)) fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (!j || !j.v || j.v === APPV) return; const k = 'tv_rl_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); const u = new URL(location.href); u.searchParams.set('v', j.v); location.replace(u.toString()); }).catch(() => { }); } catch (e) { }
 
 {
@@ -1962,7 +1962,7 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
   ['gesturestart', 'gesturechange'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
   document.addEventListener('dblclick', e => { if (GAMEON) e.preventDefault(); }, { passive: false });
   function enterGame() { GAMEON = true; document.body.classList.remove('home'); POST = null; if (walking) setWalk(false); hideHeroes(); stopTour(); tw = null; controls.enabled = false; document.body.classList.add('ingame');
-    soldierMeshes().forEach(m => { m.visible = false; }); WK.th = WK.thT = 0; WK.zt = .3; joy.hidden = false; try { window.focus(); } catch (e) {} }
+    soldierMeshes().forEach(m => { m.visible = false; }); WK.th = WK.thT = 0; WK.zt = Math.min(innerWidth, innerHeight) < 520 ? .47 : .3; joy.hidden = false; try { window.focus(); } catch (e) {} }
   function exitGame() { GAMEON = false; controls.enabled = true; document.body.classList.remove('ingame'); soldierMeshes().forEach(m => { m.visible = true; }); joy.hidden = true; flyTo(VIEW.over, 1.6); setCamBtn('over'); setTimeout(openHome, 50); }
   const HOMEAPI = { enter() { document.body.classList.add('home'); if (!touring && !GAMEON) { if (walking) setWalk(false); startTour(); } },
     mapView() { document.body.classList.remove('home'); POST = null; stopTour(); flyTo(VIEW.over, 1.8); setCamBtn('over'); showCap('ชมแผนที่ · ปรับเวลา ฤดู อากาศ ได้ที่แถบล่าง · กด "กลับเมนูเกม" เพื่อกลับ', 4200); },
