@@ -23,13 +23,13 @@
    LAYOUT: canvas full bleed, title top-left, controls docked at the bottom */
 :root{color-scheme:dark;--glass:rgba(10,16,30,.74);--line:rgba(255,255,255,.16);--ink:#f5f1e6;--mut:#bcc4d6;--gold:#f2c14e;--blue:#4fb3ff;--red:#ff6a5f}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;background:#0b1220;color:var(--ink);font:16px/1.5 Kanit,"Noto Sans Thai",system-ui,sans-serif;overflow:hidden}
+html,body{margin:0;height:var(--vh,100%);background:#0b1220;color:var(--ink);font:16px/1.5 Kanit,"Noto Sans Thai",system-ui,sans-serif;overflow:hidden}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <style>
-#stage{position:fixed;inset:0}#stage html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}body.ingame{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#stage{position:fixed;top:0;left:0;right:0;height:var(--vh,100%)}body{position:fixed;inset:0;overscroll-behavior:none}#stage html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}body.ingame{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 canvas{display:block;width:100%;height:100%;touch-action:none}
 #labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}#labels.off{display:none}
 .lb{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;white-space:nowrap;will-change:transform;transition:opacity .2s}
@@ -180,7 +180,7 @@ body.home .title,body.home .bar,body.home .boss,body.home .walkui,body.home #lab
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
   /* auto-update: when a newer version is deployed, reload once so the plain link always runs the latest build */
-  const APPV = '1209y';
+  const APPV = '1209z';
   try { if (/github\.io$/.test(location.hostname)) fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (!j || !j.v || j.v === APPV) return; const k = 'tv_rl_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); const u = new URL(location.href); u.searchParams.set('v', j.v); location.replace(u.toString()); }).catch(() => { }); } catch (e) { }
 
 {
@@ -2005,6 +2005,18 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
   /* ---------- playable mode (game.js) ---------- */
   const soldierMeshes = () => [...Object.values(I), ...Object.values(IC)];
   ['gesturestart', 'gesturechange'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
+  /* iPhone: a swipe can hide Safari's bars or leave the page scrolled after the keyboard closes, and the game then
+     sits in a shorter box with a black strip below. Block page scrolling except inside real scroll panels, snap the
+     page back to the top, and size everything from the current screen height. */
+  const canScroll = el => { for (let n = el; n && n !== document.body; n = n.parentElement) { if (n.tagName === 'INPUT' || n.tagName === 'TEXTAREA' || n.tagName === 'INPUT') return true;
+    const cs = getComputedStyle(n); if (/(auto|scroll)/.test(cs.overflowY + cs.overflowX) && (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1)) return true; } return false; };
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1 || !canScroll(e.target)) e.preventDefault(); }, { passive: false });
+  const fitVH = () => { const h = Math.round(Math.max(innerHeight, window.visualViewport ? visualViewport.height : 0, document.documentElement.clientHeight || 0));
+    if (fitVH.h !== h) { fitVH.h = h; document.documentElement.style.setProperty('--vh', h + 'px'); }
+    if (scrollX || scrollY) scrollTo(0, 0); if (document.body.scrollTop) document.body.scrollTop = 0; };
+  fitVH(); addEventListener('resize', fitVH); addEventListener('orientationchange', () => { fitVH(); setTimeout(fitVH, 300); setTimeout(fitVH, 800); });
+  if (window.visualViewport) visualViewport.addEventListener('resize', fitVH); addEventListener('scroll', fitVH, { passive: true });
+  document.addEventListener('focusout', () => setTimeout(fitVH, 60)); window.fitVH = fitVH;
   document.addEventListener('dblclick', e => { if (GAMEON) e.preventDefault(); }, { passive: false });
   function enterGame() { GAMEON = true; document.body.classList.remove('home'); POST = null; resize(); if (walking) setWalk(false); hideHeroes(); stopTour(); tw = null; controls.enabled = false; document.body.classList.add('ingame');
     soldierMeshes().forEach(m => { m.visible = false; }); WK.th = WK.thT = 0; WK.zt = Math.min(innerWidth, innerHeight) < 520 ? .47 : .3; joy.hidden = false; try { window.focus(); } catch (e) {} }
@@ -2155,9 +2167,11 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
       RIG.base = gl[0].scene; RIG.SkU = SkU; RIG.ready = true; upgradeHeroes(); LDS.char = true; ldUpd();
       /* the 7 extra heroes (≈4 MB) load after the home screen is up, so the first load is as fast as before */
       RIG.xP = (async () => {
-        try { const xp = (await import('./models/rig_x1.js')).default; RIG.x = {};
-          await Promise.all([...Object.entries(xp.chars).map(async ([k, v]) => { RIG.chars[k] = (await ld.parseAsync(fromB64(v), '')).scene; }), ...Object.entries(xp.weapons).map(async ([k, v]) => { RIG.w[k] = (await ld.parseAsync(fromB64(v), '')).scene; }),
-            ...Object.entries(xp.clips).map(async ([k, v]) => { (await ld.parseAsync(fromB64(v), '')).animations.forEach(c => { if (!RIG.clips[c.name]) RIG.clips[c.name] = c; }); }), ...Object.entries(xp.x).map(async ([k, v]) => { RIG.x[k] = await ld.parseAsync(fromB64(v), ''); })]);
+        try { await new Promise(r => setTimeout(r, 1200)); const xp = (await import('./models/rig_x1.js')).default; RIG.x = {}; const nap = () => new Promise(r => setTimeout(r, 40));
+          for (const [k, v] of Object.entries(xp.chars)) { await nap(); RIG.chars[k] = (await ld.parseAsync(fromB64(v), '')).scene; }
+          for (const [k, v] of Object.entries(xp.weapons)) { await nap(); RIG.w[k] = (await ld.parseAsync(fromB64(v), '')).scene; }
+          for (const [k, v] of Object.entries(xp.clips)) { await nap(); (await ld.parseAsync(fromB64(v), '')).animations.forEach(c => { if (!RIG.clips[c.name]) RIG.clips[c.name] = c; }); }
+          for (const [k, v] of Object.entries(xp.x)) { await nap(); RIG.x[k] = await ld.parseAsync(fromB64(v), ''); }
         } catch (e) { console.warn('extra heroes failed', e); }
         RIG.xReady = true; RIG.all = true; try { upgradeHeroes(); } catch (e) { } })();
     } catch (e) { console.warn('rig load failed', e); LDS.char = true; ldUpd(); }
@@ -2191,7 +2205,7 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
     controls.target.x = Math.max(-125, Math.min(125, controls.target.x)); controls.target.z = Math.max(-125, Math.min(125, controls.target.z));
     updLabels(); updHeroBars(dt); updShop(dt);
     updShafts(t);
-    fpsN++; const now = performance.now(); if (now - fpsT > 500) { { const st = $('#stage'); if (st && (st.clientWidth !== VW || st.clientHeight !== VH)) resize(); } const fps = fpsN * 1000 / (now - fpsT); fpsN = 0; fpsT = now; fpsEl.textContent = 'FPS ' + Math.round(fps);
+    fpsN++; const now = performance.now(); if (now - fpsT > 500) { window.fitVH && fitVH(); { const st = $('#stage'); if (st && (st.clientWidth !== VW || st.clientHeight !== VH)) resize(); } const fps = fpsN * 1000 / (now - fpsT); fpsN = 0; fpsT = now; fpsEl.textContent = 'FPS ' + Math.round(fps);
       if (Q === 2 && fps < 30 && !GAMEON) { slowT += .5; if (slowT >= 3) $('#gfxWarn').hidden = false; } else slowT = 0;
       if (GAMEON || document.body.classList.contains('home')) { const tNow = now / 1000;
         if (fps < 50) { drsHi = 0; if (++drsLow >= 2 && DRS > .5) { drsCap = DRS; DRS = Math.max(.5, DRS * .85); drsLow = 0; drsT = tNow; resize(); } }
