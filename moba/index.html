@@ -180,7 +180,7 @@ body.home .title,body.home .bar,body.home .boss,body.home .walkui,body.home #lab
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
   /* auto-update: when a newer version is deployed, reload once so the plain link always runs the latest build */
-  const APPV = '1210b';
+  const APPV = '1210c';
   try { if (/github\.io$/.test(location.hostname)) fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (!j || !j.v || j.v === APPV) return; const k = 'tv_rl_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); const u = new URL(location.href); u.searchParams.set('v', j.v); location.replace(u.toString()); }).catch(() => { }); } catch (e) { }
 
 {
@@ -2033,8 +2033,9 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
     checkUpdate: () => fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (j && j.v && j.v !== APPV) { location.href = location.pathname + '?v=' + j.v; return 'new'; } return 'latest'; }).catch(() => 'offline') };
   try { if (localStorage.getItem('tv_lbl') === '0' && showL) $('#lbl').click(); } catch (e) { }
   let GAMEP = null;
+  let VFX = null;
   function ensureGame() { if (GAME) return Promise.resolve(GAME); if (GAMEP) return GAMEP;
-    GAMEP = import('./game.js?v=' + APPV).then(m => { GAME = m.createGame({ THREE, scene, camera, fx: { fxRing, fxBall, fxArrow, fxDome, fxArc, xCross, impact3, boom, fireBoom, slam, spr, dust, burst, bigHit, fxHit, scorch, debris, magicCircle, flashLight, addShake, hitStop, shockwave },
+    GAMEP = Promise.all([import('./game.js?v=' + APPV), import('./vfx3d.js?v=' + APPV).catch(e => { console.warn('vfx3d', e); return null; })]).then(([m, vm]) => { if (vm && !VFX) VFX = vm.makeVFX(THREE, scene, { flash: flashLight }); GAME = m.createGame({ THREE, scene, camera, fx: { fxRing, fxBall, fxArrow, fxDome, fxArc, xCross, impact3, boom, fireBoom, slam, spr, dust, burst, bigHit, fxHit, scorch, debris, magicCircle, flashLight, addShake, hitStop, shockwave, V: VFX },
       gy, free, slide, angLerp, waterY: WY, lanes: laneArr, FOUNT, towers: TWR, nexi: NXS, HD, HPMAX, MPMAX, MPCOST, RIG, makeRigHero, setClip, applySkin, SKINS, doCarry, SG, neutralM, std, mkBar, barMeta, removeBar, popText,
       keys, jv, WK, camFollow, now: () => clock.elapsedTime, wx: { get: () => wxMode, set: setWx, snd: () => wxSnd, setSnd: setWxSnd }, shop: () => SHOP, enter: enterGame, exit: exitGame, fxCast, fxStep, ultCinema, jungle: jungleApi, overlay: { set: f => { OVR = f; }, get renderer() { return renderer; } }, appv: APPV, home: HOMEAPI, settings: SETAPI, setDumHook: f => { DUMHOOK = f; } });  return GAME; }); GAMEP.catch(() => { GAMEP = null; }); return GAMEP; }
   function openHome() { ensureGame().then(G => G.pick()).catch(e => { console.error(e); showCap('เปิดเมนูเกมไม่สำเร็จ ลองรีเฟรชหน้า', 4000); }); }
@@ -2200,7 +2201,7 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
     clouds.rotation.y = t * .004;
     updWeather(t); try { updRain(t, dt); } catch (e) { }
     GT.sc += ((t < GT.slowUntil ? .25 : 1) - GT.sc) * Math.min(1, dt * 10); const sdt = clock.elapsedTime < (GT.freezeUntil || 0) ? 0 : dt * GT.sc; GT.t += sdt; TDT.v = sdt;
-    updBoss(dt); updRiver(t); updHero(GT.t, sdt); updT(GT.t); updWave(dt); updPops(t);
+    updBoss(dt); updRiver(t); updHero(GT.t, sdt); updT(GT.t); if (VFX) VFX.tick(sdt); updWave(dt); updPops(t);
     if (GAMEON && GAME) GAME.update(sdt, dt); else if (walking) updWalk(dt); else { stepTween(t); controls.update(); }
     controls.target.x = Math.max(-125, Math.min(125, controls.target.x)); controls.target.z = Math.max(-125, Math.min(125, controls.target.z));
     updLabels(); updHeroBars(dt); updShop(dt);

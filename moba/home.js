@@ -68,6 +68,7 @@ const CSS = `
 @media (max-width:640px) and (min-height:501px){.hm .play{left:12px;right:12px;width:auto;top:auto;bottom:96px}.hm .stage{left:0;width:100%;top:56px;bottom:560px}.hm .hinfo{left:50%;bottom:auto;top:calc(100% - 556px)}.hm .hn{font-size:20px}.hm .dock{width:calc(100vw - 16px);justify-content:space-between}.hm .dk{flex:1;width:auto;height:64px;font-size:10px}.hm .dk small,.hm .ver,.hm .logo{display:none}.hm .ib{font-size:0;gap:0;padding:0 10px}.hm .prof small{display:none}}
 `;
 const P = {
+  target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
   sw: '<path d="M14 4h6v6l-9 9H8v-3zM5 15l4 4M3 21l3-3"/>',
   net: '<circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c0-3.5 2.7-6 6-6s6 2.5 6 6M14 15c1-.7 2-1 3-1 2.8 0 5 2 5 5"/>',
   key: '<circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3M21 12v2"/>',
@@ -118,7 +119,7 @@ export function homeHTML(o) {
   <div class="logo">ASNI VALLEY</div>
   <div class="stage" data-stage></div>
   <div class="hinfo"><div class="hn">${esc(h.n)}<small>${esc(h.r)}</small></div>
-    <div class="hsw"><button class="chip gl" data-pnl="heroes"><span class="dot" style="background:#2a3a7a">${ic('hero')}</span>เปลี่ยนฮีโร่</button><button class="chip gl" data-pnl="spell"><span class="dot">${o.icon(sp.id)}</span>${esc(sp.n)}</button></div></div>
+    <div class="hsw"><button class="chip gl" data-pnl="heroes"><span class="dot" style="background:#2a3a7a">${ic('hero')}</span>เปลี่ยนฮีโร่</button><button class="chip gl" data-pnl="trial"><span class="dot" style="background:#5a3a10">${ic('target')}</span>ทดลองฮีโร่</button><button class="chip gl" data-pnl="spell"><span class="dot">${o.icon(sp.id)}</span>${esc(sp.n)}</button></div></div>
   <div class="play gl"><h2>เริ่มเกม</h2>
     <div class="gms">${[[5, '5 ต่อ 5 · 3 เลน', 'เกมเต็ม 15–20 นาที'], [3, '3 ต่อ 3 · 1 เลน', 'เล่นสั้น 8–10 นาที · ทอง/XP ×1.5']].map(([v, t, d]) => `<button class="${(o.gm || 5) === v ? 'on' : ''}" data-gm="${v}"><b>${t}</b><small>${d}</small></button>`).join('')}</div>
     <button class="mode gold" data-m="bot"><span class="mi" style="background:#8a5a1a">${ic('sw', '#fff3d1')}</span><span><b>เล่นกับบอท</b><small>${(o.gm || 5) === 3 ? '3 ต่อ 3' : '5 ต่อ 5'} · เลือกความยากบอท 3 ระดับ</small></span></button>

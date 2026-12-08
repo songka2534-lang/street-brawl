@@ -1,7 +1,7 @@
 import { ITEMS, SETS } from './shop.js?v=1210a';
 import { icon, SPELLS } from './icons.js?v=1209x';
-import { heroSelect } from './select.js?v=1209y';
-import { homeCSS, homeHTML, heroStage } from './home.js?v=1209y';
+import { heroSelect } from './select.js?v=1210c';
+import { homeCSS, homeHTML, heroStage } from './home.js?v=1210c';
 import { createSfx } from './sfx.js?v=1209v';
 /* Thunder Valley MOBA — single-player combat slice: hero, minion waves, towers, nexus, gold, items */
 const CSS = `
@@ -200,6 +200,7 @@ export function createGame(A) {
     if (src && src.kind === 'hero' && dst.kind === 'hero' && src.team !== dst.team) stt(src).dmg += d;
     if (dst.kind === 'hero' && dst.hp > 0 && (d >= dst.max * .06 || o.crit) && G.T - (dst.hurtT || -9) > 1.4) { dst.hurtT = G.T; vocal(dst, 'hurt', dst === P ? 1 : .75); }
     const show = src === P || dst === P; if (show) SFX.play(o.crit ? 'crit' : dst === P ? 'hurt' : type === 'mag' ? 'hitM' : 'hitP', dst); else if (P && src && dst.kind !== 'tower' && dst.kind !== 'nexus') SFX.play('farHit', dst, src.kind === 'hero' || dst.kind === 'hero' ? .9 : .55); if (dst.kind === 'hero') logDmg(src, dst, d, type, o); if (show) dmgPop(dst, left, type, o.crit, d - left, dst === P); netDmg(src, dst, left, type, o.crit, d - left);
+    if (G.trial && src === P && dst !== P && d > 0) G.trial.log.push([G.T, d]); if (G.trial && G.trial.god && dst === P && dst.hp <= 0) dst.hp = 1;
     if (dst.hp <= 0 && dst.kind === 'hero' && cheatDeath(dst)) { syncBar(dst, true); return d; }
     syncBar(dst, true); if (dst.hp <= 0) kill(dst, src); return d; }
   /* floating damage numbers (HOK style): colour by damage type, big shaking crits, red when you are hit */
@@ -224,6 +225,7 @@ export function createGame(A) {
       msg(u.team === 'r' ? 'ทำลายป้อมศัตรูได้!' : 'ป้อมทีมเราถูกทำลาย', u.team === 'r' ? '#ffd66a' : '#ff8a7a'); }
     else if (u.kind === 'nexus') { SFX.play('tower'); fx.fireBoom(pos(u), 2, 120, 1.2); fx.addShake(1.4); u.g.visible = false; bc({ t: 'end', w: u.team === 'r' ? 'b' : 'r', st: endStats() }); endGame(u.team === 'r'); }
     else if (u.kind === 'jungle') jgDie(u, src);
+    else if (u.dummy) { u.deadUntil = G.T + 2; u.recall = null; setAnim('Death_A', 2.4, u); if (u.ring) u.ring.visible = false; }
     else if (u.bot) botDie(u, src);
     else if (u === P) { const kb = killer(u, src); P.fxs = []; P.dash = null; const rt = respawnT(); P.deadUntil = G.T + rt; setAnim('Death_A', rt + 1); score.r++; if (kb && kb.bot) earn(kb, 300, u); assist(u, kb); bc({ t: 'kf', k: kb ? kb.id : 0, v: u.id, kn: kb ? kb.name : '', vn: u.name, vt: u.team }); killSnd(u, kb); killStat(u, kb);
       msg((kb ? 'ถูก ' + kb.name + ' กำจัด' : 'ฮีโร่ตาย') + ' · เกิดใหม่ใน ' + Math.round(rt) + ' วิ', '#ff8a7a'); cancelRecall(); try { showRecap(recapOf(P, kb), rt); } catch (e) { console.warn('recap', e); } P.dlog = []; } }
@@ -438,111 +440,134 @@ export function createGame(A) {
   const realT = (C, r) => { const t = aimT(C, r); return t && t.kind !== 'pt' ? t : pickFoe(C, r, o => o.kind !== 'nexus' || hittable(o)); };
   const ccNo = o => !o || bigU(o) || o.ccImmEnd > G.T;
   const ccTxt = (o, t, c) => { if (P && dist(o, P) < 34) A.popText(o.x, o.y + (o.bh || 4) + 1.4, o.z, t, c); };
-  const poison = (o, dps, src, dur = 3) => { if (NC() || !o || bigU(o) && o.kind !== 'jungle') return; o.burn = { dps, end: G.T + dur, t: 0, src, lbl: 'พิษ' }; o.psnEnd = G.T + dur; };
-  const silenceU = (o, dur) => { if (ccNo(o)) return; o.silEnd = Math.max(o.silEnd || 0, G.T + dur); if (o.kind === 'hero') ccTxt(o, 'ใบ้!', '#c9a2ff'); };
+  /* 3D effects (vfx3d.js): every visual of the new heroes is a real mesh — smoke puffs, glows, beams, rings */
+  const VX = fx.V, gpos = (x, z, dy = 0) => V3(x, A.gy(x, z) + dy, z), fpos = (u, dy = 0) => () => pos(u, dy), near = u => !P || dist(u, P) < 46;
+  const vfx = (f) => { try { if (VX) f(VX); } catch (e) { console.warn('vfx', e); } };
+  const poison = (o, dps, src, dur = 3) => { if (NC() || !o || bigU(o) && o.kind !== 'jungle') return; if (!(o.psnEnd > G.T) && near(o)) vfx(V => V.puff(pos(o, 1.2), '#6adf3a', { n: 4, size: .45, rise: .6, emi: .4, op: .7 })); o.burn = { dps, end: G.T + dur, t: 0, src, lbl: 'พิษ' }; o.psnEnd = G.T + dur; };
+  const silenceU = (o, dur) => { if (ccNo(o)) return; o.silEnd = Math.max(o.silEnd || 0, G.T + dur); if (o.kind === 'hero') { ccTxt(o, 'ใบ้!', '#c9a2ff'); vfx(V => V.glow(fpos(o, (o.bh || 4) + .3), '#b07cff', { size: .35, dur, hold: true, light: false, pulse: 14 })); } };
   const rootU = (o, dur) => { if (ccNo(o)) return; slowU(o, 1, dur); if (o.kind === 'hero') ccTxt(o, 'ตรึง!', '#9fe8ff'); };
-  const blindU = (o, dur) => { if (ccNo(o)) return; o.blindEnd = Math.max(o.blindEnd || 0, G.T + dur); if (o.kind === 'hero') ccTxt(o, 'ตาบอด!', '#b0b0c0'); };
+  const blindU = (o, dur) => { if (ccNo(o)) return; o.blindEnd = Math.max(o.blindEnd || 0, G.T + dur); if (o.kind === 'hero') { ccTxt(o, 'ตาบอด!', '#b0b0c0'); vfx(V => V.puff(pos(o, (o.bh || 4) - .6), '#1a0a24', { n: 4, size: .6, rise: .1, spread: .3, life: 1.6, op: .8 })); } };
   const tauntU = (o, by, dur) => { if (ccNo(o)) return; o.tauntBy = by; o.tauntEnd = G.T + dur; if (o.kind === 'hero') ccTxt(o, 'ยั่วยุ!', '#ff9a6a'); };
   const shredU = (o, k, dur) => { o.shredK = k; o.shredEnd = G.T + dur; };
   function cleanseU(u, imm = 0) { u.stunEnd = 0; u.slowEnd = 0; u.silEnd = 0; u.blindEnd = 0; u.tauntEnd = 0; u.burn = null; if (imm) u.ccImmEnd = Math.max(u.ccImmEnd || 0, G.T + imm);
-    fx.fxRing(pos(u), '#ffffff', 3.2, .35, .5); fx.spr('magic_05', pos(u, 2), { size: 4, dur: .5, tint: '#ffffff', i: 1.4 }); ccTxt(u, 'ล้าง CC', '#ffffff'); }
+    vfx(V => { V.wave(pos(u), '#ffffff', { r: 3.2, dur: .4, dust: false }); V.glow(fpos(u, 2), '#ffffff', { size: 1.3, dur: .45, I: 60 }); V.sparks(pos(u, 2), '#ffffff', { n: 10, speed: 4 }); }); ccTxt(u, 'ล้าง CC', '#ffffff'); }
   /* the skeleton warlord gets back up once every 90 s; ราชันย์อมตะ keeps everyone at 1 hp for 3 s */
   function cheatDeath(u) { if (u.undyEnd > G.T) { u.hp = 1; return true; }
-    if (u.kit === 'skwar' && G.T - (u.undT === undefined ? -999 : u.undT) > 90) { u.undT = G.T; u.hp = 1; u.invulnUntil = G.T + 1.6; u.stunEnd = G.T + 1.5; setAnim(['Skeletons_Death_Resurrect', 1.3], 1.5, u);
-      fx.spr('wispy_smoke_01', pos(u, 1), { size: 6, dur: 1.4, mono: true, tint: '#9dffb0', i: 1, grow: .6 }); ccTxt(u, 'ไม่ยอมตาย!', '#9dffb0');
-      after(1.5, () => { if (u.alive) { u.hp = Math.max(u.hp, u.max * .25); syncBar(u); fx.fxRing(pos(u), '#9dffb0', 5, .4, .5); } }); return true; }
+    if (u.kit === 'skwar' && !u.dummy && G.T - (u.undT === undefined ? -999 : u.undT) > 90) { u.undT = G.T; u.hp = 1; u.invulnUntil = G.T + 1.6; u.stunEnd = G.T + 1.5; setAnim(['Skeletons_Death_Resurrect', 1.3], 1.5, u);
+      vfx(V => { V.puff(pos(u, .3), '#7adf9a', { n: 14, size: .8, rise: 1.2, spread: 1.6, emi: .5, op: .7 }); V.pillar(pos(u), '#9dffb0', { r: 1.1, h: 7, dur: 1.4 }); }); ccTxt(u, 'ไม่ยอมตาย!', '#9dffb0');
+      after(1.5, () => { if (u.alive) { u.hp = Math.max(u.hp, u.max * .25); syncBar(u); vfx(V => { V.wave(pos(u), '#9dffb0', { r: 5, dur: .5 }); V.glow(fpos(u, 1.6), '#9dffb0', { size: 1.6, dur: .4 }); }); } }); return true; }
     return false; }
-  /* a chain / hook thrown along the facing: first enemy is pulled in and stunned */
+  /* a soul chain thrown along the facing: first enemy is pulled in and stunned */
   function hookAt(C, len, col, dmg, stunD) { const sx = C.x, sz = C.z, dx = Math.sin(C.yaw), dz = Math.cos(C.yaw); let best = null, bt = len;
     for (const o of units) { if (!enemy(o, C.team) || !hittable(o) || bigU(o) || (o.kind === 'hero' && !visible(o))) continue; const ox = o.x - sx, oz = o.z - sz, a = ox * dx + oz * dz; if (a < 0 || a > bt) continue; if (Math.abs(-ox * dz + oz * dx) < o.radius + .9) { bt = a; best = o; } }
-    const end = V3(sx + dx * bt, C.y + 1.6, sz + dz * bt), dur = Math.max(.12, bt / 40);
-    for (let k = 1; k <= 6; k++) after(dur * k / 6, () => fx.burst(V3(sx + dx * bt * k / 6, C.y + 1.6, sz + dz * bt * k / 6), col, 2, 2, .25));
-    fx.fxBall(pos(C, 1.8), end, col, dur, .38, () => { fx.impact3(end, col, .7); if (!best || !best.alive) return; deal(C, best, dmg); const px = C.x + dx * 2.2, pz = C.z + dz * 2.2;
-      if (!NC()) { if (best.kind === 'hero') moveTo(best, V3(px, 0, pz), .3, .8); else { best.x = px; best.z = pz; } } stun(best, stunD); fx.fxBall(end, pos(C, 1.8), col, .3, .3); }); }
-  function arrowRain(C, x, z, r, n, f, col = '#d9f0c0') { for (let i = 0; i < n; i++) after(.35 + i * .2, () => { for (let k = 0; k < 3; k++) { const a = R() * 6.28, rr_ = Math.sqrt(R()) * r, px = x + Math.cos(a) * rr_, pz = z + Math.sin(a) * rr_, gp = V3(px, A.gy(px, pz) + .3, pz);
-    fx.fxArrow(V3(px - 2, gp.y + 16, pz - 1), gp, col, .18, () => { fx.burst(gp, col, 3, 3, .2); aoe(C, px, pz, 1.7, f); }); } }); }
+    const end = V3(sx + dx * bt, C.y + 1.6, sz + dz * bt), dur = Math.max(.12, bt / 40), tip = { p: pos(C, 1.6) }, t0 = G.T;
+    vfx(V => { V.chain(fpos(C, 1.6), () => tip.p, col, { n: 14, dur: dur + .55 }); V.glow(() => tip.p, col, { size: .4, dur: dur + .5, light: false }); });
+    zones.push({ upd: () => { const k = Math.min(1, (G.T - t0) / dur); tip.p = V3(sx + dx * bt * k, C.y + 1.6, sz + dz * bt * k); return k >= 1; } });
+    after(dur, () => { vfx(V => { V.glow(end, col, { size: 1.1, dur: .3 }); V.sparks(end, col, { n: 10 }); }); if (!best || !best.alive) return; deal(C, best, dmg); const px = C.x + dx * 2.2, pz = C.z + dz * 2.2;
+      if (!NC()) { if (best.kind === 'hero') moveTo(best, V3(px, 0, pz), .3, .8); else { best.x = px; best.z = pz; } } stun(best, stunD); const t1 = G.T; zones.push({ upd: () => { tip.p = pos(best, 1.6); return G.T - t1 > .45; } }); }); }
+  /* glowing bolt flying to the first target on a line (stops at the first hit) */
+  function vray(C, yaw, len, col, f, o = {}) { const dx = Math.sin(yaw), dz = Math.cos(yaw); let best = null, bt = len;
+    for (const u of units) { if (!enemy(u, C.team) || !hittable(u)) continue; const ox = u.x - C.x, oz = u.z - C.z, a = ox * dx + oz * dz; if (a < 0 || a > bt) continue; if (Math.abs(-ox * dz + oz * dx) < u.radius + .6) { bt = a; best = u; } }
+    const end = V3(C.x + dx * bt, C.y + 1.8, C.z + dz * bt), dur = Math.max(.1, bt / (o.speed || 50)); vfx(V => V.orb(pos(C, 2), end, col, { dur, size: o.size || .2, arc: 0, trail: 'glow', boom: !!best }));
+    after(dur, () => { if (best && best.alive) f(best); }); }
+  /* piercing bolt along a line (hits everything it passes) */
+  function vline(C, len, w, speed, col, f, o = {}) { const dx = Math.sin(C.yaw), dz = Math.cos(C.yaw), sx = C.x, sz = C.z, a = pos(C, 1.8), b = V3(sx + dx * len, C.y + 1.8, sz + dz * len);
+    for (const u of units) { if (!enemy(u, C.team) || !hittable(u)) continue; const ox = u.x - sx, oz = u.z - sz, along = ox * dx + oz * dz; if (along < 0 || along > len || Math.abs(-ox * dz + oz * dx) > w + u.radius) continue;
+      after(along / speed, () => { if (u.alive) { f(u); vfx(V => V.sparks(pos(u, 1.8), col, { n: 8 })); } }); }
+    vfx(V => { V.orb(a, b, col, { dur: len / speed, size: o.size || .3, arc: 0, trail: 'glow', boom: false }); if (o.beam) V.beam(a, b, col, { w: .1, dur: len / speed + .25 }); }); }
+  function arrowRain(C, x, z, r, n, f, col = '#d9f0c0') { for (let i = 0; i < n; i++) after(.35 + i * .2, () => { for (let k = 0; k < 3; k++) { const a = R() * 6.28, rr_ = Math.sqrt(R()) * r, px = x + Math.cos(a) * rr_, pz = z + Math.sin(a) * rr_, gp = gpos(px, pz, .1);
+    vfx(V => V.orb(V3(px - 2, gp.y + 14, pz - 1), gp, col, { dur: .22, size: .13, arc: 0, trail: 'glow', boom: false })); after(.22, () => { vfx(V => { V.puff(gp, '#5adf3a', { n: 2, size: .4, rise: .4, emi: .4, op: .7 }); V.sparks(gp, col, { n: 3, speed: 3 }); }); aoe(C, px, pz, 1.7, f); }); } }); }
   const coneHit = (C, r, ang, f) => inFront(C, r, ang).forEach(f);
+  const hitFx = (o, col, big) => vfx(V => { V.sparks(pos(o, 1.8), col, { n: big ? 14 : 7, speed: big ? 7 : 5 }); if (big) V.glow(pos(o, 1.8), col, { size: 1.4, dur: .3, I: 70 }); });
+  const nearest = (C, r, filt) => units.filter(o => enemy(o, C.team) && hittable(o) && dist(o, C) < r && (o.kind !== 'hero' || visible(o)) && (!filt || filt(o))).sort((a, b) => (a.kind === 'hero' ? 0 : 1) - (b.kind === 'hero' ? 0 : 1) || dist(a, C) - dist(b, C));
+  const SKG = '#9dffb0', PSN = '#7dff5a', PUR = '#b07cff', ROSE = '#ff7ad0', BLOOD = '#ff3a5a', FIRE = '#ff8a2a';
   SK.skwar = [
-    C => { const { to } = tgtPt(C, 7, 7), sx = C.x, sz = C.z, hit = new Set(); moveTo(C, to, .3); fx.spr('impact_white', pos(C, 1.6), { size: 3, dur: .3, tint: '#cfe0ff' });
-      after(.3, () => { segHit(C, sx, sz, C.x, C.z, 1.8, o => { deal(C, o, 120 + .6 * C.atk); stun(o, .8); fx.impact3(pos(o, 2), '#cfe0ff', .8); }, hit); fx.dust(pos(C), 3, 2.5); shk(C, .3); }); },
-    C => { const c = pos(C); fx.spr('wavy_purple', c, { ground: true, size: 13, dur: .8, tint: '#9dffb0', i: 1.2, grow: .4 }); fx.fxRing(c, '#9dffb0', 6.5, .45, .45); fx.spr('wispy_smoke_01', pos(C, 2.5), { size: 7, dur: .8, mono: true, tint: '#7adf9a', i: .9, grow: .8 });
-      aoe(C, C.x, C.z, 6, o => { deal(C, o, 80 + .3 * C.atk, 'mag'); slowU(o, .4, 3); o.weakEnd = G.T + 3; }); },
-    C => { const { to } = tgtPt(C, 9, 6); C.invulnUntil = Math.max(C.invulnUntil || 0, G.T + .5); moveTo(C, to, .55, 5);
-      after(.55, () => { const g = pos(C); fx.slam(g, '#9dffb0', 5, P && dist(C, P) < 24 ? .8 : 0); fx.shockwave(g, 1); fx.spr('fire_ring', g, { ground: true, size: 10, dur: .7, tint: '#7dff9a', i: 1.5 }); fx.spr('wispy_smoke_01', pos(C, 1.5), { size: 8, dur: .9, mono: true, tint: '#9dffb0', i: 1, grow: .7 });
+    C => { const { to } = tgtPt(C, 7, 7), sx = C.x, sz = C.z, hit = new Set(); moveTo(C, to, .3); vfx(V => { V.puff(pos(C), '#8a9a8a', { n: 6, size: .6, rise: .4 }); V.glow(fpos(C, 1.6), '#cfe0ff', { size: .8, dur: .3, light: false }); });
+      after(.3, () => { segHit(C, sx, sz, C.x, C.z, 1.8, o => { deal(C, o, 120 + .6 * C.atk); stun(o, .8); hitFx(o, '#cfe0ff', true); }, hit); vfx(V => { V.wave(pos(C), SKG, { r: 3.5, dur: .4 }); V.glow(fwd(C, 1.5), '#ffffff', { size: 1.2, dur: .25 }); }); shk(C, .3); }); },
+    C => { const c = pos(C); vfx(V => { V.wave(c, SKG, { r: 6.5, dur: .6, dc: '#5a7a60' }); V.after(.1, () => V.wave(c, '#ffffff', { r: 5.5, dur: .5, dust: false })); V.puff(pos(C, 2.2), '#7adf9a', { n: 14, size: .9, rise: 1, spread: 2.5, op: .6, emi: .4 }); V.glow(fpos(C, 2.2), SKG, { size: 1.2, dur: .5 }); });
+      aoe(C, C.x, C.z, 6, o => { deal(C, o, 80 + .3 * C.atk, 'mag'); slowU(o, .4, 3); o.weakEnd = G.T + 3; vfx(V => V.puff(pos(o, .4), '#7adf9a', { n: 3, size: .5, rise: .3, emi: .5 })); }); },
+    C => { const { to } = tgtPt(C, 9, 6); C.invulnUntil = Math.max(C.invulnUntil || 0, G.T + .5); moveTo(C, to, .55, 5); vfx(V => V.puff(pos(C), '#8a9a8a', { n: 5, size: .6 }));
+      after(.55, () => { const g = pos(C); fx.addShake(P && dist(C, P) < 24 ? .8 : 0); vfx(V => { V.wave(g, SKG, { r: 5, dur: .6 }); V.pillar(g, SKG, { r: 1.3, h: 6, dur: .6, I: 120 }); V.debris(g, '#8a8070', { n: 12 }); V.puff(g, '#7a8a7a', { n: 14, size: 1, rise: 1.2, spread: 3 }); });
         aoe(C, C.x, C.z, 4.5, o => { deal(C, o, 260 + 1 * C.atk); knockUp(o, 1); }); (C === P) && fx.hitStop(80); }); },
-    C => { tgtPt(C, 11, 11); hookAt(C, 11, '#9dffb0', 130 + .6 * C.atk, 1); },
-    C => { cleanseU(C, 1); C.undyEnd = G.T + 3; C.vampEnd = G.T + 5; fx.spr('vortex', pos(C, 1.8), { size: 6, dur: 3, loop: 3, follow: () => pos(C, 1.8), tint: '#9dffb0', i: 1.2, fadeOut: .3 });
-      fx.spr('fire_ring', pos(C), { ground: true, size: 7, dur: 3, loop: 2, follow: () => pos(C, .1), tint: '#7dff9a', i: 1.3, fadeOut: .3 }); ccTxt(C, 'ราชันย์อมตะ!', '#9dffb0'); shk(C, .4); } ];
+    C => { tgtPt(C, 11, 11); hookAt(C, 11, SKG, 130 + .6 * C.atk, 1); },
+    C => { cleanseU(C, 1); C.undyEnd = G.T + 3; C.vampEnd = G.T + 5; vfx(V => { V.pillar(pos(C), '#ffffff', { r: 1.4, h: 9, dur: .7, I: 120 }); V.shell(fpos(C), SKG, { r: 1.8, dur: 3 }); V.swirl(fpos(C), SKG, { n: 4, r: 1.6, dur: 3, h: 1.4, size: .25 }); V.puff(pos(C), '#7adf9a', { n: 12, size: .8, rise: 1.5, emi: .5, op: .6 }); });
+      ccTxt(C, 'ราชันย์อมตะ!', SKG); shk(C, .4); } ];
   SK.skmage = [
-    C => { const { to } = tgtPt(C, 12, 9), x = to.x, z = to.z, g = V3(x, A.gy(x, z), z); const b = fx.fxBall(pos(C, 2.4), V3(x, g.y + 1, z), '#7dff6a', .45, .6, () => { fx.boom(g, '#6adf4a', 3); fx.spr('smoke_04', g, { ground: true, size: 7, dur: 3, mono: true, tint: '#5adf3a', i: .9, fadeOut: .5 });
-        aoe(C, x, z, 2.8, o => { deal(C, o, 150 + .6 * C.ap, 'mag'); poison(o, 28 + .12 * C.ap, C); }); for (let n = 1; n <= 6; n++) after(n * .5, () => aoe(C, x, z, 2.5, o => { deal(C, o, 20 + .08 * C.ap, 'mag', { lbl: 'แอ่งพิษ' }); })); });
-      if (b && b.position) fx.spr('star_06', b.position, { size: 2.2, dur: .45, follow: () => b.position, tint: '#b8ff9a', spin: 8, i: 1.3 }); },
-    C => { const { to } = tgtPt(C, 11, 7), x = to.x, z = to.z, g = V3(x, A.gy(x, z), z); fx.magicCircle(() => g, { dur: 1.4, size: 8.5, col: '#b07cff', i: 1.4, drawIn: .25, fadeOut: .35 });
-      after(.4, () => { fx.spr('wavy_purple', g, { ground: true, size: 9, dur: .7, i: 1.4 }); aoe(C, x, z, 4, o => { deal(C, o, 120 + .5 * C.ap, 'mag'); silenceU(o, 1.5); poison(o, 20 + .08 * C.ap, C); }); }); },
-    C => { const { to } = tgtPt(C, 12, 8), x = to.x, z = to.z, g = V3(x, A.gy(x, z), z); fx.magicCircle(() => g, { dur: 2, size: 14, col: '#6a2a8a', i: 1.5, drawIn: .3, fadeOut: .4, spinMul: -1 });
-      for (let k = 0; k < 14; k++) after(.35 + k * .03, () => { const a = R() * 6.28, r = Math.sqrt(R()) * 6, p = V3(x + Math.cos(a) * r, 0, z + Math.sin(a) * r); p.y = A.gy(p.x, p.z) + .8; fx.spr('wispy_smoke_01', p, { size: 2.6, dur: 1.5, mono: true, tint: '#3a1a4a', i: 1, grow: .4 }); fx.burst(p, '#b07cff', 3, 4, .3); });
+    C => { const { to } = tgtPt(C, 12, 9), x = to.x, z = to.z, g = gpos(x, z), dur = .45; vfx(V => V.orb(pos(C, 2.4), V3(x, g.y + 1, z), PSN, { dur, size: .42, trail: 'smoke', smoke: '#4a8a2a' }));
+      after(dur, () => { vfx(V => { V.pool(V3(x, g.y + .02, z), '#4adf2a', { r: 2.8, dur: 3 }); V.puff(V3(x, g.y + .2, z), '#5adf3a', { n: 10, size: .8, emi: .4, op: .7 }); V.glow(V3(x, g.y + 1, z), PSN, { size: 1.6, dur: .3, I: 70 }); });
+        aoe(C, x, z, 2.8, o => { deal(C, o, 150 + .6 * C.ap, 'mag'); poison(o, 28 + .12 * C.ap, C); }); for (let n = 1; n <= 6; n++) after(n * .5, () => aoe(C, x, z, 2.5, o => { deal(C, o, 20 + .08 * C.ap, 'mag', { lbl: 'แอ่งพิษ' }); })); }); },
+    C => { const { to } = tgtPt(C, 11, 7), x = to.x, z = to.z, g = gpos(x, z); vfx(V => { V.wave(g, PUR, { r: 4, dur: 1, dust: false }); V.pillar(g, PUR, { r: 3.6, h: 3, dur: 1.2, I: 80 }); });
+      after(.4, () => { vfx(V => V.puff(V3(x, g.y + .3, z), '#6a3a8a', { n: 10, size: .7, rise: .8, spread: 2.5, op: .6, emi: .3 })); aoe(C, x, z, 4, o => { deal(C, o, 120 + .5 * C.ap, 'mag'); silenceU(o, 1.5); poison(o, 20 + .08 * C.ap, C); }); }); },
+    C => { const { to } = tgtPt(C, 12, 8), x = to.x, z = to.z, g = gpos(x, z); vfx(V => { V.claws(g, '#6a2a8a', { r: 6, n: 18, dur: 1.8 }); V.puff(g, '#4a2a5a', { n: 18, size: 1, rise: .5, spread: 4, op: .6, r: 3 }); });
       after(.5, () => { shk(C, .5); aoe(C, x, z, 6.5, o => { deal(C, o, 280 + 1 * C.ap, 'mag'); rootU(o, 1.5); poison(o, 25 + .1 * C.ap, C); }); }); },
-    C => { const t = realT(C, 9); if (!t) return false; face(C, pos(t));
-      for (let n = 0; n < 8; n++) after(n * .25, () => { if (!C.alive || !t.alive || dist(C, t) > 12) return; const d = deal(C, t, 35 + .18 * C.ap, 'mag', { lbl: 'ดูดชีวา' }); if (d) heal(C, d * .8, true); poison(t, 15 + .06 * C.ap, C); fx.fxBall(pos(t, 2), pos(C, 2.2), '#7dff6a', .22, .3); }); },
-    C => { const souls = []; for (let k = 0; k < 6; k++) { const ph = k / 6 * 6.28, f = () => { const t = G.T * 4 + ph; return V3(C.x + Math.cos(t) * 2.6, C.y + 2.4 + Math.sin(t * 2) * .3, C.z + Math.sin(t) * 2.6); }; souls.push(f); fx.spr('wispy_smoke_01', f(), { size: 1.8, dur: 1.5, follow: f, mono: true, tint: '#9dffb0', i: 1.3 }); }
-      after(1.5, () => { const foes = units.filter(o => enemy(o, C.team) && hittable(o) && dist(o, C) < 12 && (o.kind !== 'hero' || visible(o))).sort((a, b) => (a.kind === 'hero' ? 0 : 1) - (b.kind === 'hero' ? 0 : 1) || dist(a, C) - dist(b, C));
-        souls.forEach((f, k) => { const t = foes.length ? foes[k % foes.length] : null; if (!t) return; fx.fxBall(f(), pos(t, 2), '#9dffb0', .35, .4, () => { if (t.alive) { deal(C, t, 120 + .45 * C.ap, 'mag'); poison(t, 20 + .08 * C.ap, C); fx.burst(pos(t, 2), '#9dffb0', 6, 6, .3); } }); }); }); } ];
+    C => { const t = realT(C, 9); if (!t) return false; face(C, pos(t)); vfx(V => { V.beam(fpos(C, 1.8), fpos(t, 1.6), PSN, { w: .3, dur: 2, hold: true }); V.glow(fpos(C, 1.8), PSN, { size: .7, dur: 2, hold: true, pulse: 30 }); });
+      for (let n = 0; n < 8; n++) after(n * .25, () => { if (!C.alive || !t.alive || dist(C, t) > 12) return; const d = deal(C, t, 35 + .18 * C.ap, 'mag', { lbl: 'ดูดชีวา' }); if (d) heal(C, d * .8, true); poison(t, 15 + .06 * C.ap, C); vfx(V => V.orb(pos(t, 1.6), fpos(C, 1.8), '#c8ff9a', { dur: .3, size: .18, arc: .4, boom: false })); }); },
+    C => { let souls = []; vfx(V => { souls = V.swirl(fpos(C), '#b8ff9a', { n: 6, r: 2.6, dur: 1.5, h: 2.4, size: .35 }); });
+      after(1.5, () => { const foes = nearest(C, 12); souls.forEach((f, k) => { const t = foes.length ? foes[k % foes.length] : null; if (!t) return; vfx(V => V.orb(f(), fpos(t, 1.8), '#b8ff9a', { dur: .35, size: .3, arc: .5, trail: 'smoke', smoke: '#9adf7a' }));
+        after(.35, () => { if (t.alive) { deal(C, t, 120 + .45 * C.ap, 'mag'); poison(t, 20 + .08 * C.ap, C); } }); }); }); } ];
   SK.skrogue = [
-    C => { const { to } = tgtPt(C, 7, 7), sx = C.x, sz = C.z; moveTo(C, to, .22); fx.spr('slash_02', pos(C, 1.8), { size: 4, dur: .25, rot: -C.yaw, tint: '#ff8ad8', i: 1.3 });
-      after(.22, () => segHit(C, sx, sz, C.x, C.z, 1.4, o => { deal(C, o, 150 + .8 * C.atk); fx.xCross ? fx.xCross(pos(o, 2), '#ff8ad8', .7) : fx.impact3(pos(o, 2), '#ff8ad8', .7); }, new Set())); },
-    C => { C.invisUntil = G.T + 2; C.spdK = .4; C.spdEnd = G.T + 2; fx.spr('smoke_04', pos(C, 1.2), { size: 7, dur: 1, mono: true, tint: '#5a4a6a', i: .9, grow: 1, fadeOut: .5 }); },
-    C => { const t = realT(C, 8); if (!t || t.kind === 'pt' || bigU(t)) return false; face(C, pos(t)); fx.spr('star_06', pos(t, 4.8), { size: 2.4, dur: 2.5, follow: () => pos(t, 4.8), tint: '#ff3a5a', i: 1.5, spin: 3 });
-      after(2.5, () => { if (!t.alive) return; const miss = 1 - t.hp / t.max; deal(C, t, (200 + .8 * C.atk) * (1 + miss * 1.5)); fx.bigHit(pos(t, 2), '#ff3a5a', .8, 50, .35); fx.spr('slash_03', pos(t, 2), { size: 6, dur: .3, tint: '#ff6a8a', i: 1.6 }); shk(C, .4); }); },
-    C => { tgtPt(C, 11, 10); for (const k of [-1, 0, 1]) { const yaw = C.yaw + k * .22; ray(C, yaw, 11, o => { deal(C, o, 90 + .6 * C.atk); poison(o, 18 + .12 * C.atk, C); slowU(o, .3, 2); }, '#cfd6e0'); } },
+    C => { const { to } = tgtPt(C, 7, 7), sx = C.x, sz = C.z; moveTo(C, to, .22); vfx(V => { V.puff(pos(C), '#6a5a7a', { n: 6, size: .5, rise: .3 }); V.after(.08, () => V.slash(fpos(C, 1.5), C.yaw, ROSE, { r: 1.8, arc: 1.4, tilt: .3 })); });
+      after(.22, () => segHit(C, sx, sz, C.x, C.z, 1.4, o => { deal(C, o, 150 + .8 * C.atk); hitFx(o, ROSE); }, new Set())); },
+    C => { C.invisUntil = G.T + 2; C.spdK = .4; C.spdEnd = G.T + 2; vfx(V => V.puff(pos(C, .6), '#4a3a5a', { n: 18, size: 1, rise: 1, spread: 2, op: .8 })); after(2, () => vfx(V => V.puff(pos(C, .6), '#4a3a5a', { n: 6, size: .6 }))); },
+    C => { const t = realT(C, 8); if (!t || bigU(t)) return false; face(C, pos(t)); vfx(V => { V.glow(fpos(t, (t.bh || 4) + .6), BLOOD, { size: .5, dur: 2.5, hold: true, pulse: 20, light: false }); V.swirl(fpos(t), BLOOD, { n: 3, r: .9, dur: 2.5, h: (t.bh || 4) * .6, size: .15 }); });
+      after(2.5, () => { if (!t.alive) return; const miss = 1 - t.hp / t.max; deal(C, t, (200 + .8 * C.atk) * (1 + miss * 1.5)); vfx(V => { const p = pos(t, 1.8); V.glow(p, BLOOD, { size: 2.2, dur: .35, I: 90 }); V.slash(p, 0, '#ff8aa0', { r: 1.6, arc: 3, tilt: 1 }); V.slash(p, 1.6, '#ffffff', { r: 1.6, arc: 3, tilt: -1 }); V.sparks(p, BLOOD, { n: 18, speed: 7 }); }); shk(C, .4); }); },
+    C => { tgtPt(C, 11, 10); for (const k of [-1, 0, 1]) { const yaw = C.yaw + k * .22; vray(C, yaw, 11, PSN, o => { deal(C, o, 90 + .6 * C.atk); poison(o, 18 + .12 * C.atk, C); slowU(o, .3, 2); }, { size: .16 }); } },
     C => { const hit = new Set(); C.invulnUntil = Math.max(C.invulnUntil || 0, G.T + 1.1);
-      for (let n = 0; n < 4; n++) after(n * .24, () => { if (!C.alive) return; const t = units.filter(o => enemy(o, C.team) && hittable(o) && !hit.has(o) && dist(o, C) < 9 && (o.kind !== 'hero' || visible(o))).sort((a, b) => (a.kind === 'hero' ? 0 : 1) - (b.kind === 'hero' ? 0 : 1) || dist(a, C) - dist(b, C))[0]; if (!t) return; hit.add(t);
-        const a = Math.atan2(C.x - t.x, C.z - t.z), px = t.x - Math.sin(a) * 1.3, pz = t.z - Math.cos(a) * 1.3; fx.spr('smoke_04', pos(C, 1.2), { size: 3, dur: .35, mono: true, tint: '#6a4a8a' }); if (!NC() && A.free(px, pz)) { C.x = px; C.z = pz; } face(C, pos(t));
-        deal(C, t, 140 + .7 * C.atk); fx.spr('slash_0' + (1 + n % 4), pos(t, 2), { size: 5, dur: .25, rot: R() * 6, tint: '#d6b0ff', i: 1.5 }); (C === P) && fx.hitStop(35); }); } ];
+      for (let n = 0; n < 4; n++) after(n * .24, () => { if (!C.alive) return; const t = nearest(C, 9, o => !hit.has(o))[0]; if (!t) return; hit.add(t);
+        const a = Math.atan2(C.x - t.x, C.z - t.z), px = t.x - Math.sin(a) * 1.3, pz = t.z - Math.cos(a) * 1.3; vfx(V => V.puff(pos(C, 1), '#4a3a5a', { n: 5, size: .6, rise: .3 })); if (!NC() && A.free(px, pz)) { C.x = px; C.z = pz; } face(C, pos(t));
+        deal(C, t, 140 + .7 * C.atk); vfx(V => { V.slash(pos(t, 1.5), R() * 6, n % 2 ? '#ffffff' : ROSE, { r: 1.5, arc: 2.6, tilt: R() * 2 - 1 }); V.sparks(pos(t, 1.6), ROSE, { n: 8 }); }); (C === P) && fx.hitStop(35); }); } ];
   SK.skxbow = [
-    C => { tgtPt(C, 16, 16); line(C, 16, 1.2, 40, o => { deal(C, o, 170 + .9 * C.atk); shredU(o, .25, 4); }, '#e8e0c8', 'arrow'); },
-    C => { const sx = C.x, sz = C.z, back = V3(C.x - Math.sin(C.yaw) * 6, 0, C.z - Math.cos(C.yaw) * 6); moveTo(C, back, .35); const g = V3(sx, A.gy(sx, sz) + .4, sz); fx.spr('star_06', g, { size: 1.6, dur: .8, tint: '#ffe08a', i: 1.4 });
-      after(.8, () => { fx.boom(g, '#ffe0b0', 3); fx.debris && fx.debris(g, 6); aoe(C, sx, sz, 3, o => { deal(C, o, 120 + .5 * C.atk); slowU(o, .3, 1.5); }); }); },
-    C => { const { to } = tgtPt(C, 13, 9), x = to.x, z = to.z, g = V3(x, A.gy(x, z), z); fx.magicCircle(() => g, { dur: 2.6, size: 11, col: '#7dff6a', i: 1.1, drawIn: .25, fadeOut: .3 });
+    C => { tgtPt(C, 16, 16); vline(C, 16, 1.2, 40, '#ffe8b0', o => { deal(C, o, 170 + .9 * C.atk); shredU(o, .25, 4); }, { size: .22, beam: true }); },
+    C => { const sx = C.x, sz = C.z, back = V3(C.x - Math.sin(C.yaw) * 6, 0, C.z - Math.cos(C.yaw) * 6); moveTo(C, back, .35); const g = gpos(sx, sz); vfx(V => { V.puff(pos(C), '#8a8070', { n: 5, size: .5 }); V.glow(V3(g.x, g.y + .4, g.z), '#ffe08a', { size: .35, dur: .8, hold: true, pulse: 40, light: false }); });
+      after(.8, () => { vfx(V => { V.glow(V3(g.x, g.y + .8, g.z), '#fff0c0', { size: 2.4, dur: .35, I: 100 }); V.debris(g, '#efe6c8', { n: 14, bone: true }); V.puff(g, '#8a8070', { n: 12, size: .9 }); V.wave(g, '#ffe0b0', { r: 3, dur: .4 }); }); aoe(C, sx, sz, 3, o => { deal(C, o, 120 + .5 * C.atk); slowU(o, .3, 1.5); }); }); },
+    C => { const { to } = tgtPt(C, 13, 9), x = to.x, z = to.z, g = gpos(x, z); vfx(V => V.wave(g, PSN, { r: 5, dur: 2.4, dust: false }));
       arrowRain(C, x, z, 5, 10, o => { deal(C, o, 40 + .3 * C.atk); poison(o, 15 + .1 * C.atk, C); }, '#b8ff9a'); },
-    C => { tgtPt(C, 14, 14); ray(C, C.yaw, 14, o => { deal(C, o, 130 + .6 * C.atk); rootU(o, 1.2); fx.spr('electric_ring', pos(o), { ground: true, size: 3, dur: 1.2, tint: '#e8e0c8', mono: true, i: 1.3 }); }, '#e8e0c8'); },
-    C => { for (let n = 0; n < 10; n++) after(n * .3, () => { if (!C.alive) return; const t = units.filter(o => enemy(o, C.team) && hittable(o) && dist(o, C) < 13 && (o.kind !== 'hero' || visible(o))).sort((a, b) => (a.kind === 'hero' ? 0 : 1) - (b.kind === 'hero' ? 0 : 1) || dist(a, C) - dist(b, C))[0]; if (!t) return;
-        face(C, pos(t)); fx.fxArrow(pos(C, 2.2), pos(t, 2), '#ff9a3a', Math.max(.1, dist(C, t) / 60), () => { if (t.alive) { deal(C, t, 40 + .55 * C.atk); burn(t, 20 + .1 * C.atk, C); fx.spr('fire_point', pos(t, 1.6), { size: 2, dur: .4 }); } }); if (n % 3 === 0) setAnim(['Ranged_2H_Shoot', 2.2], .25, C); }); } ];
+    C => { tgtPt(C, 14, 14); vray(C, C.yaw, 14, '#cfe8ff', o => { deal(C, o, 130 + .6 * C.atk); rootU(o, 1.2); vfx(V => { const p0 = pos(o); for (const a of [.8, 2.9, 4.9]) V.chain(fpos(o, .4), V3(p0.x + Math.cos(a) * 1.5, p0.y, p0.z + Math.sin(a) * 1.5), '#cfe8ff', { n: 7, dur: 1.2 }); V.wave(p0, '#cfe8ff', { r: 1.6, dur: .6, dust: false }); }); }, { size: .22 }); },
+    C => { for (let n = 0; n < 10; n++) after(n * .3, () => { if (!C.alive) return; const t = nearest(C, 13)[0]; if (!t) return;
+        face(C, pos(t)); const dur = Math.max(.1, dist(C, t) / 60); vfx(V => V.orb(pos(C, 2.2), fpos(t, 1.8), FIRE, { dur, size: .22, arc: .2, trail: 'smoke', smoke: '#5a3a2a' }));
+        after(dur, () => { if (t.alive) { deal(C, t, 40 + .55 * C.atk); burn(t, 20 + .1 * C.atk, C); vfx(V => V.puff(pos(t, 1.6), FIRE, { n: 2, size: .4, glow: true })); } }); if (n % 3 === 0) setAnim(['Ranged_2H_Shoot', 2.2], .25, C); }); } ];
   SK.slime = [
-    C => { const { to } = tgtPt(C, 8, 6); moveTo(C, to, .5, 4); after(.5, () => { const g = pos(C); fx.slam(g, '#7dff6a', 3.5, P && dist(C, P) < 24 ? .5 : 0); fx.spr('smoke_04', g, { ground: true, size: 7, dur: .7, mono: true, tint: '#7dff6a', i: 1 });
+    C => { const { to } = tgtPt(C, 8, 6); moveTo(C, to, .5, 4); after(.5, () => { const g = pos(C); fx.addShake(P && dist(C, P) < 24 ? .5 : 0); vfx(V => { V.wave(g, '#7dff6a', { r: 3.5, dur: .5, dc: '#6adf4a' }); V.pool(g, '#5adf3a', { r: 2.2, dur: 1.2 }); for (let k = 0; k < 10; k++) V.bubble(V3(g.x + R() * 3 - 1.5, g.y + .2, g.z + R() * 3 - 1.5), '#7dff6a'); });
       aoe(C, C.x, C.z, 3.5, o => { deal(C, o, 130 + .04 * C.max); stun(o, 1); }); }); },
-    C => { const { to } = tgtPt(C, 10, 7), x = to.x, z = to.z, g = V3(x, A.gy(x, z), z); fx.fxBall(pos(C, 1.5), V3(x, g.y + .5, z), '#7dff6a', .4, .7, () => { fx.spr('smoke_04', g, { ground: true, size: 9, dur: 3, mono: true, tint: '#6adf4a', i: .9, fadeOut: .5 }); aoe(C, x, z, 4, o => deal(C, o, 60 + .3 * C.atk));
-      for (let n = 0; n < 6; n++) after(n * .5, () => aoe(C, x, z, 4, o => slowU(o, .5, .6))); }); },
-    C => { const t = units.filter(o => enemy(o, C.team) && hittable(o) && !bigU(o) && dist(o, C) < 5 + o.radius && (o.kind !== 'hero' || visible(o))).sort((a, b) => (a.kind === 'hero' ? 0 : 1) - (b.kind === 'hero' ? 0 : 1) || dist(a, C) - dist(b, C))[0]; if (!t) return false;
-      if (ccNo(t)) return false; t.swallowBy = C; t.swallowEnd = G.T + 1.5; t.stunEnd = Math.max(t.stunEnd || 0, G.T + 1.5); ccTxt(t, 'ถูกกลืน!', '#7dff6a'); fx.spr('smoke_04', pos(C, 1.2), { size: 6, dur: .5, mono: true, tint: '#7dff6a', i: 1.2 });
-      for (let n = 0; n < 6; n++) after(n * .25, () => { if (!t.alive || !C.alive) return; if (!NC()) { t.x = C.x; t.z = C.z; } deal(C, t, 30 + .02 * C.max, 'mag', { lbl: 'กลืนกิน' }); });
-      after(1.5, () => { t.swallowBy = null; if (!t.alive || !C.alive) return; const to = fwd(C, 6); if (!NC()) moveTo(t, to, .3, 2); deal(C, t, 150 + .5 * C.atk); stun(t, .5); fx.spr('smoke_04', pos(C, 1.5), { size: 5, dur: .5, mono: true, tint: '#7dff6a', i: 1.2 }); }); },
-    C => { const pud = []; for (let n = 0; n < 16; n++) after(n * .25, () => { if (!C.alive) return; const p = { x: C.x, z: C.z, t: G.T }; pud.push(p); fx.spr('smoke_04', V3(p.x, C.y + .1, p.z), { ground: true, size: 3.2, dur: 2, mono: true, tint: '#4adf2a', i: .8, fadeOut: .5 }); });
+    C => { const { to } = tgtPt(C, 10, 7), x = to.x, z = to.z, g = gpos(x, z); vfx(V => V.orb(pos(C, 1.5), V3(x, g.y + .3, z), '#7dff6a', { dur: .4, size: .5 }));
+      after(.4, () => { vfx(V => V.pool(V3(x, g.y + .02, z), '#6adf4a', { r: 3.8, dur: 3 })); aoe(C, x, z, 4, o => deal(C, o, 60 + .3 * C.atk)); for (let n = 0; n < 6; n++) after(n * .5, () => aoe(C, x, z, 4, o => slowU(o, .5, .6))); }); },
+    C => { const t = nearest(C, 6, o => !bigU(o) && dist(o, C) < 5 + o.radius)[0]; if (!t) return false;
+      if (ccNo(t)) return false; t.swallowBy = C; t.swallowEnd = G.T + 1.5; t.stunEnd = Math.max(t.stunEnd || 0, G.T + 1.5); ccTxt(t, 'ถูกกลืน!', '#7dff6a'); const tg = t.g; if (tg) tg.visible = false;
+      vfx(V => { V.puff(pos(C, 1), '#7dff6a', { n: 10, size: .7, emi: .4 }); V.glow(fpos(C, 1.2), '#7dff6a', { size: 1.4, dur: 1.5, hold: true, light: false, pulse: 12 }); });
+      for (let n = 0; n < 6; n++) after(n * .25, () => { if (!t.alive || !C.alive) return; if (!NC()) { t.x = C.x; t.z = C.z; } deal(C, t, 30 + .02 * C.max, 'mag', { lbl: 'กลืนกิน' }); vfx(V => V.bubble(pos(C, 1.5), '#7dff6a')); });
+      after(1.5, () => { t.swallowBy = null; if (tg) tg.visible = true; if (!t.alive || !C.alive) return; const to = fwd(C, 6); if (!NC()) moveTo(t, to, .3, 2); deal(C, t, 150 + .5 * C.atk); stun(t, .5); vfx(V => { V.puff(pos(C, 1.2), '#7dff6a', { n: 10, size: .7, spread: 3 }); V.sparks(pos(C, 1.2), '#7dff6a', { n: 10 }); }); }); },
+    C => { const pud = []; for (let n = 0; n < 16; n++) after(n * .25, () => { if (!C.alive) return; const p = { x: C.x, z: C.z, t: G.T }; pud.push(p); vfx(V => V.pool(gpos(p.x, p.z, .02), '#3adf2a', { r: 1, dur: 2, rate: .3 })); });
       for (let n = 0; n < 24; n++) after(.25 + n * .25, () => { for (const p of pud) if (G.T - p.t < 2) aoe(C, p.x, p.z, 1.6, o => { if (!(o.psnHit > G.T)) { o.psnHit = G.T + .5; poison(o, 30 + .1 * C.atk, C); slowU(o, .2, .6); } }); }); },
-    C => { const add = NC() ? 0 : C.max * .3; C.max += add; C.hp += add; C.bigEnd = G.T + 6; if (C.H && C.H.body) C.H.body.scale.setScalar(1.4); syncBar(C); fx.spr('fire_ring', pos(C), { ground: true, size: 7, dur: .7, tint: '#7dff6a', i: 1.4 }); shk(C, .4);
-      for (let n = 0; n < 12; n++) after(.5 + n * .5, () => { if (C.alive) heal(C, C.max * .02, true); });
+    C => { const add = NC() ? 0 : C.max * .3; C.max += add; C.hp += add; C.bigEnd = G.T + 6; if (C.H && C.H.body) C.H.body.scale.setScalar(1.4); syncBar(C); shk(C, .4);
+      vfx(V => { V.pillar(pos(C), '#7dff6a', { r: 2, h: 5, dur: .8 }); V.wave(pos(C), '#7dff6a', { r: 4, dur: .6 }); });
+      for (let n = 0; n < 12; n++) after(.5 + n * .5, () => { if (C.alive) { heal(C, C.max * .02, true); if (n % 2 === 0) vfx(V => V.puff(pos(C, 2.6), '#b8ff9a', { n: 2, size: .35, glow: true, rise: 1.5 })); } });
       after(6, () => { if (C.H && C.H.body) C.H.body.scale.setScalar(1); if (!add) return; C.max -= add; C.hp = Math.min(C.hp, C.max); syncBar(C); }); } ];
   SK.bat = [
-    C => { const { t, to } = tgtPt(C, 8, 7), end = t ? V3(t.x - Math.sin(C.yaw) * 1.2, 0, t.z - Math.cos(C.yaw) * 1.2) : to; moveTo(C, end, .25, 1.2); fx.spr('wispy_smoke_01', pos(C, 2), { size: 3, dur: .3, mono: true, tint: '#7a4ac8' });
-      after(.25, () => { const tt = t && t.alive ? t : units.find(o => enemy(o, C.team) && hittable(o) && dist(o, C) < 3); if (!tt) return; const d = deal(C, tt, 140 + .8 * C.atk); if (d) heal(C, d * .6, true); fx.spr('slash_04', pos(tt, 2), { size: 4, dur: .3, tint: '#ff4a6a', i: 1.5 }); }); },
-    C => { tgtPt(C, 8, 6); for (let k = 0; k < 3; k++) after(k * .1, () => fx.fxRing(fwd(C, 2 + k * 2.2), '#c9a2ff', 2 + k * 1.2, .3, .3)); fx.spr('wavy_purple', fwd(C, 4), { size: 8, dur: .5, i: 1.3 });
+    C => { const { t, to } = tgtPt(C, 8, 7), end = t ? V3(t.x - Math.sin(C.yaw) * 1.2, 0, t.z - Math.cos(C.yaw) * 1.2) : to; moveTo(C, end, .25, 1.2); vfx(V => V.puff(pos(C, 1.6), '#3a2a4a', { n: 5, size: .5, rise: .2 }));
+      after(.25, () => { const tt = t && t.alive ? t : units.find(o => enemy(o, C.team) && hittable(o) && dist(o, C) < 3); if (!tt) return; const d = deal(C, tt, 140 + .8 * C.atk); if (d) heal(C, d * .6, true);
+        vfx(V => { V.slash(pos(tt, 1.6), C.yaw, BLOOD, { r: 1, arc: 2, tilt: .8 }); V.sparks(pos(tt, 1.6), BLOOD, { n: 10 }); V.orb(pos(tt, 1.4), fpos(C, 1.6), BLOOD, { dur: .35, size: .2, arc: .6, boom: false }); }); }); },
+    C => { tgtPt(C, 8, 6); vfx(V => { for (let k = 0; k < 4; k++) V.after(k * .08, () => V.wave(fwd(C, 1 + k * 1.9), '#c9a2ff', { r: 1.4 + k * .9, dur: .45, dust: false, y: 1.4 })); });
       coneHit(C, 8, .55, o => { deal(C, o, 90 + .5 * C.atk, 'mag'); silenceU(o, 1); }); },
-    C => { const c = pos(C); fx.fxDome(() => c, '#2a1a3a', 7, 1.2); fx.spr('smoke_04', V3(c.x, c.y + 2, c.z), { size: 16, dur: 1.4, mono: true, tint: '#1a0a2a', i: .9, grow: .3, fadeOut: .6 });
+    C => { const c = pos(C); vfx(V => { V.puff(pos(C, .5), '#1a0a24', { n: 30, size: 1.6, rise: .6, spread: 5, life: 2.2, op: .85, r: 2 }); V.bats(pos(C, 1.6), { n: 10, dur: 1.6 }); V.glow(pos(C, 1.4), '#6a2a9a', { size: 2, dur: .6 }); });
       aoe(C, C.x, C.z, 7, o => { deal(C, o, 150 + .6 * C.atk, 'mag'); blindU(o, 3); }); shk(C, .4); },
-    C => { const t = realT(C, 10); if (!t) return false; face(C, pos(t)); for (let n = 0; n < 8; n++) after(n * .25, () => { if (!t.alive) return; const a = G.T * 9 + n, p = V3(t.x + Math.cos(a) * 1.4, t.y + 2.4, t.z + Math.sin(a) * 1.4);
-      fx.fxBall(V3(p.x, p.y + 1, p.z), pos(t, 2), '#7a4ac8', .18, .25); deal(C, t, 30 + .2 * C.atk, 'phy', { lbl: 'ฝูงค้างคาว' }); slowU(t, .25, .6); }); },
+    C => { const t = realT(C, 10); if (!t) return false; face(C, pos(t)); vfx(V => V.bats(pos(C, 1.8), { n: 14, dur: 2.2, to: fpos(t, 1.8) }));
+      for (let n = 0; n < 8; n++) after(n * .25, () => { if (!t.alive) return; deal(C, t, 30 + .2 * C.atk, 'phy', { lbl: 'ฝูงค้างคาว' }); slowU(t, .25, .6); if (n % 2) vfx(V => V.sparks(pos(t, 1.8), BLOOD, { n: 3, speed: 3 })); }); },
     C => { const t = realT(C, 5); if (!t) return false; face(C, pos(t)); moveTo(C, V3(t.x - Math.sin(C.yaw) * 1.2, 0, t.z - Math.cos(C.yaw) * 1.2), .15);
-      after(.18, () => { if (!t.alive) return; const d = deal(C, t, (300 + 1.4 * C.atk) * (1 + .5 * (1 - t.hp / t.max))); if (d) heal(C, d, true); fx.spr('slash_04', pos(t, 2), { size: 6, dur: .35, tint: '#ff2a4a', i: 1.6 }); fx.bigHit(pos(t, 2), '#ff2a4a', .7, 40, .3); shk(C, .5); (C === P) && fx.hitStop(90); }); } ];
-  const breath = (C, len, w, d, col = '#ff8a2a') => { const dx = Math.sin(C.yaw), dz = Math.cos(C.yaw); for (let k = 1; k <= 5; k++) { const f = k / 5, p = V3(C.x + dx * len * f, C.y + 1.6, C.z + dz * len * f); after(f * .15, () => fx.spr(k % 2 ? 'fire_01' : 'flame_01', p, { size: 2 + w * f * 1.6, dur: .4, i: 1.3 })); } segHit(C, C.x, C.z, C.x + dx * len, C.z + dz * len, w, d); };
+      after(.18, () => { if (!t.alive) return; const d = deal(C, t, (300 + 1.4 * C.atk) * (1 + .5 * (1 - t.hp / t.max))); if (d) heal(C, d, true);
+        vfx(V => { const p = pos(t, 1.7); V.slash(p, 0, BLOOD, { r: 1.2, arc: 3, tilt: 1.2, th: .2 }); V.glow(p, BLOOD, { size: 2, dur: .35, I: 90 }); V.sparks(p, BLOOD, { n: 20, speed: 7 }); for (let k = 0; k < 6; k++) V.after(.1 + k * .07, () => V.orb(pos(t, 1.4), fpos(C, 1.6), BLOOD, { dur: .3, size: .18, arc: .5, boom: false })); V.bats(p, { n: 6, dur: 1 }); });
+        shk(C, .5); (C === P) && fx.hitStop(90); }); } ];
+  const breath = (C, len, w, d) => { const dx = Math.sin(C.yaw), dz = Math.cos(C.yaw); segHit(C, C.x, C.z, C.x + dx * len, C.z + dz * len, w, d); };
+  const mouth = C => () => V3(C.x + Math.sin(C.yaw) * 1.4, C.y + 2.2, C.z + Math.cos(C.yaw) * 1.4), facing = C => () => V3(Math.sin(C.yaw), 0, Math.cos(C.yaw));
   SK.dragon = [
-    C => { tgtPt(C, 7, 7); for (let k = -2; k <= 2; k++) { const yaw = C.yaw + k * .2, p = V3(C.x + Math.sin(yaw) * 5, C.y + 1.8, C.z + Math.cos(yaw) * 5); fx.spr('fire_01', p, { size: 3.4, dur: .45, i: 1.4 }); }
-      fx.flashLight(fwd(C, 3), '#ff8a2a', 110, .4); coneHit(C, 7, .55, o => { deal(C, o, 110 + .6 * C.atk, 'mag'); burn(o, 25 + .1 * C.atk, C); }); },
-    C => { const { to } = tgtPt(C, 9, 9), sx = C.x, sz = C.z, hit = new Set(); moveTo(C, to, .45, 3); fx.spr('wispy_smoke_01', pos(C, 2), { size: 4, dur: .4, mono: true, tint: '#ffb08a' });
-      after(.45, () => { segHit(C, sx, sz, C.x, C.z, 1.8, o => { deal(C, o, 130 + .6 * C.atk); knockUp(o, .75); fx.burst(pos(o, 1), '#ffb08a', 6, 6, .3); }, hit); fx.dust(pos(C), 3, 2.5); }); },
-    C => { tgtPt(C, 14, 14); const yaw = C.yaw; C.spdK = -.5; C.spdEnd = G.T + 2; for (let n = 0; n < 10; n++) after(n * .2, () => { if (!C.alive) return; C.yaw = yaw; breath(C, 14, 2, o => { deal(C, o, 45 + .25 * C.atk, 'mag'); burn(o, 30 + .1 * C.atk, C); }); });
-      fx.flashLight(fwd(C, 5), '#ff7a1a', 140, 2); shk(C, .3); },
-    C => { const c = pos(C); arcAt(C, C.yaw, { arc: 6.2, r0: 1, r1: 4.6, c1: '#ffb08a', c2: '#ff5a2a', dur: .4 }); fx.dust(c, 4, 3); aoe(C, C.x, C.z, 4.2, o => { deal(C, o, 120 + .5 * C.atk); stun(o, .75); }); },
-    C => { const { to } = tgtPt(C, 12, 8); C.invulnUntil = Math.max(C.invulnUntil || 0, G.T + 1); moveTo(C, to, .9, 9); fx.spr('fire_01', pos(C, 2), { size: 4, dur: .9, follow: () => pos(C, 2), i: 1.4 });
-      after(.9, () => { const g = pos(C); fx.fireBoom(g, 1.8, 120, 1.1); fx.shockwave(g, 1.2); fx.spr('explosion', V3(g.x, g.y + 2.5, g.z), { size: 12, dur: .7 }); shk(C, 1.1); aoe(C, C.x, C.z, 5.5, o => { deal(C, o, 320 + 1.1 * C.atk); knockUp(o, 1); burn(o, 30 + .1 * C.atk, C); }); (C === P) && fx.hitStop(100); }); } ];
+    C => { tgtPt(C, 7, 7); vfx(V => V.jet(mouth(C), facing(C), FIRE, { len: 7.5, w: 2.6, dur: .45, rate: 90, I: 110 })); after(.12, () => coneHit(C, 7, .55, o => { deal(C, o, 110 + .6 * C.atk, 'mag'); burn(o, 25 + .1 * C.atk, C); })); },
+    C => { const { to } = tgtPt(C, 9, 9), sx = C.x, sz = C.z, hit = new Set(); moveTo(C, to, .45, 3); vfx(V => { V.puff(pos(C), '#a09080', { n: 8, size: .7 }); for (let n = 0; n < 6; n++) V.after(n * .07, () => V.puff(pos(C, 1.6), '#ffb08a', { n: 1, size: .5, glow: true })); });
+      after(.45, () => { segHit(C, sx, sz, C.x, C.z, 1.8, o => { deal(C, o, 130 + .6 * C.atk); knockUp(o, .75); hitFx(o, '#ffb08a'); }, hit); vfx(V => V.wave(pos(C), '#ffb08a', { r: 3, dur: .4 })); }); },
+    C => { tgtPt(C, 14, 14); const yaw = C.yaw; C.spdK = -.5; C.spdEnd = G.T + 2; vfx(V => V.jet(mouth(C), facing(C), FIRE, { len: 14, w: 1.8, dur: 2, rate: 80, I: 120 }));
+      for (let n = 0; n < 10; n++) after(n * .2, () => { if (!C.alive) return; C.yaw = yaw; breath(C, 14, 2, o => { deal(C, o, 45 + .25 * C.atk, 'mag'); burn(o, 30 + .1 * C.atk, C); }); }); shk(C, .3); },
+    C => { vfx(V => { V.slash(pos(C, .8), 0, '#ffb08a', { r: 3.6, arc: 6.2, th: .25, dur: .4 }); V.wave(pos(C), '#ffb08a', { r: 4.5, dur: .45 }); V.puff(pos(C), '#a09080', { n: 12, size: .7, spread: 4 }); }); aoe(C, C.x, C.z, 4.2, o => { deal(C, o, 120 + .5 * C.atk); stun(o, .75); }); },
+    C => { const { to } = tgtPt(C, 12, 8); C.invulnUntil = Math.max(C.invulnUntil || 0, G.T + 1); moveTo(C, to, .9, 9); vfx(V => { for (let n = 0; n < 14; n++) V.after(n * .06, () => V.puff(pos(C, 1.4), FIRE, { n: 2, size: .7, glow: true, rise: 0 })); });
+      after(.9, () => { const g = pos(C); vfx(V => { V.glow(V3(g.x, g.y + 1.5, g.z), '#fff0b0', { size: 4, dur: .5, I: 160 }); V.wave(g, FIRE, { r: 6, dur: .6 }); for (let k = 0; k < 6; k++) { const a = k / 6 * 6.28; V.jet(V3(g.x, g.y + .4, g.z), V3(Math.cos(a), 0, Math.sin(a)), FIRE, { len: 4.5, w: 1.6, dur: .35, rate: 30, light: false }); } V.puff(g, '#3a2a24', { n: 20, size: 1.3, rise: 2, spread: 4, life: 1.8 }); V.debris(g, '#6a5040', { n: 14 }); });
+        fx.addShake(P && dist(C, P) < 30 ? 1.1 : 0); aoe(C, C.x, C.z, 5.5, o => { deal(C, o, 320 + 1.1 * C.atk); knockUp(o, 1); burn(o, 30 + .1 * C.atk, C); }); (C === P) && fx.hitStop(100); }); } ];
   const SKS = { tank: ['dash', 'shield', 'charge', 'clang', 'quake'], fighter: ['heavy', 'dash', 'charge', 'swing', 'whoomp'], assassin: ['dash', 'slash', 'charge', 'stab', 'slash'], mage: ['fireCast', 'fireCast', 'meteor', 'fireCast', 'meteor'], marksman: ['shot', 'dash', 'charge', 'zap', 'charge'], support: ['magic', 'shield', 'circle', 'magic', 'circle'] }; Object.assign(SKS, { skwar: ['clang', 'quake', 'quake', 'clang', 'charge'], skmage: ['magic', 'circle', 'quake', 'magic', 'charge'], skrogue: ['dash', 'dash', 'slash', 'stab', 'slash'], skxbow: ['shot', 'dash', 'charge', 'shot', 'shot'], slime: ['quake', 'whoomp', 'charge', 'whoomp', 'charge'], bat: ['dash', 'zap', 'charge', 'magic', 'slash'], dragon: ['fireCast', 'dash', 'fireCast', 'heavy', 'meteor'] });
   for (const k in SK) SK[k] = SK[k].map((f, i) => C => { C.lastSkI = i; C.lastSkT = G.T; const r = f(C); if (r !== false) { SFX.play((SKS[k] || [])[i] || 'magic', C); if (i === 2 || i === 4 || C === P || Math.random() < .6) vocal(C, 'eff', i === 2 || i === 4 ? 1.1 : .8); } return r; });
   function burn(o, dps, src = P, lbl) { if (NC()) return; o.burn = { dps, end: G.T + 3, t: 0, src, lbl }; }
@@ -777,7 +802,7 @@ export function createGame(A) {
   const skinOf = hi => Math.max(0, Math.min(3, SKST[hi] | 0)), setSkin = (hi, sk) => { SKST[hi] = sk; try { localStorage.setItem('tv_skin', JSON.stringify(SKST)); } catch (e) { } };
   const skinU = (u, sk) => { u.skin = sk | 0; if (u.H && A.applySkin) A.applySkin(u.H, u.skin); };
   let msgT = 0; function msg(t, c = '#fff', s = 2.2) { if (!hud) return; const m = hud.querySelector('[data-msg]'); m.textContent = t; m.style.color = c; msgT = s; }
-  function updHud(dt) { const q = s => hud.querySelector(s), t = Math.floor(G.T); q('[data-t]').textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+  function updHud(dt) { if (G.trial) trialTick(); const q = s => hud.querySelector(s), t = Math.floor(G.T); q('[data-t]').textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
     q('[data-tw]').textContent = units.filter(u => u.kind === 'tower' && u.team === (P.team === 'r' ? 'b' : 'r') && u.alive).length; q('[data-k]').textContent = kills; q('[data-sb]').textContent = score.b; q('[data-sr]').textContent = score.r;
     const h = HD(); hud.querySelectorAll('[data-sk]').forEach(b => { const i = +b.dataset.sk, full = parseFloat(h.sk[i + 1][2]) * (1 - P.cdr), left = P.sk[i];
       b.querySelector('.cd').style.background = left > 0 ? `conic-gradient(rgba(0,0,0,.68) ${(left / full * 360).toFixed(0)}deg, transparent 0)` : 'none'; b.querySelector('.cn').textContent = left > 0 ? Math.ceil(left) : '';
@@ -985,7 +1010,7 @@ export function createGame(A) {
     const moved = Math.hypot(b.x - ox, b.z - oz); b.stuckT = moved < sp * .25 ? b.stuckT + dt : Math.max(0, b.stuckT - dt * .5); if (b.stuckT > 2.5) b.stuckT = 0;
     if (!AN.busy(b) || b.spinEnd > G.T) b.yaw = A.angLerp(b.yaw, Math.atan2(dx, dz), Math.min(1, dt * 12)); return true; }
   function updBot(b, dt) { const H = b.H; for (let i = 0; i < 5; i++) b.sk[i] = Math.max(0, (b.sk[i] || 0) - dt); if (b.spell) b.spell.cd = Math.max(0, b.spell.cd - dt); if (!b.remote && b.alive && b.stunEnd > G.T + .4 && b.spell && b.spell.id === 'purify' && b.spell.cd <= 0) castSpell(b); b.cd = Math.max(0, b.cd - dt);
-    if (!b.alive) { if (G.T >= b.deadUntil) botRespawn(b); else { A.setClip(H, b.clipS = 'Death_A'); H.mixer.update(dt); } return; }
+    if (!b.alive) { if (G.T >= b.deadUntil) { if (b.dummy) dummyRevive(b); else botRespawn(b); } else { A.setClip(H, b.clipS = 'Death_A'); H.mixer.update(dt); } return; }
     const ff = A.FOUNT[b.team], ef = A.FOUNT[b.team === 'b' ? 'r' : 'b'];
     if (Math.hypot(b.x - ff[0], b.z - ff[1]) < 12) { heal(b, b.max * .15 * dt, true); b.mp = Math.min(b.mpMax, b.mp + b.mpMax * .15 * dt); if (b.mode === 'flee') b.mode = 'heal'; }
     if (Math.hypot(b.x - ef[0], b.z - ef[1]) < 13) deal(null, b, 900 * dt, 'true');
@@ -996,7 +1021,7 @@ export function createGame(A) {
     if (b.kit === 'tank' && b.hp < b.max * .3 && G.T - b.tankShT > 60) { b.tankShT = G.T; shieldU(b, b.max * .15, 4); }
     if (b.mp < b.mpMax) { b.mp = Math.min(b.mpMax, b.mp + (b.buffB > G.T ? 30 : 14) * dt); syncBar(b); }
     b.gold += 4 * b.D.gold * dt;
-    if (b.remote) remoteCtl(b); else if ((b.thinkT -= dt) <= 0) { b.thinkT = b.D.think * rr(.8, 1.2); try { botThink(b); } catch (e) { console.warn('bot think', e); } }
+    if (b.dummy) dummyThink(b); else if (b.remote) remoteCtl(b); else if ((b.thinkT -= dt) <= 0) { b.thinkT = b.D.think * rr(.8, 1.2); try { botThink(b); } catch (e) { console.warn('bot think', e); } }
     if (b.recall && G.T - b.recall.t0 >= 6) { b.recall = null; const [sx, sz] = spawnPt(b.team); b.x = sx + rr(-2, 2); b.z = sz + rr(-2, 2); b.mode = 'heal'; b.goal = null; }
     const stunned = b.stunEnd > G.T; let moving = false;
     if (b.dash) { const d = b.dash, k = Math.min(1, (G.T - d.t0) / d.dur); b.x = d.fx + (d.tx - d.fx) * k; b.z = d.fz + (d.tz - d.fz) * k; b.y = A.gy(b.x, b.z) + Math.sin(k * Math.PI) * d.arc; if (k >= 1) { b.dash = null; b.y = A.gy(b.x, b.z); try { d.onEnd && d.onEnd(); } catch (e) { console.warn('bot dash', e); } } }
@@ -1275,10 +1300,11 @@ export function createGame(A) {
     const nameBox = () => `<label class="gname">ชื่อของคุณ <input data-name maxlength="12" value="${esc(nm)}" autocomplete="off"></label>`;
     const errP = () => err ? `<p class="gerr">${esc(err)}</p>` : '';
     let hsH = null; const saveSp = sp => { mySpell = sp; try { localStorage.setItem('tv_spell', sp); } catch (e) { } };
-    const openSel = (lobby, browse) => { stg(false); ov.style.display = 'none'; hsH = heroSelect(A, { hero: sel, spell: mySpell, spells: SPELLS, icon, skin: skinOf, onSkin: (hi, sk) => { setSkin(hi, sk); if (L && conn && me !== 'host') conn.send({ t: 'psk', sk }); else if (L && me === 'host') { L.players[0].sk = sk; } }, onHero: i => { try { { const k0 = (A.HD[i] || A.HD[0]).kit, k = VKIT[k0] || k0; if (VOK.has(k)) SFX.vox(k, 'eff', null, 1); else SFX.play(k0 === 'dragon' ? 'fireCast' : k0 === 'bat' ? 'zap' : 'whoomp'); } } catch (e) { } }, title: lobby ? 'เลือกฮีโร่ · ห้อง ' + L.code : browse ? 'ฮีโร่ทั้งหมด' : 'เลือกฮีโร่', startLabel: lobby || browse ? 'ยืนยัน' : 'เริ่มเกม',
-        bots: lobby || browse ? null : { cfg: BOTCFG, diff: DIFF, onChange: c => { try { localStorage.setItem('tv_bots', JSON.stringify(c)); } catch (e) { } } }, sub: lobby ? 'บอทเติมช่องว่าง: ' + (DIFF[L.diff] ? DIFF[L.diff].n : '') : '',
+    const openSel = (lobby, browse, trial) => { stg(false); ov.style.display = 'none'; hsH = heroSelect(A, { hero: sel, spell: mySpell, spells: SPELLS, icon, skin: skinOf, onSkin: (hi, sk) => { setSkin(hi, sk); if (L && conn && me !== 'host') conn.send({ t: 'psk', sk }); else if (L && me === 'host') { L.players[0].sk = sk; } }, onHero: i => { try { { const k0 = (A.HD[i] || A.HD[0]).kit, k = VKIT[k0] || k0; if (VOK.has(k)) SFX.vox(k, 'eff', null, 1); else SFX.play(k0 === 'dragon' ? 'fireCast' : k0 === 'bat' ? 'zap' : 'whoomp'); } } catch (e) { } }, title: lobby ? 'เลือกฮีโร่ · ห้อง ' + L.code : trial ? 'ทดลองฮีโร่' : browse ? 'ฮีโร่ทั้งหมด' : 'เลือกฮีโร่', startLabel: trial ? 'เริ่มทดลอง' : lobby || browse ? 'ยืนยัน' : 'เริ่มเกม',
+        onTrial: lobby || browse || trial ? null : (hi, sp) => { hsH = null; sel = hi; saveSp(sp); G.heroIdx = sel; kill(); G.trialNext = true; start(sel); },
+        bots: lobby || browse || trial ? null : { cfg: BOTCFG, diff: DIFF, onChange: c => { try { localStorage.setItem('tv_bots', JSON.stringify(c)); } catch (e) { } } }, sub: lobby ? 'บอทเติมช่องว่าง: ' + (DIFF[L.diff] ? DIFF[L.diff].n : '') : '',
         onBack: () => { hsH = null; ov.style.display = ''; if (!lobby) mode = 'menu'; draw(); },
-        onStart: (hi, sp) => { hsH = null; sel = hi; saveSp(sp); G.heroIdx = sel; if (browse) { ov.style.display = ''; draw(); return; } if (!lobby) { kill(); start(sel); return; } ov.style.display = '';
+        onStart: (hi, sp) => { hsH = null; sel = hi; saveSp(sp); G.heroIdx = sel; if (trial) { kill(); G.trialNext = true; start(sel); return; } if (browse) { ov.style.display = ''; draw(); return; } if (!lobby) { kill(); start(sel); return; } ov.style.display = '';
           if (L) { if (me === 'host') { L.players[0].hi = sel; L.players[0].sp = mySpell; L.players[0].sk = skinOf(sel); pushL(); } else if (conn) { conn.send({ t: 'pk', hi: sel }); conn.send({ t: 'psp', sp: mySpell }); conn.send({ t: 'psk', sk: skinOf(sel) }); } } draw(); } }); };
     const close = () => { if (hsH) { hsH.close(); hsH = null; } if (conn) { try { conn.close(); } catch (e) { } conn = null; } };
     const stg = on => { if (on) { const el = ov.querySelector('[data-stage]'); if (!el) return; try { if (!stage) stage = heroStage(A); stage.attach(el); stage.hero(A.HD[sel].kit, A.HD[sel].c, skinOf(sel)); } catch (e) { console.warn('home stage', e); stage = null; } } else if (stage) { stage.close(); stage = null; } };
@@ -1331,12 +1357,12 @@ export function createGame(A) {
     const share = () => { const url = 'https://songka2534-lang.github.io/street-brawl/moba/?room=' + L.code, text = 'มาเล่น Asni Valley ด้วยกัน รหัสห้อง ' + L.code;
       const ok = () => { flash = 'คัดลอกแล้ว'; draw(); setTimeout(() => { flash = ''; if (document.body.contains(ov)) draw(); }, 1600); };
       if (navigator.share) navigator.share({ title: 'Asni Valley', text, url }).catch(() => { }); else if (navigator.clipboard) navigator.clipboard.writeText(text + ' ' + url).then(ok, () => { flash = 'รหัส ' + L.code; draw(); }); else { flash = 'รหัส ' + L.code; draw(); } };
-    draw(); document.body.appendChild(ov);
+    draw(); document.body.appendChild(ov); if (G.trialPick) { G.trialPick = false; openSel(false, false, true); }
     ov.addEventListener('input', e => { const t = e.target; if (t.matches('[data-name]')) { nm = t.value.trim().slice(0, 12) || 'ผู้เล่น'; try { localStorage.setItem('tv_name', nm); } catch (er) { } } if (t.matches('[data-vol]')) { A.settings.vol = +t.value; const b = ov.querySelector('[data-volv]'); if (b) b.textContent = t.value; } if (t.matches('[data-vk]')) { const k = t.dataset.vk; A.settings.setVol(k, +t.value); SFX.applyVol(); const b = ov.querySelector(`[data-vkv="${k}"]`); if (b) b.textContent = t.value; } if (t.matches('[data-name]')) { const av = ov.querySelector('.av'); if (av) av.textContent = (nm.charAt(0) || 'P').toUpperCase(); } if (t.matches('[data-code]')) { const v = t.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); if (v !== t.value) t.value = v; code0 = v; } });
     ov.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-code]')) doJoin(e.target.value); });
     ov.addEventListener('click', e => { const q = s => e.target.closest(s);
       if (e.target.matches && e.target.matches('[data-dim]')) { pnl = null; draw(); return; }
-      const pn = q('[data-pnl]'); if (pn) { const k = pn.dataset.pnl; if (k === 'heroes') openSel(false, true); else if (k === 'map') { close(); kill(); A.home.mapView(); } else { pnl = k; draw(); } return; }
+      const pn = q('[data-pnl]'); if (pn) { const k = pn.dataset.pnl; if (k === 'heroes') openSel(false, true); else if (k === 'trial') openSel(false, false, true); else if (k === 'map') { close(); kill(); A.home.mapView(); } else { pnl = k; draw(); } return; }
       if (q('[data-pclose]')) { pnl = null; draw(); return; }
       const as = q('[data-aimset]'); if (as) { const [k, v] = as.dataset.aimset.split(':'); SET[k] = v === '1' ? true : v === '0' ? false : v; saveSet(); draw(); return; }
       const st = q('[data-set]'); if (st) { const [k, v] = st.dataset.set.split(':'); A.settings[k] = k === 'gfx' ? +v : v === '1'; draw(); return; }
@@ -1359,9 +1385,47 @@ export function createGame(A) {
       if (q('[data-go]')) { if (!A.RIG.all) return; kill(); start(sel); } });
     const wait = setInterval(() => { if (!document.body.contains(ov)) return clearInterval(wait); if (A.RIG.all) { if (mode === 'bot' || (mode === 'lobby' && me === 'host')) draw(); clearInterval(wait); } }, 500); }
   /* ---------- lifecycle ---------- */
+
+  /* ---------- hero trial: Lv 15, three training dummies in front of the blue base, no waves, towers idle ---------- */
+  const DUMMY = [{ k: 'stand', kit: 'skwar', n: 'หุ่นยืน', hp: 6000 }, { k: 'walk', kit: 'skxbow', n: 'หุ่นเดิน', hp: 3500 }, { k: 'fight', kit: 'skrogue', n: 'หุ่นตีกลับ', hp: 4000 }];
+  function trialSetup() { bots = []; score = { b: 0, r: 0 }; const fb = A.FOUNT.b, L = Math.hypot(fb[0], fb[1]) || 1, dx = -fb[0] / L, dz = -fb[1] / L, px = -dz, pz = dx;
+    const spot = (a, s) => { let x = fb[0] + dx * a + px * s, z = fb[1] + dz * a + pz * s; for (let i = 0; i < 12 && A.free && !A.free(x, z); i++) { x += dx * 1.5; z += dz * 1.5; } return [x, z]; };
+    G.trial.c = spot(52, 0); G.trial.dir = [dx, dz, px, pz]; const at = [spot(52, -5), spot(57, 0), spot(52, 5)];
+    DUMMY.forEach((d, i) => { const hi = Math.max(0, A.HD.findIndex(h => h.kit === d.kit)), b = makeBot(hi, 'r', { name: d.n }); b.dummy = d.k; b.home = at[i]; b.x = at[i][0]; b.z = at[i][1]; b.y = A.gy(b.x, b.z);
+      b.max = d.hp; b.hp = d.hp; b.base.hp = d.hp; b.spell = null; b.wdir = 1; units.push(b); bots.push(b); syncBar(b); });
+    const [sx, sz] = spot(44, 0); P.x = sx; P.z = sz; P.y = A.gy(sx, sz); P.yaw = Math.atan2(dx, dz);
+    for (let n = 0; n < 40 && (P.lv || 1) < LVMAX; n++) addXP(P, XPN(P.lv || 1) / GMUL() + 1); P.hp = P.max; P.mp = P.mpMax; syncBar(P); msg('โหมดทดลอง · Lv ' + (P.lv || 1) + ' ปลดทุกสกิล', '#ffd66a', 2.4); }
+  function dummyRevive(b) { b.alive = true; b.hp = b.max; b.mp = b.mpMax; b.x = b.home[0]; b.z = b.home[1]; b.y = A.gy(b.x, b.z); b.anim = null; b.animEnd = 0; b.stunEnd = 0; b.slowEnd = 0; b.burn = null; b.silEnd = 0; b.blindEnd = 0; b.shield = 0;
+    b.ring.visible = true; if (b.g) b.g.visible = true; b.goal = null; b.tgt = null; syncBar(b); }
+  function dummyThink(b) { const [hx, hz] = b.home, D = G.trial.dir; b.tgt = null; b.goal = null; b.recall = null;
+    if (b.hp < b.max && G.T - (b.hitT || -99) > 4) { b.hp = Math.min(b.max, b.hp + b.max * .004); syncBar(b); }
+    if (b.dummy === 'walk') { const tx = hx + D[2] * 6 * b.wdir, tz = hz + D[3] * 6 * b.wdir; if (Math.hypot(b.x - tx, b.z - tz) < 1) b.wdir *= -1; b.goal = [tx, tz]; b.speed = 6; return; }
+    const near = P && P.alive && dist(b, P) < 9 && Math.hypot(P.x - hx, P.z - hz) < 14;
+    if (b.dummy === 'fight' && near) { b.tgt = P; if (dist(b, P) > b.range + P.radius) b.goal = [P.x, P.z]; return; }
+    if (Math.hypot(b.x - hx, b.z - hz) > 1.2) { b.goal = [hx, hz]; return; }
+    if (P) b.yaw = Math.atan2(P.x - b.x, P.z - b.z); }
+  const TCSS = `.gtri{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 46px);left:50%;transform:translateX(-50%);width:236px;background:rgba(11,18,32,.88);border:1px solid #d4ab4e;border-radius:12px;padding:5px 10px;color:#f3ead2;font-size:12px;line-height:1.35;z-index:6}.gtri button{min-height:0;min-width:0;line-height:1.3;box-shadow:none}.gtri.min{width:auto;padding:4px 12px}.gtri.min .hd i{margin-left:10px}
+.gtri .hd{display:flex;justify-content:space-between;align-items:center;font-weight:700;color:#ffe6a0;cursor:pointer}.gtri .hd i{font-style:normal;font-size:12px;color:#c9b88a}
+.gtri .rw{display:flex;justify-content:space-between;align-items:center;margin-top:5px}.gtri .tg{min-width:46px;border-radius:10px;border:none;padding:3px 8px;font:inherit;font-size:12px;color:#fff;background:#4a4a5a}.gtri .tg.on{background:#2f8a4a}
+.gtri .bt{display:flex;gap:6px;margin-top:6px}.gtri .bt button{flex:1;border-radius:8px;border:1px solid #3a4a6a;background:#1f2a44;color:#f3ead2;font:inherit;font-size:12px;padding:5px 0}
+.gtri .dp{margin-top:6px;border-top:1px solid #3a4a6a;padding-top:5px;font-size:12px}.gtri .dp b{color:#ffd36a}.gtri.min .bd{display:none}`;
+  function trialHud() { if (!document.getElementById('trialCss')) { const st = document.createElement('style'); st.id = 'trialCss'; st.textContent = TCSS; document.head.appendChild(st); }
+    const el = document.createElement('div'); el.className = 'gtri pe'; const T = G.trial, tg = k => `<button class="tg${T[k] ? ' on' : ''}" data-tg="${k}">${T[k] ? 'เปิด' : 'ปิด'}</button>`;
+    const draw = () => { el.innerHTML = `<div class="hd" data-min>ทดลอง · ${HD().n} Lv ${P.lv || 1}<i>${T.open ? 'ย่อ ▴' : 'ตั้งค่า ▾'}</i></div><div class="bd"><div class="rw"><span>ไม่มีคูลดาวน์</span>${tg('nocd')}</div><div class="rw"><span>มานาไม่จำกัด</span>${tg('mana')}</div><div class="rw"><span>ไม่ตาย</span>${tg('god')}</div>
+      <div class="bt"><button data-rs>รีเซ็ตหุ่น</button><button data-ch>เปลี่ยนฮีโร่</button></div><div class="dp" data-dps>ดาเมจ 5 วิ: <b>0</b> · ต่อวิ 0 · รวม 0</div></div>`; el.classList.toggle('min', !T.open); };
+    draw(); hud.appendChild(el); T.el = el; T.tot = 0;
+    el.addEventListener('click', e => { const b = e.target.closest('[data-tg],[data-min],[data-rs],[data-ch]'); if (!b) return; e.stopPropagation();
+      if (b.dataset.tg) { T[b.dataset.tg] = !T[b.dataset.tg]; draw(); }
+      else if (b.hasAttribute('data-min')) { T.open = !T.open; draw(); }
+      else if (b.hasAttribute('data-rs')) { for (const d of bots) if (d.dummy) { d.alive = false; dummyRevive(d); } T.log = []; T.tot = 0; msg('รีเซ็ตหุ่นแล้ว', '#9fd0ff', 1.2); }
+      else if (b.hasAttribute('data-ch')) { G.trialPick = true; stop(true); } }); }
+  function trialTick() { const T = G.trial; if (!T || !T.el) return; if ((T.uT = (T.uT || 0) - 1 / 60) > 0) return; T.uT = .25;
+    while (T.log.length && T.log[0][0] < G.T - 5) { T.tot += T.log[0][1]; T.log.shift(); } const s5 = T.log.reduce((a, x) => a + x[1], 0), q = T.el.querySelector('[data-dps]');
+    if (q) q.innerHTML = `ดาเมจ 5 วิ: <b>${Math.round(s5).toLocaleString()}</b> · ต่อวิ ${Math.round(s5 / 5).toLocaleString()} · รวม ${Math.round(T.tot + s5).toLocaleString()}`; }
   function start(i, remotes = [], diff = null, myName = null) { G.mode = G.nextMode || MODE; G.nextMode = null; SFX.music(false); SFX.ambient(true); firstBlood = false; RUNCFG = diff ? { b: diff, r: diff } : BOTCFG; uid = 0; byId = new Map(); G.netT = 0; G.heroIdx = i; G.T = 0; units = []; timers = []; zones = []; over = false; kills = 0; wave = 0; nextWave = 8; lastStats = '#'; recall = null; atkHeld = false;
     A.enter(); const sh = A.shop(); sh.S.inv.length = 0; sh.S.gold = 300; sh.setHero(i);
-    if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); structs(); for (const u of units) { u.g.visible = true; u.ns = 1; } minBuff = { b: 0, r: 0 }; mkJungle(); makeHero(myName); applyItems(); spawnBots(remotes); buildHud(); G.on = true; { const LN = ['เลนบน', 'เลนกลาง', 'เลนล่าง'], mine = ROLE_LANE[KIT()], al = bots.filter(b => b.team === 'b'); after(7.5, () => msg('เลนแนะนำของคุณ: ' + (mine >= 0 ? LN[mine] : 'เดินช่วยทุกเลน') + ' · เพื่อน: ' + al.map(b => b.name + '→' + LN[b.lane].replace('เลน', '')).join(' · '), '#bfe6ff', 6)); } msg(matchMedia('(pointer:coarse)').matches ? 'ลากจอยซ้ายล่างเพื่อเดิน · ครีปออกใน 8 วินาที' : 'คลิกที่แมพ 1 ครั้ง แล้วกด W A S D เพื่อเดิน (หรือลากจอยซ้ายล่างด้วยเมาส์)', '#ffd66a', 7); }
+    G.trial = G.trialNext ? { nocd: true, mana: true, god: false, log: [], open: false } : null; G.trialNext = null; if (G.trial) nextWave = Infinity;
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); structs(); for (const u of units) { u.g.visible = true; u.ns = 1; } minBuff = { b: 0, r: 0 }; mkJungle(); makeHero(myName); applyItems(); if (G.trial) trialSetup(); else spawnBots(remotes); buildHud(); if (G.trial) trialHud(); G.on = true; if (!G.trial) { const LN = ['เลนบน', 'เลนกลาง', 'เลนล่าง'], mine = ROLE_LANE[KIT()], al = bots.filter(b => b.team === 'b'); after(7.5, () => msg('เลนแนะนำของคุณ: ' + (mine >= 0 ? LN[mine] : 'เดินช่วยทุกเลน') + ' · เพื่อน: ' + al.map(b => b.name + '→' + LN[b.lane].replace('เลน', '')).join(' · '), '#bfe6ff', 6)); } if (!G.trial) msg(matchMedia('(pointer:coarse)').matches ? 'ลากจอยซ้ายล่างเพื่อเดิน · ครีปออกใน 8 วินาที' : 'คลิกที่แมพ 1 ครั้ง แล้วกด W A S D เพื่อเดิน (หรือลากจอยซ้ายล่างด้วยเมาส์)', '#ffd66a', 7); }
   function stop(exit) { SFX.ambient(false); socClear(); for (const t of A.towers) t.g.visible = true; if (aimS) { aimS = null; } dropInd(); dropMark(); LOCK = null; MM = null; mmLook = null; G.on = false; for (const u of units) { if (u.bar) A.removeBar(u.bar); if (u.kind === 'minion') scene.remove(u.g); if (NC() && u.kind === 'hero') { scene.remove(u.H.root); if (u.ring) scene.remove(u.ring); } if (u.kind === 'tower' || u.kind === 'nexus') u.g.visible = true; }
     try { if (A.jungle) A.jungle.reset(); } catch (e) { }
     for (const b of bots) { scene.remove(b.H.root); scene.remove(b.ring); b.recall = null; } bots = [];
@@ -1385,7 +1449,7 @@ export function createGame(A) {
     updAim(); if (mmLook) A.camFollow(mmLook.x, A.gy(mmLook.x, mmLook.z), mmLook.z, rdt); else A.camFollow(P.x, P.y, P.z, rdt); updHud(dt);
     if (NH() && (G.netT -= dt) <= 0) { G.netT = .066; if (G.net.api.count()) try { G.net.api.bcast(snap()); } catch (e) { console.warn('net snap', e); } }
   }
-  function updHero(dt) { const H = P.H; for (let i = 0; i < 5; i++) P.sk[i] = Math.max(0, (P.sk[i] || 0) - dt); if (P.spell) P.spell.cd = Math.max(0, P.spell.cd - dt); P.cd = Math.max(0, P.cd - dt);
+  function updHero(dt) { const H = P.H; for (let i = 0; i < 5; i++) P.sk[i] = Math.max(0, (P.sk[i] || 0) - dt); if (G.trial) { if (G.trial.nocd) { P.sk.fill(0); if (P.spell) P.spell.cd = 0; } if (G.trial.mana) P.mp = P.mpMax; } if (P.spell) P.spell.cd = Math.max(0, P.spell.cd - dt); P.cd = Math.max(0, P.cd - dt);
     if (!P.alive) { if (G.T >= P.deadUntil) { P.alive = true; P.hp = P.max; P.mp = P.mpMax; P.x = A.FOUNT.b[0] + 6; P.z = A.FOUNT.b[1] - 6; P.anim = null; P.animEnd = 0; syncBar(P); hideRecap(); msg('เกิดใหม่แล้ว', '#7dff9a', 1.2); }
       else { A.setClip(H, P.clipS = P.anim || 'Death_A'); H.mixer.update(dt); return; } }
     const fb = A.FOUNT.b, fr = A.FOUNT.r; if (Math.hypot(P.x - fb[0], P.z - fb[1]) < 12) { heal(P, P.max * .15 * dt, true); P.mp = Math.min(P.mpMax, P.mp + P.mpMax * .15 * dt); syncBar(P); }
@@ -1434,7 +1498,7 @@ export function createGame(A) {
     if (u.type === 'c') { L.wheels.forEach(w => { w.rotation.x += moving ? dt * 6 : 0; }); L.barrel.position.z = .1 - u.lunge * 1.2; return; }
     if (L.low) { g.position.y += moving ? Math.abs(sw) * .08 : 0; g.rotation.x = u.lunge > 0 ? -.15 : moving ? .06 : 0; return; }
     L.lL.rotation.x = sw * .6; L.lR.rotation.x = -sw * .6; L.aL.rotation.x = -.3 + sw * .3; L.aR.rotation.x = u.lunge > 0 ? -1.6 + (1 - u.lunge / .25) * 1.4 : u.type === 'g' ? -1.3 : -.4 - sw * .35; g.position.y += moving ? Math.abs(sw) * .06 : 0; }
-  function updTower(u, dt) { u.cd = Math.max(0, u.cd - dt); if (u.silenceEnd > G.T) return;
+  function updTower(u, dt) { if (G.trial) return; u.cd = Math.max(0, u.cd - dt); if (u.silenceEnd > G.T) return;
     if (u.tgt && (!u.tgt.alive || dist(u, u.tgt) > u.range + u.tgt.radius || (u.tgt.kind === 'hero' && !visible(u.tgt)))) u.tgt = null;
     if (!u.tgt) u.tgt = nearestEnemy(u, u.range, o => o.kind === 'minion') || nearestEnemy(u, u.range, o => o.kind === 'hero') || null;
     if (u.tgt && u.cd <= 0) { u.cd = 1 / u.as; bc({ t: 's', u: u.id, tg: u.tgt.id }); const tg = u.tgt, a = pos(u, u.kind === 'tower' ? 11.2 : 8), b = pos(tg, (tg.bh || 3) * .5), c = u.team === 'b' ? '#7fd0ff' : '#ff8a6a';

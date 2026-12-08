@@ -42,7 +42,8 @@ body.hsel .title,body.hsel .bar,body.hsel .boss,body.hsel .walkui,body.hsel #lab
 .hs .spg button.on{border-color:#ffd66a;box-shadow:0 0 0 1px #ffd66a inset}.hs .spg .ic{position:relative;flex:none;width:38px;height:38px;border-radius:50%;overflow:hidden}.hs .spg small{display:block;color:#9fb0d6;font-size:11px}
 .hs .dfr{display:flex;align-items:center;gap:6px;margin:6px 0}.hs .dfr span{width:80px;font-size:13px}.hs .dfr button{min-height:38px;min-width:66px;border-radius:9px;border:1px solid #33447a;background:#101b3a;color:#e6ecfa;font:inherit;cursor:pointer}.hs .dfr button.on{border-color:#ffd66a;color:#ffe6a0}
 .hs .ld{position:absolute;color:#fff;font-size:13px;text-shadow:0 1px 3px #000;pointer-events:none}
-@media (max-width:760px){.hs .info{width:262px}.hs .list{width:132px}.hs .hc{height:60px}.hs .go{width:170px}}
+.hs .go2{position:absolute;right:calc(max(12px,env(safe-area-inset-right)) + 222px);bottom:10px;width:104px;height:44px;border-radius:13px;border:1px solid #d4ab4e;background:rgba(20,26,44,.9);color:#ffe6a0;font:inherit;font-size:16px;font-weight:700;cursor:pointer}
+@media (max-width:760px){.hs .info{width:262px}.hs .list{width:132px}.hs .hc{height:60px}.hs .go{width:170px}.hs .go2{right:calc(max(12px,env(safe-area-inset-right)) + 180px);width:92px}}
 @media (max-height:520px) and (min-aspect-ratio:1/1){.hs .list{width:232px;grid-template-columns:repeat(3,1fr);gap:5px}.hs .hc{height:54px}.hs .hc .em{width:38px;height:38px;right:-6px;top:-4px}.hs .hc span{font-size:10px}}
 @media (max-aspect-ratio:1/1){.hs .list{top:52px;width:auto;right:12px;grid-template-columns:repeat(7,1fr);max-height:none}.hs .hc{height:48px}.hs .info{left:12px;right:12px;width:auto;top:auto;bottom:64px;max-height:34%}.hs .nm{top:112px}}
 .gico{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}`;
@@ -91,7 +92,7 @@ export function heroSelect(A, o) {
   el.innerHTML = `${OV ? '<div class="h3"></div>' : '<canvas class="h3"></canvas>'}<div class="ld"></div>
     <div class="top"><button class="tbtn" data-back>‹ กลับ</button><b>${esc(o.title || 'เลือกฮีโร่')}</b><span style="font-size:12px;color:#cfd9f2;text-align:right">${o.bots ? '<button class="tbtn" data-bots></button>' : esc(o.sub || '')}</span></div>
     <div class="list"></div><div class="nm"></div><div class="info"></div>
-    <div class="bot"><button class="chip" data-spell></button></div><button class="go" data-go></button>`;
+    <div class="bot"><button class="chip" data-spell></button></div><button class="go" data-go></button><button class="go2" data-trial hidden>ทดลอง</button>`;
   document.body.appendChild(el);
   const q = s => el.querySelector(s), cv = q('.h3');
   /* ---------- 3D stage ---------- */
@@ -196,7 +197,7 @@ export function heroSelect(A, o) {
       ${[1, 2, 4, 3, 5].filter(k => h.sk[k]).map(k => `<div class="sk">${ic(h.sk[k][4] || h.kit + k)}<div><b>${k < 3 ? 'สกิล ' + k : k === 4 ? 'สกิล 3' : k === 3 ? 'อัลติ' : 'อัลติ 2'} · ${esc(h.sk[k][1])}</b><em>${esc(h.sk[k][2])}</em><p>${esc(h.sk[k][3])}</p></div></div>`).join('')}
       <div class="sk">${ic('atk:' + h.kit)}<div><b>ตีปกติ</b><p>${['mage', 'marksman', 'support'].includes(h.arch || h.kit) ? 'โจมตีระยะไกล' : 'โจมตีระยะประชิด'} · กดค้างเพื่อตีต่อเนื่อง</p></div></div>`;
     q('[data-spell]').innerHTML = `${ic(sp.id)}<span>สกิลชาเลนเจอร์<small style="color:#ffe6a0">${esc(sp.n)} · แตะเพื่อเปลี่ยน</small></span>`;
-    const go = q('[data-go]'); go.textContent = A.RIG.all ? (o.startLabel || 'เริ่มเกม') : 'กำลังโหลด…'; go.disabled = !A.RIG.all;
+    const go = q('[data-go]'); go.textContent = A.RIG.all ? (o.startLabel || 'เริ่มเกม') : 'กำลังโหลด…'; go.disabled = !A.RIG.all; q('[data-trial]').hidden = !o.onTrial;
     if (o.bots) { const c = o.bots.cfg, n = k => (o.bots.diff[k] || {}).n || k; q('[data-bots]').textContent = `บอทเรา ${n(c.b)} · ศัตรู ${n(c.r)}`; } }
   function pop(html, bind) { const p = document.createElement('div'); p.className = 'pop'; p.innerHTML = `<div>${html}</div>`; el.appendChild(p); p.addEventListener('click', e => { if (e.target === p) p.remove(); else bind(e, p); }); }
   el.addEventListener('click', e => { const t = s => e.target.closest(s);
@@ -204,6 +205,7 @@ export function heroSelect(A, o) {
     const skb = t('[data-skn]'); if (skb) { const j = +skb.dataset.skn; o.onSkin && o.onSkin(sel, j); if (H && A.applySkin) { A.applySkin(H, j); flash = 1; } draw(); return; }
     if (t('[data-back]')) { close(); o.onBack && o.onBack(); return; }
     if (t('[data-go]')) { if (!A.RIG.all) return; close(); o.onStart && o.onStart(sel, spell); return; }
+    if (t('[data-trial]')) { if (!A.RIG.all || !o.onTrial) return; close(); o.onTrial(sel, spell); return; }
     if (t('[data-spell]')) { pop(`<h3>สกิลชาเลนเจอร์</h3><div class="spg">${o.spells.map(s => `<button class="${s.id === spell ? 'on' : ''}" data-sp="${s.id}">${ic(s.id)}<span>${esc(s.n)} · ${s.cd} วิ<small>${esc(s.d)}</small></span></button>`).join('')}</div>`,
       (ev, p) => { const b = ev.target.closest('[data-sp]'); if (b) { spell = b.dataset.sp; o.onSpell && o.onSpell(spell); p.remove(); draw(); } }); return; }
     if (t('[data-bots]') && o.bots) { const B = o.bots, rows = () => [['b', 'บอททีมเรา'], ['r', 'บอทศัตรู']].map(([k, l]) => `<div class="dfr"><span>${l}</span>${Object.keys(B.diff).map(d => `<button class="${B.cfg[k] === d ? 'on' : ''}" data-bd="${k}:${d}">${esc(B.diff[d].n)}</button>`).join('')}</div>`).join('');
