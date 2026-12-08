@@ -108,7 +108,7 @@ export function heroSelect(A, o) {
     const nm = q('.nm'); nm.style.left = x0 + 'px'; nm.style.width = w + 'px'; if (port) nm.style.top = (y0 - 26) + 'px';
     const ld = q('.ld'); ld.style.left = (x0 + w / 2 - 60) + 'px'; ld.style.top = (y0 + h / 2) + 'px';
     if (R3) { if (!OV) R3.setSize(W, Hh, false); cam.aspect = W / Hh; const k = h / Hh; cam.position.z = (w / h < .8 ? 40 : 32) / Math.max(.55, k); cam.setViewOffset(W, Hh, W / 2 - (x0 + w / 2), Hh / 2 - (y0 + h / 2), W, Hh); cam.updateProjectionMatrix(); } }
-  function setHero(i) { sel = i; const h = HD[i]; if (!R3) return;
+  function setHero(i) { const chg = sel !== i || !setHero.done; sel = i; setHero.done = 1; const h = HD[i]; if (chg && o.onHero) try { o.onHero(i); } catch (e) { } if (!R3) return;
     if (H) { ped.remove(H.root); H = null; }
     if (!A.RIG.ready) { q('.ld').textContent = 'กำลังโหลดตัวละคร…'; return; } q('.ld').textContent = '';
     try { H = A.makeRigHero(h.kit); H.cw = 0; H.idleS = A.RIG.clips && A.RIG.clips[SIDLE[h.kit]] ? SIDLE[h.kit] : H.idle; H.root.visible = true; H.root.position.set(0, 0, 0); ped.add(H.root); } catch (e) { console.warn(e); H = null; return; }

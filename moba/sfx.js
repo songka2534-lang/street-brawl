@@ -3,7 +3,7 @@
 export function createSfx(opts) {
   const getVol = opts.vol || (() => 80), getL = opts.listener || (() => null);
   let ctx = null, master = null, comp = null, verb = null, verbIn = null, nW = null, nP = null, nB = null, voices = 0, musicOn = false, musicG = null, musT = null, musStep = 0, musNext = 0;
-  const last = {};
+  const last = {}; let ambOn = false;
   /* recorded samples (snd/*.mp3) used where they exist; the synth recipes stay as fallback and for whooshes */
   const V = (b, n) => Array.from({ length: n }, (_, i) => b + '_' + (i + 1));
   const SMP = {
@@ -11,8 +11,8 @@ export function createSfx(opts) {
     boom: k => SMP.explode(k), tower: () => ['boomBig_1'], thunder: k => k >= 1 ? ['thunder_1'] : V('zapHit', 3), zap: () => V('zapHit', 3),
     quake: k => k >= 1.2 ? ['quake_1'] : ['quake_2', 'quake_3'], slam: () => ['quake_1', 'quake_2'], slash: () => V('slash', 4), stab: () => V('slash', 4),
     clang: () => ['chop_1'], hitP: () => V('hit', 5), crit: () => V('heavyHit', 4), arrowHit: () => V('hit', 5), heal: () => V('heal', 3), shield: () => V('shield', 2),
-    magicHit: () => V('magicHit', 2), dash: () => V('dash', 2), charge: () => ['charge_1'], coin: () => V('coin', 2) };
-  const SGAIN = { explode: 1, boom: 1, tower: 1.1, thunder: .9, zap: .8, quake: 1, slam: 1, slash: .75, stab: .7, clang: .8, hitP: .7, crit: .9, arrowHit: .55, heal: .7, shield: .7, magicHit: .6, dash: .7, charge: .6, coin: .5 };
+    magicHit: () => V('magicHit', 2), dash: () => V('dash', 2), charge: () => ['charge_1'], coin: () => V('coin', 2), farHit: () => [...V('hit', 5), ...V('slash', 4), 'chop_1'] };
+  const SGAIN = { explode: 1, boom: 1, tower: 1.1, thunder: .9, zap: .8, quake: 1, slam: 1, slash: .75, stab: .7, clang: .8, hitP: .7, crit: .9, arrowHit: .55, heal: .7, shield: .7, magicHit: .6, dash: .7, charge: .6, coin: .5, farHit: .4 };
   const LAYER = { clang: 1, tower: 1, explode: 1 };
   const ALL = ['explode_1', 'explode_2', 'explode_3', 'boomBig_1', 'boomLow_1', ...V('fireHit', 3), 'thunder_1', ...V('zapHit', 3), 'quake_1', 'quake_2', 'quake_3', ...V('slash', 4), 'chop_1', ...V('hit', 5), ...V('heavyHit', 4), ...V('heal', 3), ...V('shield', 2), ...V('magicHit', 2), ...V('dash', 2), 'charge_1', ...V('coin', 2)];
   const BUF = {}; let loading = false;
@@ -30,7 +30,7 @@ export function createSfx(opts) {
         master = ctx.createGain(); master.connect(comp); comp.connect(ctx.destination);
         verb = ctx.createConvolver(); verb.buffer = mkIR(2.2); verbIn = ctx.createGain(); verbIn.gain.value = .9; verbIn.connect(verb); const vo = ctx.createGain(); vo.gain.value = .55; verb.connect(vo); vo.connect(master);
         nW = mkNoise('w'); nP = mkNoise('p'); nB = mkNoise('b'); loadSamples(); }
-      if (ctx.state === 'suspended') ctx.resume(); applyVol(); if (musicOn && !musT) startMusic(); } catch (e) { } }
+      if (ctx.state === 'suspended') ctx.resume(); applyVol(); if (musicOn && !musT && !(mEl && !mEl.paused)) startMusic(); if (ambOn && !amb) ambient(true); } catch (e) { } }
   ['pointerdown', 'touchend', 'keydown'].forEach(ev => addEventListener(ev, unlock, { passive: true }));
   function applyVol() { if (master) master.gain.value = Math.max(0, Math.min(1, getVol() / 100)) * .8; }
   /* building blocks: out = destination node, t = start time */
@@ -93,14 +93,15 @@ export function createSfx(opts) {
     win: (o, v, t) => [523, 659, 784, 1046, 784, 1046, 1318].forEach((f, i) => { tone(o, t + i * .13, f, f, .5, 'square', .06); tone(v, t + i * .13, f, f, .6, 'sine', .03); }),
     lose: (o, v, t) => [392, 349, 311, 262, 196].forEach((f, i) => tone(o, t + i * .2, f, f, .6, 'triangle', .09)),
     click: (o, v, t) => tone(o, t, 900, 700, .04, 'triangle', .07) };
-  const GAP = { hitP: .045, hitM: .045, crit: .05, swing: .05, shot: .05, magic: .05, coin: .08, tick: .06, hurt: .12, explode: .07, boom: .07, clang: .05, slash: .05, stab: .04, arrowHit: .04, magicHit: .05, fireball: .06, burn: .3, rubble: .2, circle: .3, thunder: .08, quake: .1, whoomp: .08, charge: .3 };
+  const GAP = { farHit: .085, hitP: .045, hitM: .045, crit: .05, swing: .05, shot: .05, magic: .05, coin: .08, tick: .06, hurt: .12, explode: .07, boom: .07, clang: .05, slash: .05, stab: .04, arrowHit: .04, magicHit: .05, fireball: .06, burn: .3, rubble: .2, circle: .3, thunder: .08, quake: .1, whoomp: .08, charge: .3 };
   function play(name, p, vol = 1, size = 1) { if (!ctx || ctx.state !== 'running' || !R[name] || getVol() <= 0) return; applyVol(); const now = ctx.currentTime;
     if (last[name] && now - last[name] < (GAP[name] || .03)) return; let k = vol, pan = 0;
-    if (p) { const L = getL(); if (L) { const dx = p.x - L.x, dz = p.z - L.z, d = Math.hypot(dx, dz); if (d > 46) return; k *= Math.max(.1, Math.pow(1 - d / 46, 1.4)); pan = Math.max(-.85, Math.min(.85, dx / 26)); } }
+    let lp = 0; if (p) { const L = getL(); if (L) { const dx = p.x - L.x, dz = p.z - L.z, d = Math.hypot(dx, dz), MX = 72; if (d > MX) return; k *= Math.max(.06, Math.pow(1 - d / MX, 1.6)); pan = Math.max(-.85, Math.min(.85, dx / 28)); if (d > 12) lp = 18000 * Math.pow(.08, (d - 12) / (MX - 12)); } }
     if (voices > 18) return; last[name] = now; voices++; setTimeout(() => voices--, 900);
-    const g = ctx.createGain(); g.gain.value = k;
-    if (ctx.createStereoPanner && pan) { const pn = ctx.createStereoPanner(); pn.pan.value = pan; g.connect(pn); pn.connect(master); } else g.connect(master);
-    const vs = ctx.createGain(); vs.gain.value = k * .8; vs.connect(verbIn);
+    const g = ctx.createGain(); g.gain.value = k; let tail = g;
+    if (lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = Math.max(700, lp); f.Q.value = .5; g.connect(f); tail = f; }
+    if (ctx.createStereoPanner && pan) { const pn = ctx.createStereoPanner(); pn.pan.value = pan; tail.connect(pn); pn.connect(master); } else tail.connect(master);
+    const vs = ctx.createGain(); vs.gain.value = k * (lp ? 1.1 : .8); vs.connect(verbIn);
     let used = false; const route = SMP[name];
     if (route) { const list = route(size).filter(n => BUF[n]); if (list.length) { const n = list[Math.floor(Math.random() * list.length)], big = name === 'explode' || name === 'boom' ? Math.min(1.25, .7 + size * .3) : 1;
         try { playBuf(g, vs, now + .005, BUF[n], (SGAIN[name] || .8) * big, (name === 'explode' && size < .75 ? 1.05 : 1) * (.96 + Math.random() * .08)); used = true;
@@ -109,13 +110,21 @@ export function createSfx(opts) {
       else if (used && name === 'clang') ring(g, now + .005, [1850, 2930, 4410], .4, .03); else if (used && name === 'tower') R.rubble(g, vs, now + .2); else R[name](g, vs, now + .005, size); } catch (e) { } setTimeout(() => { try { g.disconnect(); vs.disconnect(); } catch (e) { } }, 3200); }
   /* menu music: soft pad + arpeggio, Am-F-C-G */
   const CH = [[220, 261.6, 329.6], [174.6, 220, 261.6], [130.8, 196, 261.6], [196, 246.9, 293.7]];
-  function startMusic() { if (!ctx || musT) return; musicG = ctx.createGain(); musicG.gain.value = 0.0001; musicG.gain.exponentialRampToValueAtTime(.5, ctx.currentTime + 2.5);
+  let mEl = null, mSrc = null, mG = null, mFail = false, amb = null;
+  function startFile() { if (mFail || !ctx) return false; try { if (!mEl) { mEl = new Audio(opts.music || new URL('./mus/lobby.mp3', import.meta.url).href); mEl.loop = true; mEl.preload = 'auto'; mEl.crossOrigin = 'anonymous'; mEl.addEventListener('error', () => { mFail = true; if (musicOn) { stopFile(); startMusic(); } });
+        mSrc = ctx.createMediaElementSource(mEl); mG = ctx.createGain(); mG.gain.value = .0001; mSrc.connect(mG); mG.connect(master); }
+      const t = ctx.currentTime; mG.gain.cancelScheduledValues(t); mG.gain.setValueAtTime(Math.max(.0001, mG.gain.value), t); mG.gain.exponentialRampToValueAtTime(.55, t + 2); const pr = mEl.play(); if (pr && pr.catch) pr.catch(() => { }); return true; } catch (e) { mFail = true; return false; } }
+  function stopFile() { if (!mEl || !mG || !ctx) return; const t = ctx.currentTime; mG.gain.cancelScheduledValues(t); mG.gain.setValueAtTime(Math.max(.0001, mG.gain.value), t); mG.gain.exponentialRampToValueAtTime(.0001, t + 1.4); setTimeout(() => { if (!musicOn && mEl) mEl.pause(); }, 1500); }
+  function ambient(on) { if (!ctx) return; if (on && !amb) { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain(); s.buffer = nB; s.loop = true; f.type = 'lowpass'; f.frequency.value = 380; g.gain.value = .0001;
+      l.frequency.value = .07; lg.gain.value = .018; l.connect(lg); lg.connect(g.gain); s.connect(f); f.connect(g); g.connect(master); s.start(); l.start(); g.gain.setValueAtTime(.0001, ctx.currentTime); g.gain.linearRampToValueAtTime(.04, ctx.currentTime + 3); amb = { s, l, g }; }
+    else if (!on && amb) { const a = amb; amb = null; try { a.g.gain.cancelScheduledValues(ctx.currentTime); a.g.gain.setValueAtTime(a.g.gain.value, ctx.currentTime); a.g.gain.linearRampToValueAtTime(0, ctx.currentTime + 1); setTimeout(() => { try { a.s.stop(); a.l.stop(); a.g.disconnect(); } catch (e) { } }, 1200); } catch (e) { } } }
+  function startMusic() { if (!ctx || musT) return; if (startFile()) return; musicG = ctx.createGain(); musicG.gain.value = 0.0001; musicG.gain.exponentialRampToValueAtTime(.5, ctx.currentTime + 2.5);
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400; musicG.connect(lp); lp.connect(master); const ms = ctx.createGain(); ms.gain.value = .35; musicG.connect(ms); ms.connect(verbIn); musicG._lp = lp; musicG._ms = ms; musStep = 0; musNext = ctx.currentTime + .1;
     musT = setInterval(() => { if (!ctx) return; applyVol(); while (musNext < ctx.currentTime + .4) { const bar = Math.floor(musStep / 8) % 4, st = musStep % 8, c = CH[bar], t = musNext;
         if (st === 0) c.forEach(f => [-.6, .6].forEach(dt => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = dt * 10; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.022, t + .8); g.gain.setValueAtTime(.022, t + 3); g.gain.exponentialRampToValueAtTime(.0001, t + 4.2); o.connect(g); g.connect(musicG); o.start(t); o.stop(t + 4.3); }));
         const ar = [c[0] * 2, c[1] * 2, c[2] * 2, c[1] * 2, c[0] * 4, c[2] * 2, c[1] * 2, c[2] * 2][st]; tone(musicG, t, ar, ar, .45, 'triangle', .05, .01);
         if (st === 0 || st === 4) tone(musicG, t, c[0] / 2, c[0] / 2, .9, 'sine', .12, .02);
         musStep++; musNext += .5; } }, 120); }
-  function stopMusic() { if (!musT) return; clearInterval(musT); musT = null; const g = musicG; musicG = null; if (g && ctx) { try { g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setValueAtTime(Math.max(.0001, g.gain.value), ctx.currentTime); g.gain.exponentialRampToValueAtTime(.0001, ctx.currentTime + 1.2); } catch (e) { } setTimeout(() => { try { g.disconnect(); g._lp.disconnect(); g._ms.disconnect(); } catch (e) { } }, 1500); } }
-  return { play, unlock, applyVol, names: () => Object.keys(R), loaded: () => Object.keys(BUF).length, music(on) { musicOn = !!on; if (on) startMusic(); else stopMusic(); }, get ready() { return !!ctx; } };
+  function stopMusic() { stopFile(); if (!musT) return; clearInterval(musT); musT = null; const g = musicG; musicG = null; if (g && ctx) { try { g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setValueAtTime(Math.max(.0001, g.gain.value), ctx.currentTime); g.gain.exponentialRampToValueAtTime(.0001, ctx.currentTime + 1.2); } catch (e) { } setTimeout(() => { try { g.disconnect(); g._lp.disconnect(); g._ms.disconnect(); } catch (e) { } }, 1500); } }
+  return { play, unlock, applyVol, names: () => Object.keys(R), loaded: () => Object.keys(BUF).length, music(on) { if (musicOn === !!on && (on ? (mEl && !mEl.paused) || musT : true)) return; musicOn = !!on; if (on) startMusic(); else stopMusic(); }, ambient(on) { ambOn = !!on; ambient(ambOn); }, get ready() { return !!ctx; } };
 }
