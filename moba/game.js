@@ -1,5 +1,6 @@
 import { ITEMS, SETS } from './shop.js';
-import { icon, SPELLS } from './icons.js?v=1208f';
+import { icon, SPELLS } from './icons.js?v=1208g';
+import { heroSelect } from './select.js?v=1208g';
 /* Thunder Valley MOBA — single-player combat slice: hero, minion waves, towers, nexus, gold, items */
 const CSS = `
 .gh{position:fixed;inset:0;pointer-events:none;z-index:7;font-family:inherit;color:#eef3ff}
@@ -733,7 +734,13 @@ export function createGame(A) {
     const grid = () => `<div class="gpk">${A.HD.map((h, i) => `<button class="${i === sel ? 'on' : ''}" data-h="${i}"><i style="background:${h.c}"></i>${h.n}<small>${h.r.split(' · ')[0]}</small></button>`).join('')}</div>`;
     const nameBox = () => `<label class="gname">ชื่อของคุณ <input data-name maxlength="12" value="${esc(nm)}" autocomplete="off"></label>`;
     const errP = () => err ? `<p class="gerr">${esc(err)}</p>` : '';
-    const close = () => { if (conn) { try { conn.close(); } catch (e) { } conn = null; } };
+    let hsH = null; const saveSp = sp => { mySpell = sp; try { localStorage.setItem('tv_spell', sp); } catch (e) { } };
+    const openSel = lobby => { ov.style.display = 'none'; hsH = heroSelect(A, { hero: sel, spell: mySpell, spells: SPELLS, icon, title: lobby ? 'เลือกฮีโร่ · ห้อง ' + L.code : 'เลือกฮีโร่', startLabel: lobby ? 'ยืนยัน' : 'เริ่มเกม',
+        bots: lobby ? null : { cfg: BOTCFG, diff: DIFF, onChange: c => { try { localStorage.setItem('tv_bots', JSON.stringify(c)); } catch (e) { } } }, sub: lobby ? 'บอทเติมช่องว่าง: ' + (DIFF[L.diff] ? DIFF[L.diff].n : '') : '',
+        onBack: () => { hsH = null; ov.style.display = ''; if (!lobby) mode = 'menu'; draw(); },
+        onStart: (hi, sp) => { hsH = null; sel = hi; saveSp(sp); if (!lobby) { ov.remove(); start(sel); return; } ov.style.display = '';
+          if (L) { if (me === 'host') { L.players[0].hi = sel; L.players[0].sp = mySpell; pushL(); } else if (conn) { conn.send({ t: 'pk', hi: sel }); conn.send({ t: 'psp', sp: mySpell }); } } draw(); } }); };
+    const close = () => { if (hsH) { hsH.close(); hsH = null; } if (conn) { try { conn.close(); } catch (e) { } conn = null; } };
     const draw = () => { let h = '';
       if (mode === 'menu') h = `<h2>เล่นเกม</h2>${nameBox()}<div class="gmode"><button data-m="bot"><b>เล่นกับบอท</b><span>เล่นคนเดียว 5 ต่อ 5</span></button><button class="gold" data-m="host"><b>${busy ? 'กำลังสร้างห้อง…' : 'สร้างห้องออนไลน์'}</b><span>ได้รหัส 5 ตัว ส่งให้เพื่อน</span></button><button data-m="join"><b>เข้าห้องด้วยรหัส</b><span>กรอกรหัสที่เพื่อนส่งมา</span></button></div>${errP()}<button class="ggo2" data-x>ยกเลิก</button>`;
       else if (mode === 'bot') h = `<h2>เลือกฮีโร่</h2><p>5 ต่อ 5 · คุณ + บอททีมฟ้า 4 ตัว ปะทะบอททีมแดง 5 ตัว · บอทแบ่งเลนตามสายเอง</p>${grid()}${spRow()}
@@ -747,7 +754,7 @@ export function createGame(A) {
           h = `<h2>ห้องออนไลน์</h2><p>รหัสห้อง · ส่งให้เพื่อนกรอกในหน้า "เข้าห้องด้วยรหัส"</p><div class="gcode">${[...L.code].map(c => `<i>${c}</i>`).join('')}</div>
             <div class="grow2"><button data-share>${flash || 'แชร์ / คัดลอกรหัส'}</button>${!host ? '<button data-team>ย้ายทีม</button>' : ''}</div>
             <div class="gteams"><div class="gtb"><b>ทีมฟ้า</b>${team('b')}</div><div class="gtr"><b>ทีมแดง</b>${team('r')}</div></div>
-            <p>ฮีโร่ของคุณ</p>${grid()}${spRow()}
+            <div class="grow2"><button data-pickh style="border-color:#d4ab4e;min-height:46px"><b style="color:#ffe6a0">${esc(A.HD[sel].n)}</b> · ${esc(SPD[mySpell].n)} · แตะเพื่อเลือกฮีโร่</button></div>
             ${host ? `<div class="gdf"><span>บอทเติมช่องว่าง</span>${Object.keys(DIFF).map(k => `<button class="${L.diff === k ? 'on' : ''}" data-ld="${k}">${DIFF[k].n}</button>`).join('')}</div>` : `<p>บอทเติมช่องว่าง: ${DIFF[L.diff] ? DIFF[L.diff].n : 'ปกติ'}</p>`}
             ${host ? `<button class="ggo" data-start>${A.RIG.ready ? 'เริ่มเกม' : 'กำลังโหลดตัวละคร…'}</button>` : `<p class="gwait">รอหัวห้องกดเริ่มเกม…</p>`}
             ${errP()}<button class="ggo2" data-leave>ออกจากห้อง</button>`; } }
@@ -763,7 +770,7 @@ export function createGame(A) {
       pushL(); };
     const lobbyC = (_, m) => { if (!m) return; if (m.t === 'L') { L = m.L; const mine = L.players.find(p => p.id === me); if (mine) { sel = mine.hi; if (SPD[mine.sp]) mySpell = mine.sp; } draw(); }
       else if (m.t === 'full') { err = 'ห้องเต็มแล้ว (10 คน)'; close(); L = null; mode = 'join'; draw(); }
-      else if (m.t === 'go') { live = true; ov.remove(); route = (__, mm) => netClientMsg(mm); startClient(m, conn, me); } };
+      else if (m.t === 'go') { live = true; if (hsH) { hsH.close(); hsH = null; } ov.remove(); route = (__, mm) => netClientMsg(mm); startClient(m, conn, me); } };
     const lostC = () => { if (live) { netLost(); return; } conn = null; L = null; if (document.body.contains(ov)) { err = 'หลุดจากห้อง หรือหัวห้องปิดห้องแล้ว'; mode = 'join'; draw(); } };
     const leaveH = pid => { if (live) { netLeave(pid); return; } if (!L) return; L.players = L.players.filter(p => p.id !== pid); pushL(); };
     const doHost = async () => { if (busy) return; busy = true; err = ''; draw();
@@ -787,7 +794,8 @@ export function createGame(A) {
       const sp = q('[data-sp]'); if (sp) { mySpell = sp.dataset.sp; try { localStorage.setItem('tv_spell', mySpell); } catch (er) { } if (mode === 'lobby' && L) { if (me === 'host') { L.players[0].sp = mySpell; pushL(); } else conn && conn.send({ t: 'psp', sp: mySpell }); } draw(); return; }
       const df = q('[data-df]'); if (df) { const [tm, k] = df.dataset.df.split(':'); BOTCFG[tm] = k; try { localStorage.setItem('tv_bots', JSON.stringify(BOTCFG)); } catch (er) { } draw(); return; }
       const ld = q('[data-ld]'); if (ld && L) { L.diff = ld.dataset.ld; pushL(); return; }
-      const md = q('[data-m]'); if (md) { err = ''; const k = md.dataset.m; if (k === 'host') doHost(); else { mode = k; draw(); } return; }
+      const md = q('[data-m]'); if (md) { err = ''; const k = md.dataset.m; if (k === 'host') doHost(); else if (k === 'bot') openSel(false); else { mode = k; draw(); } return; }
+      if (q('[data-pickh]')) { openSel(true); return; }
       if (q('[data-back]')) { err = ''; mode = 'menu'; draw(); return; }
       if (q('[data-x]')) { close(); ov.remove(); return; }
       if (q('[data-join]')) { const i = ov.querySelector('[data-code]'); doJoin(i ? i.value : ''); return; }

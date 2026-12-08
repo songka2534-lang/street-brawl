@@ -49,7 +49,7 @@ export function icon(name, pal) {
   return `<svg class="gico" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><radialGradient id="ig${i}" cx="50%" cy="36%" r="72%"><stop offset="0" stop-color="${p[0]}"/><stop offset="1" stop-color="${p[1]}"/></radialGradient><filter id="if${i}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><circle cx="32" cy="32" r="32" fill="url(#ig${i})"/><circle cx="32" cy="32" r="29.5" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="1.2"/><path d="M8 26a26 26 0 0 1 48 0" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="5" stroke-linecap="round"/><g filter="url(#if${i})" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">${g}</g></svg>`;
 }
 export const SPELLS = [
-  { id: 'flicker', n: 'วาร์ปสั้น', cd: 120, d: 'พุ่งไปทางที่ลากทันที 8 เมตร' },
+  { id: 'flicker', n: 'วาร์ปสั้น', cd: 120, d: 'พุ่งไปตามทิศที่เดินทันที 8 เมตร (ยืนนิ่ง = ทางที่หันหน้า)' },
   { id: 'heal', n: 'ฟื้นฟู', cd: 120, d: 'ฮีลตัวเองและเพื่อนใกล้ๆ 15% และวิ่งเร็วขึ้น 2 วิ' },
   { id: 'sprint', n: 'เร่งฝีเท้า', cd: 100, d: 'วิ่งเร็วขึ้น 50% นาน 4 วิ' },
   { id: 'execute', n: 'ประหาร', cd: 90, d: 'ฟาดฮีโร่ศัตรูใกล้ๆ ยิ่งเลือดน้อยยิ่งแรง' },
