@@ -9,7 +9,7 @@ const CSS = `
 .hs .f4{bottom:-14%;height:34%;opacity:1;animation:hsDrift 46s linear infinite reverse}
 @keyframes hsDrift{from{background-position:0 0}to{background-position:-1600px 0}}
 .hs .sun{position:absolute;left:50%;top:44%;width:70vmin;height:70vmin;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,rgba(255,236,200,.55),rgba(255,220,190,0) 62%);pointer-events:none}
-.hs canvas.h3{position:absolute;touch-action:none;cursor:grab}
+.hs canvas.h3{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none;cursor:grab}
 .hs .top{position:absolute;left:0;right:0;top:0;height:46px;display:flex;align-items:center;justify-content:space-between;padding:0 max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left));background:linear-gradient(rgba(8,12,32,.7),rgba(8,12,32,0))}
 .hs .top b{font-size:19px;letter-spacing:.05em;color:#ffe6a0;text-shadow:0 0 14px #ffb84a}
 .hs .tbtn{min-height:34px;border-radius:9px;border:1px solid rgba(255,255,255,.3);background:rgba(8,14,32,.6);color:#eef3ff;font:inherit;font-size:13px;padding:0 12px;cursor:pointer}
@@ -43,18 +43,18 @@ const CSS = `
 @media (max-aspect-ratio:1/1){.hs .list{top:52px;width:auto;right:12px;grid-template-columns:repeat(6,1fr)}.hs .hc{height:54px}.hs .info{left:12px;right:12px;width:auto;top:auto;bottom:64px;height:34%}.hs .nm{top:112px}}
 .gico{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}`;
 
-let cloudURL = null;
+let cloudCv = null;
 function cloudTex() {
-  if (cloudURL) return cloudURL;
+  if (cloudCv) return cloudCv;
   const W = 800, H = 260, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), img = g.createImageData(W, H), d = img.data;
-  const P = 64, rnd = new Float32Array(P * P); let s = 1337; for (let i = 0; i < P * P; i++) { s = (s * 16807) % 2147483647; rnd[i] = s / 2147483647; }
-  const val = (x, y, p) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), X = n => ((n % p) + p) % p, Y = n => ((n % P) + P) % P;
-    const a = rnd[Y(yi) * P + X(xi)], b = rnd[Y(yi) * P + X(xi + 1)], cc = rnd[Y(yi + 1) * P + X(xi)], dd = rnd[Y(yi + 1) * P + X(xi + 1)]; return a + (b - a) * u + (cc - a) * v + (a - b - cc + dd) * u * v; };
+  const hsh = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const val = (x, y, p) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), X = n => ((n % p) + p) % p;
+    const a = hsh(X(xi), yi), b = hsh(X(xi + 1), yi), cc = hsh(X(xi), yi + 1), dd = hsh(X(xi + 1), yi + 1); return a + (b - a) * u + (cc - a) * v + (a - b - cc + dd) * u * v; };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let f = 0, amp = .55, fr = 1;
     for (let o = 0; o < 5; o++) { const per = 8 * fr; f += amp * val(x / W * per, y / H * 3 * fr + o * 7, per); amp *= .5; fr *= 2; }
-    const vy = y / H, band = Math.sin(Math.PI * vy), a = Math.max(0, Math.min(1, (f - .42) * 2.6)) * band, i = (y * W + x) * 4, sh = .9 + .1 * (1 - vy);
+    const vy = y / H, band = Math.pow(Math.sin(Math.PI * vy), 1.6), a = Math.max(0, Math.min(1, (f - .42) * 2.6)) * band, i = (y * W + x) * 4, sh = .9 + .1 * (1 - vy);
     d[i] = 255 * sh; d[i + 1] = 250 * sh; d[i + 2] = 255; d[i + 3] = a * 255; }
-  g.putImageData(img, 0, 0); cloudURL = c.toDataURL('image/png'); return cloudURL;
+  g.putImageData(img, 0, 0); cloudCv = c; return c;
 }
 
 const SIDLE = { tank: 'Melee_2H_Idle', fighter: 'Melee_2H_Idle', assassin: 'Idle_B', mage: 'Idle_A', marksman: 'Ranged_Bow_Idle', support: 'Idle_A' };
@@ -67,19 +67,29 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 export function heroSelect(A, o) {
   const THREE = A.THREE, HD = A.HD; let sel = o.hero || 0, spell = o.spell, closed = false;
   if (!document.getElementById('hsCSS')) { const st = document.createElement('style'); st.id = 'hsCSS'; st.textContent = CSS; document.head.appendChild(st); }
-  const el = document.createElement('div'); el.className = 'hs'; const cu = cloudTex();
-  el.innerHTML = `<div class="sun"></div>${[1, 2, 3, 4].map(i => `<div class="fog f${i}" style="background-image:url(${cu});background-size:1600px 100%"></div>`).join('')}
-    <canvas class="h3"></canvas><div class="ld"></div>
+  const el = document.createElement('div'); el.className = 'hs';
+  el.innerHTML = `<canvas class="h3"></canvas><div class="ld"></div>
     <div class="top"><button class="tbtn" data-back>‹ กลับ</button><b>${esc(o.title || 'เลือกฮีโร่')}</b><span style="font-size:12px;color:#cfd9f2;text-align:right">${o.bots ? '<button class="tbtn" data-bots></button>' : esc(o.sub || '')}</span></div>
     <div class="list"></div><div class="nm"></div><div class="info"></div>
     <div class="bot"><button class="chip" data-spell></button></div><button class="go" data-go></button>`;
   document.body.appendChild(el);
   const q = s => el.querySelector(s), cv = q('canvas.h3');
   /* ---------- 3D stage ---------- */
-  let R3 = null, scene, cam, ped, ring2, beam, rimL, H = null, intro = [], introI = 0, introT = 0, yaw = 0, yawV = 0, drag = null, raf = 0, last = performance.now(), flash = 0;
+  let R3 = null, fogs = [], scene, cam, ped, ring2, beam, rimL, H = null, intro = [], introI = 0, introT = 0, yaw = 0, yawV = 0, drag = null, raf = 0, last = performance.now(), flash = 0;
   try {
-    R3 = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true }); R3.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R3.outputColorSpace = THREE.SRGBColorSpace; R3.toneMapping = THREE.ACESFilmicToneMapping; R3.toneMappingExposure = 1.15;
-    scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(26, 1, .1, 120); cam.position.set(0, 3.1, 16); cam.lookAt(0, 1.95, 0);
+    R3 = new THREE.WebGLRenderer({ canvas: cv, alpha: false, antialias: true, powerPreference: 'high-performance' }); R3.setPixelRatio(Math.min(1.5, devicePixelRatio || 1)); R3.outputColorSpace = THREE.SRGBColorSpace; R3.toneMapping = THREE.ACESFilmicToneMapping; R3.toneMappingExposure = 1.15;
+    scene = new THREE.Scene();
+    { const sc = document.createElement('canvas'); sc.width = 256; sc.height = 512; const g = sc.getContext('2d'), lg = g.createLinearGradient(0, 0, 0, 512);
+      [[0, '#141c44'], [.3, '#2f3b78'], [.55, '#7a83b6'], [.7, '#d6c0c6'], [.8, '#f0dccb'], [1, '#e7e1ec']].forEach(([o, c]) => lg.addColorStop(o, c)); g.fillStyle = lg; g.fillRect(0, 0, 256, 512);
+      const rg = g.createRadialGradient(128, 225, 0, 128, 225, 150); rg.addColorStop(0, 'rgba(255,236,200,.5)'); rg.addColorStop(1, 'rgba(255,236,200,0)'); g.fillStyle = rg; g.fillRect(0, 0, 256, 512);
+      for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(255,255,255,${.25 + (i % 4) * .15})`; g.fillRect((i * 97) % 256, (i * 53) % 170, i % 5 ? 1 : 2, i % 5 ? 1 : 2); }
+      const bt = new THREE.CanvasTexture(sc); bt.colorSpace = THREE.SRGBColorSpace; scene.background = bt; }
+    fogs = []; { const ct = cloudTex();
+      [[-28, 10, 150, 14, .26, '#d8d4f0', .0035], [-20, 3.6, 130, 12, .38, '#ece6f6', -.005], [-11, -2.6, 110, 9, .92, '#ffffff', .008], [5, -2.8, 70, 4.6, 1, '#ffffff', -.013]].forEach(([z, y, w, h, op, col, sp]) => {
+        const t = new THREE.CanvasTexture(ct); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.x = w / 34;
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: op, depthWrite: false, color: col, fog: false }));
+        m.position.set(0, y, z); m.renderOrder = z > 0 ? 5 : -5; scene.add(m); fogs.push({ t, sp }); }); }
+    cam = new THREE.PerspectiveCamera(26, 1, .1, 120); cam.position.set(0, 3.1, 16); cam.lookAt(0, 1.95, 0);
     scene.add(new THREE.HemisphereLight('#dfe6ff', '#4a3a5a', 1.35)); const key = new THREE.DirectionalLight('#fff1dc', 2.4); key.position.set(3, 6, 5); scene.add(key);
     rimL = new THREE.DirectionalLight('#7fb2ff', 2.2); rimL.position.set(-4, 4, -5); scene.add(rimL);
     const add = m => { m.blending = THREE.AdditiveBlending; m.transparent = true; m.depthWrite = false; return m; };
@@ -92,10 +102,9 @@ export function heroSelect(A, o) {
   } catch (e) { R3 = null; console.warn('hero select 3D', e); }
   function layout() { const W = innerWidth, Hh = innerHeight, li = q('.list').getBoundingClientRect(), inf = q('.info').getBoundingClientRect(), port = W < Hh;
     const x0 = port ? 0 : li.right + 6, x1 = port ? W : inf.left - 6, y0 = port ? li.bottom + 30 : 46, y1 = port ? inf.top : Hh - 6, w = Math.max(120, x1 - x0), h = Math.max(160, y1 - y0);
-    cv.style.left = x0 + 'px'; cv.style.top = y0 + 'px'; cv.style.width = w + 'px'; cv.style.height = h + 'px';
     const nm = q('.nm'); nm.style.left = x0 + 'px'; nm.style.width = w + 'px'; if (port) nm.style.top = (y0 - 26) + 'px';
     const ld = q('.ld'); ld.style.left = (x0 + w / 2 - 60) + 'px'; ld.style.top = (y0 + h / 2) + 'px';
-    if (R3) { R3.setSize(w, h, false); cam.aspect = w / h; cam.position.z = cam.aspect < .8 ? 20 : 16; cam.updateProjectionMatrix(); } }
+    if (R3) { R3.setSize(W, Hh, false); cam.aspect = W / Hh; const k = h / Hh; cam.position.z = (w / h < .8 ? 20 : 16) / Math.max(.55, k); cam.setViewOffset(W, Hh, W / 2 - (x0 + w / 2), Hh / 2 - (y0 + h / 2), W, Hh); cam.updateProjectionMatrix(); } }
   function setHero(i) { sel = i; const h = HD[i]; if (!R3) return;
     if (H) { ped.remove(H.root); H = null; }
     if (!A.RIG.ready) { q('.ld').textContent = 'กำลังโหลดตัวละคร…'; return; } q('.ld').textContent = '';
@@ -107,7 +116,7 @@ export function heroSelect(A, o) {
     if (H) { if (introI < intro.length) { introT += dt; const c = A.RIG.clips[intro[introI]], dur = c ? c.duration : 1; if (introT >= dur - .05) { introI++; introT = 0; A.setClip(H, introI < intro.length ? intro[introI] : H.idleS); } }
       H.mixer.update(dt); if (H.carry) try { A.doCarry(H, 0, dt); } catch (e) { } }
     if (!drag) { yaw += yawV * dt; yawV *= Math.pow(.04, dt); if (Math.abs(yawV) < .05) yaw += (0 - yaw) * Math.min(1, dt * 1.2) * (introI >= intro.length ? .25 : 1); }
-    ped.rotation.y = yaw; flash = Math.max(0, flash - dt * .9); ring2.material.opacity = .4 + .25 * Math.sin(now / 500) + flash * .6; ring2.scale.setScalar(1 + flash * .35); beam.material.opacity = .06 + flash * .14;
+    for (const f of fogs) f.t.offset.x += f.sp * dt; ped.rotation.y = yaw; flash = Math.max(0, flash - dt * .9); ring2.material.opacity = .4 + .25 * Math.sin(now / 500) + flash * .6; ring2.scale.setScalar(1 + flash * .35); beam.material.opacity = .06 + flash * .14;
     R3.render(scene, cam); }
   cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y0: yaw, t: performance.now() }; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener('pointermove', e => { if (!drag) return; const nx = (e.clientX - drag.x) / 120; yawV = (yaw - (drag.y0 + nx)) / -.016; yaw = drag.y0 + nx; });
