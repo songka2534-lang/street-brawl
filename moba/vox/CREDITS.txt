@@ -1,0 +1,5 @@
+Asni Valley - voice effort/hurt/death sounds
+
+CC0: "Male Grunt/Yelling Sounds" (opengameart.org/content/male-gruntyelling-sounds) - tank_*, fighter_*, marksman_*
+CC0: EZduzziteh - "Hurt Sound Effects" (opengameart.org/content/hurt-sound-effects) - m_hurt_*
+CC-BY 4.0: PlumpDev - "Female Gruntwork - 1" (opengameart.org/node/92745) - f_* (cut into separate clips)
