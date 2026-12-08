@@ -23,7 +23,7 @@ body.hsel .title,body.hsel .bar,body.hsel .boss,body.hsel .walkui,body.hsel #lab
 .hs .hc.on{border:2px solid #ffd66a;box-shadow:0 0 14px rgba(255,190,80,.6)}
 .hs .nm{position:absolute;top:50px;text-align:center;pointer-events:none}
 .hs .nm div{font-size:24px;font-weight:700;color:#fff;letter-spacing:.02em}.hs .nm small{display:block;font-size:12px;color:#ffe6a0;text-shadow:0 1px 3px #000}
-.hs .info{position:absolute;right:max(12px,env(safe-area-inset-right));top:54px;width:330px;bottom:62px;overflow:auto;border-radius:13px;border:1px solid rgba(212,171,78,.6);background:linear-gradient(180deg,rgba(10,16,40,.9),rgba(10,16,40,.78));padding:10px 12px;box-sizing:border-box}
+.hs .info{position:absolute;right:max(12px,env(safe-area-inset-right));top:54px;width:330px;max-height:calc(100% - 120px);overflow:auto;border-radius:13px;border:1px solid rgba(212,171,78,.6);background:linear-gradient(180deg,rgba(10,16,40,.9),rgba(10,16,40,.78));padding:10px 12px;box-sizing:border-box}
 .hs .st{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;margin-bottom:6px}
 .hs .st div{display:flex;align-items:center;gap:6px;font-size:10.5px;color:#cfd9f2}.hs .st span{width:46px}.hs .st i{flex:1;height:6px;border-radius:3px;background:#1a2550;overflow:hidden}.hs .st b{display:block;height:100%;background:linear-gradient(90deg,#ffd66a,#ff9a4a)}
 .hs .sk{display:flex;gap:9px;align-items:flex-start;margin-top:8px}.hs .sk .ic{position:relative;flex:none;width:34px;height:34px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 1px rgba(255,214,106,.6)}
@@ -42,7 +42,7 @@ body.hsel .title,body.hsel .bar,body.hsel .boss,body.hsel .walkui,body.hsel #lab
 .hs .dfr{display:flex;align-items:center;gap:6px;margin:6px 0}.hs .dfr span{width:80px;font-size:13px}.hs .dfr button{min-height:38px;min-width:66px;border-radius:9px;border:1px solid #33447a;background:#101b3a;color:#e6ecfa;font:inherit;cursor:pointer}.hs .dfr button.on{border-color:#ffd66a;color:#ffe6a0}
 .hs .ld{position:absolute;color:#fff;font-size:13px;text-shadow:0 1px 3px #000;pointer-events:none}
 @media (max-width:760px){.hs .info{width:262px}.hs .list{width:132px}.hs .hc{height:60px}.hs .go{width:170px}}
-@media (max-aspect-ratio:1/1){.hs .list{top:52px;width:auto;right:12px;grid-template-columns:repeat(6,1fr)}.hs .hc{height:54px}.hs .info{left:12px;right:12px;width:auto;top:auto;bottom:64px;height:34%}.hs .nm{top:112px}}
+@media (max-aspect-ratio:1/1){.hs .list{top:52px;width:auto;right:12px;grid-template-columns:repeat(6,1fr)}.hs .hc{height:54px}.hs .info{left:12px;right:12px;width:auto;top:auto;bottom:64px;max-height:34%}.hs .nm{top:112px}}
 .gico{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}`;
 
 let cloudCv = null;
