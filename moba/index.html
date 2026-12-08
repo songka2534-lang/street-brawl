@@ -180,7 +180,7 @@ body.home .title,body.home .bar,body.home .boss,body.home .walkui,body.home #lab
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
   /* auto-update: when a newer version is deployed, reload once so the plain link always runs the latest build */
-  const APPV = '1209d';
+  const APPV = '1209e';
   try { if (/github\.io$/.test(location.hostname)) fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (!j || !j.v || j.v === APPV) return; const k = 'tv_rl_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); const u = new URL(location.href); u.searchParams.set('v', j.v); location.replace(u.toString()); }).catch(() => { }); } catch (e) { }
 
 {
@@ -216,6 +216,7 @@ async function main() {
     const a = hash(xi, zi), b = hash(xi + 1, zi), c = hash(xi, zi + 1), d = hash(xi + 1, zi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
   const fbm = (x, z) => vn(x, z) * .55 + vn(x * 2.07 + 5.3, z * 2.07 + 1.7) * .3 + vn(x * 4.3 + 9.1, z * 4.3 + 3.3) * .15;
 
+  let VW = innerWidth, VH = innerHeight;
   const isMobile = matchMedia('(pointer:coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
   let Q = (() => { try { const v = localStorage.getItem('tv_q'); if (v !== null && [0, 1, 2].includes(+v)) return +v; } catch (e) { } return isMobile ? 0 : 1; })(), hiQ = Q >= 1;
   const pr = () => Math.min(devicePixelRatio || 1, Q === 2 ? 3 : hiQ ? 2 : 1.25);
@@ -223,7 +224,7 @@ async function main() {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); }
   catch (e) { setLoad('เครื่องนี้เปิดกราฟิก 3D (WebGL) ไม่ได้', 100); return; }
-  renderer.setPixelRatio(pr()); renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(pr()); renderer.setSize(innerWidth, innerHeight, false);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   $('#stage').appendChild(renderer.domElement);
@@ -996,8 +997,10 @@ void main(){ vec2 d = vUv - uC; vec2 da = vec2(d.x * uAsp, d.y); float r = lengt
       sMat.makeBasis(bx, sunUp, bz); sMat.setPosition(c.x + sunUp.x * 17, c.y + sunUp.y * 17, c.z + sunUp.z * 17); m.matrix.copy(sMat); m.matrixWorldNeedsUpdate = true; }
   }
 
-  function resize() { const w = innerWidth, h = innerHeight; camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setPixelRatio(pr()); renderer.setSize(w, h); composer.setPixelRatio(pr()); composer.setSize(w, h); fxF.mat.uniforms.uScale.value = fxS.mat.uniforms.uScale.value = renderer.domElement.height * .5; }
+  function resize() { const st = $('#stage'), w = (st && st.clientWidth) || innerWidth, h = (st && st.clientHeight) || innerHeight; VW = w; VH = h; camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setPixelRatio(pr()); renderer.setSize(w, h, false); renderer.setViewport(0, 0, w, h); composer.setPixelRatio(pr()); composer.setSize(w, h); fxF.mat.uniforms.uScale.value = fxS.mat.uniforms.uScale.value = renderer.domElement.height * .5; }
   addEventListener('resize', resize); resize();
+  const resizeLater = () => { resize(); setTimeout(resize, 250); setTimeout(resize, 700); };
+  addEventListener('orientationchange', resizeLater); if (window.visualViewport) visualViewport.addEventListener('resize', resizeLater);
 
   /* ---------- weather particles (petals, leaves, snow) ---------- */
   const leafTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); x.translate(16, 16); x.rotate(.6); x.fillStyle = '#ffffff'; x.beginPath(); x.ellipse(0, 0, 13, 6, 0, 0, 6.3); x.fill();
@@ -1112,7 +1115,7 @@ void main(){ vec2 d = vUv - uC; vec2 da = vec2(d.x * uAsp, d.y); float r = lengt
   const lblBox = $('#labels');
   const labels = LBL.map(([t, x, z, y, c]) => { const el = document.createElement('div'); el.className = 'lb ' + c; const s = document.createElement('span'); s.textContent = t; el.appendChild(s); lblBox.appendChild(el); return { el, p: new THREE.Vector3(x, groundAt(x, z) + y, z) }; });
   let showL = true; const lv = new THREE.Vector3();
-  function updLabels() { if (!showL) return; const w = innerWidth, h = innerHeight;
+  function updLabels() { if (!showL) return; const w = VW, h = VH;
     for (const L of labels) { if (L.off) { L.el.style.opacity = 0; continue; } lv.copy(L.p).project(camera); if (lv.z > 1 || lv.z < -1) { L.el.style.opacity = 0; continue; } L.el.style.opacity = 1;
       L.el.style.transform = `translate(${((lv.x * .5 + .5) * w).toFixed(1)}px,${((-lv.y * .5 + .5) * h).toFixed(1)}px) translate(-50%,-100%)`; } }
 
@@ -1432,7 +1435,7 @@ void main(){ vec2 d = vUv - uC; vec2 da = vec2(d.x * uAsp, d.y); float r = lengt
   const pv = new THREE.Vector3();
   function updPops(t) { for (let i = POPS.length - 1; i >= 0; i--) { const o = POPS[i], k = (t - o.t0) / 1.2; if (k >= 1) { o.el.remove(); POPS.splice(i, 1); continue; }
       pv.copy(o.p); pv.y += k * 2.2; pv.project(camera); if (pv.z > 1) { o.el.style.opacity = 0; continue; } const sc = 1 + Math.max(0, 1 - k / .15) * .6;
-      o.el.style.opacity = String(1 - k * k); o.el.style.transform = `translate(${((pv.x * .5 + .5) * innerWidth).toFixed(1)}px,${((-pv.y * .5 + .5) * innerHeight).toFixed(1)}px) translate(-50%,-50%) scale(${sc.toFixed(2)})`; } }
+      o.el.style.opacity = String(1 - k * k); o.el.style.transform = `translate(${((pv.x * .5 + .5) * VW).toFixed(1)}px,${((-pv.y * .5 + .5) * VH).toFixed(1)}px) translate(-50%,-50%) scale(${sc.toFixed(2)})`; } }
   function dumHit(d, dmg, col = '#ffffff', txt = null, kb = 0) { if (GAMEON && DUMHOOK) { DUMHOOK(frVec(d.pos.clone()), dmg); return; } d.fl = 1; d.v += 2.5 + kb; d.kb = Math.max(d.kb, kb); if (d.bar) barDmg(d.bar, dmg); popText(d.pos.x, d.pos.y + 5, txt || String(dmg), col); fxF.spawn(d.pos.x - .6, d.pos.y + 2.1, d.pos.z, .9, '#fff2b8', .12, 0, 0, 0, .5, 3); }
 
   /* ---------- overhead HP / MP bars (HOK style) ---------- */
@@ -1461,7 +1464,7 @@ void main(){ vec2 d = vUv - uC; vec2 da = vec2(d.x * uAsp, d.y); float r = lengt
       B.shE.style.left = (B.hp / tot * 100).toFixed(2) + '%'; B.shE.style.width = (B.sh / tot * 100).toFixed(2) + '%'; if (B.mpE) B.mpE.style.width = (B.mp / B.mpMax * 100).toFixed(2) + '%';
       bv.copy(B.p).project(camera); if (bv.z > 1 || Math.abs(bv.x) > 1.2 || Math.abs(bv.y) > 1.2) { B.el.style.display = 'none'; continue; }
       B.el.style.display = 'flex'; B.el.style.opacity = String(B.op);
-      B.el.style.transform = `translate(${((bv.x * .5 + .5) * innerWidth).toFixed(1)}px,${((-bv.y * .5 + .5) * innerHeight).toFixed(1)}px) translate(-50%,-100%)`; } }
+      B.el.style.transform = `translate(${((bv.x * .5 + .5) * VW).toFixed(1)}px,${((-bv.y * .5 + .5) * VH).toFixed(1)}px) translate(-50%,-100%)`; } }
   const HPMAX = h => 2000 + h.st[0] * 400, MPMAX = { tank: 400, fighter: 400, assassin: 400, mage: 600, marksman: 400, support: 500 }, MPCOST = { '1': 40, '2': 60, 'อัลติ': 100 };
   const heroBar = mkBar({ name: ' ', lv: 15, w: 104, col: '#5fd36a', max: 3000, mp: 400, mpRegen: 14 });
   const walkBar = mkBar({ name: 'ราชสีห์เหล็ก', lv: 15, w: 104, col: '#5fd36a', max: HPMAX(HD[0]), mp: 400 });
@@ -1631,7 +1634,7 @@ void main(){ vec2 d = vUv - 0.5; float a = fract(atan(d.y, d.x) / 6.28318 + 0.25
   function shockwave(p, amp) { p = frVec(p); wv3.copy(p).project(camera); if (wv3.z > 1) return; waveP.uniforms.uC.value.set(wv3.x * .5 + .5, wv3.y * .5 + .5); WAVE.t0 = GT.t; WAVE.amp = amp; WAVE.ab = Math.max(WAVE.ab, amp * .8); }
   const zoomPunch = a => { WAVE.z = Math.max(WAVE.z, a); };
   function updWave(dt) { const k = (GT.t - WAVE.t0) / WAVE.dur; WAVE.ab *= Math.exp(-dt * 7); WAVE.z *= Math.exp(-dt * 6); const on = (k < 1 || WAVE.ab > .02 || WAVE.z > .02) && hiQ; waveP.enabled = on; if (!on) return;
-    waveP.uniforms.uT.value = Math.min(1, k); waveP.uniforms.uAmp.value = k < 1 ? WAVE.amp : 0; waveP.uniforms.uAb.value = WAVE.ab; waveP.uniforms.uAsp.value = innerWidth / innerHeight; waveP.uniforms.uZoom.value = WAVE.z; }
+    waveP.uniforms.uT.value = Math.min(1, k); waveP.uniforms.uAmp.value = k < 1 ? WAVE.amp : 0; waveP.uniforms.uAb.value = WAVE.ab; waveP.uniforms.uAsp.value = VW / VH; waveP.uniforms.uZoom.value = WAVE.z; }
   const hitStop = ms => { GT.freezeUntil = clock.elapsedTime + ms / 1000; };
   /* textured smoke, scorch marks, trail texture */
   fxS.mat.uniforms.map.value = fxTex('smoke_04');
@@ -1862,7 +1865,7 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
   rcEl.innerHTML = '<svg viewBox="0 0 48 48" width="58" height="58"><circle cx="24" cy="24" r="19" fill="rgba(10,16,28,.55)" stroke="rgba(255,255,255,.18)" stroke-width="4"/><circle id="rcArc" cx="24" cy="24" r="19" fill="none" stroke="#7fd0ff" stroke-width="4" stroke-linecap="round" stroke-dasharray="119.4" stroke-dashoffset="119.4" transform="rotate(-90 24 24)"/></svg><b id="rcNum">6</b>';
   popBox.appendChild(rcEl); const rcArc = rcEl.querySelector('#rcArc'), rcNum = rcEl.querySelector('#rcNum'), rcV = new THREE.Vector3();
   function rcShow(p, frac, sec) { rcV.copy(p).project(camera); if (rcV.z > 1) return; RC.on = true; rcArc.setAttribute('stroke-dashoffset', (119.4 * (1 - frac)).toFixed(1)); rcNum.textContent = Math.max(1, Math.ceil(sec));
-    rcEl.style.transform = `translate(${((rcV.x * .5 + .5) * innerWidth - 29).toFixed(1)}px,${((-rcV.y * .5 + .5) * innerHeight - 29).toFixed(1)}px)`; }
+    rcEl.style.transform = `translate(${((rcV.x * .5 + .5) * VW - 29).toFixed(1)}px,${((-rcV.y * .5 + .5) * VH - 29).toFixed(1)}px)`; }
   const RFA = new THREE.Vector3(FOUNT.b[0] + 13, 0, FOUNT.b[1] + 3);
   function recallStep(e, P, H, O, X) { const CH = X ? 2.2 : 6, hp = H.root.position;
     if (O.once('c0', true)) { const fl = () => H.root.position; if (H.cur === 'PickUp') H.cur = null;
@@ -1961,7 +1964,7 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
   const soldierMeshes = () => [...Object.values(I), ...Object.values(IC)];
   ['gesturestart', 'gesturechange'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
   document.addEventListener('dblclick', e => { if (GAMEON) e.preventDefault(); }, { passive: false });
-  function enterGame() { GAMEON = true; document.body.classList.remove('home'); POST = null; if (walking) setWalk(false); hideHeroes(); stopTour(); tw = null; controls.enabled = false; document.body.classList.add('ingame');
+  function enterGame() { GAMEON = true; document.body.classList.remove('home'); POST = null; resize(); if (walking) setWalk(false); hideHeroes(); stopTour(); tw = null; controls.enabled = false; document.body.classList.add('ingame');
     soldierMeshes().forEach(m => { m.visible = false; }); WK.th = WK.thT = 0; WK.zt = Math.min(innerWidth, innerHeight) < 520 ? .47 : .3; joy.hidden = false; try { window.focus(); } catch (e) {} }
   function exitGame() { GAMEON = false; controls.enabled = true; document.body.classList.remove('ingame'); soldierMeshes().forEach(m => { m.visible = true; }); joy.hidden = true; flyTo(VIEW.over, 1.6); setCamBtn('over'); setTimeout(openHome, 50); }
   const HOMEAPI = { enter() { document.body.classList.add('home'); if (!touring && !GAMEON) { if (walking) setWalk(false); startTour(); } },
@@ -2105,7 +2108,7 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
     controls.target.x = Math.max(-125, Math.min(125, controls.target.x)); controls.target.z = Math.max(-125, Math.min(125, controls.target.z));
     updLabels(); updHeroBars(dt); updShop(dt);
     updShafts(t);
-    fpsN++; const now = performance.now(); if (now - fpsT > 500) { const fps = fpsN * 1000 / (now - fpsT); fpsN = 0; fpsT = now; fpsEl.textContent = 'FPS ' + Math.round(fps);
+    fpsN++; const now = performance.now(); if (now - fpsT > 500) { { const st = $('#stage'); if (st && (st.clientWidth !== VW || st.clientHeight !== VH)) resize(); } const fps = fpsN * 1000 / (now - fpsT); fpsN = 0; fpsT = now; fpsEl.textContent = 'FPS ' + Math.round(fps);
       if (Q === 2 && fps < 30) { slowT += .5; if (slowT >= 3) $('#gfxWarn').hidden = false; } else slowT = 0; }
     const shk = SHK.a; SHK.a *= Math.exp(-7 * dt); if (shk > .01) { vP.copy(camera.position); camera.position.x += (R() - .5) * shk; camera.position.y += (R() - .5) * shk; camera.position.z += (R() - .5) * shk; }
     if (hiQ) { try { composer.render(); } catch (e) { if (gtao && gtao.enabled) { gtao.enabled = false; gtao = null; } else throw e; } } else renderer.render(scene, camera);

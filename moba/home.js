@@ -147,7 +147,7 @@ export function heroStage(A) {
     if (!drag) { yaw += yawV * dt; yawV *= Math.pow(.04, dt); if (Math.abs(yawV) < .05) yaw += (0 - yaw) * Math.min(1, dt * .8); }
     ped.rotation.y = yaw; flash = Math.max(0, flash - dt * .9); ring.material.opacity = .4 + .25 * Math.sin(t * 2) + flash * .6; ring.scale.setScalar(1 + flash * .35); beam.material.opacity = .06 + flash * .14;
     const asp = r.width / r.height; cam.aspect = asp; cam.position.set(0, 3.4, asp < .62 ? 24 : 19); cam.lookAt(0, 3.3, 0); cam.updateProjectionMatrix();
-    const W = innerWidth, Hh = innerHeight, x = Math.max(0, r.left), y = Math.max(0, Hh - r.bottom), w = Math.min(r.width, W - x), h = Math.min(r.height, Hh - y);
+    const cr = R.domElement.getBoundingClientRect(), W = cr.width, Hh = cr.height, x = Math.max(0, r.left - cr.left), y = Math.max(0, cr.bottom - r.bottom), w = Math.min(r.width, W - x), h = Math.min(r.height, Hh - y);
     const ac = R.autoClear, ex = R.toneMappingExposure, rt = R.getRenderTarget(); R.setRenderTarget(null); R.autoClear = false; R.clearDepth(); R.toneMappingExposure = 1.1;
     R.setScissorTest(true); R.setViewport(x, y, w, h); R.setScissor(x, y, w, h);
     try { R.render(scene, cam); } finally { R.setScissorTest(false); R.setViewport(0, 0, W, Hh); R.setScissor(0, 0, W, Hh); R.autoClear = ac; R.toneMappingExposure = ex; R.setRenderTarget(rt); } }
