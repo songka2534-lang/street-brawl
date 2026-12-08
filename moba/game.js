@@ -1,7 +1,7 @@
 import { ITEMS, SETS } from './shop.js';
 import { icon, SPELLS } from './icons.js?v=1208g';
 import { heroSelect } from './select.js?v=1209b';
-import { homeCSS, homeHTML, heroStage } from './home.js?v=1209g';
+import { homeCSS, homeHTML, heroStage } from './home.js?v=1209h';
 /* Thunder Valley MOBA — single-player combat slice: hero, minion waves, towers, nexus, gold, items */
 const CSS = `
 .gh{position:fixed;inset:0;pointer-events:none;z-index:7;font-family:inherit;color:#eef3ff}
@@ -56,7 +56,7 @@ const SK_CLIP = { tank: [['Running_A', 1.4], 'Melee_Blocking', ['Melee_2H_Attack
   assassin: ['Use_Item', ['Melee_Dualwield_Attack_Stab', 1.6], ['Melee_Dualwield_Attack_Chop', 3]], mage: ['Ranged_Magic_Shoot', 'Ranged_Magic_Raise', 'Ranged_Magic_Spellcasting_Long'],
   marksman: [['Ranged_Bow_Release', 1.3], ['Dodge_Backward', .8], 'Ranged_Bow_Release'], support: ['Ranged_Magic_Shoot', 'Use_Item', ['Ranged_Magic_Summon', 1.3]] };
 const BASE = { tank: { atk: 60, ap: 0, armor: 60, mr: 40, as: .9, range: 3.8 }, fighter: { atk: 75, ap: 0, armor: 40, mr: 30, as: 1, range: 3.8 }, assassin: { atk: 85, ap: 0, armor: 25, mr: 20, as: 1.15, range: 3.4 },
-  mage: { atk: 45, ap: 70, armor: 20, mr: 25, as: .85, range: 13.5, ranged: 1 }, marksman: { atk: 80, ap: 0, armor: 20, mr: 20, as: 1.2, range: 11, ranged: 1 }, support: { atk: 40, ap: 45, armor: 30, mr: 30, as: .85, range: 9, ranged: 1 } };
+  mage: { atk: 34, ap: 80, armor: 20, mr: 25, as: .85, range: 13.5, ranged: 1 }, marksman: { atk: 80, ap: 0, armor: 20, mr: 20, as: 1.2, range: 11, ranged: 1 }, support: { atk: 40, ap: 45, armor: 30, mr: 30, as: .85, range: 9, ranged: 1 } };
 const MIN = { m: { hp: 380, atk: 28, range: 2.6, as: 1, armor: 10, speed: 5, gold: 40 }, g: { hp: 260, atk: 38, range: 8, as: .9, armor: 0, speed: 5, gold: 40 }, c: { hp: 850, atk: 70, range: 9, as: .6, armor: 30, speed: 4.4, gold: 80 } };
 const LANES = ['top', 'mid', 'bot'];
 
@@ -178,13 +178,20 @@ export function createGame(A) {
       fx.fxArrow(a, b, '#d9f0c0', Math.max(.12, dist(C, tgt) / 60), () => { const { d, crit } = atkDamage(C, tgt); deal(C, tgt, d, 'phy', { crit }); fx.impact3(b, third ? '#9fe8ff' : '#ffffff', third ? .8 : .45); fx.burst(b, '#ffffff', 5, 6, .2);
         if (third) { deal(C, tgt, 60 + .4 * C.atk, 'mag'); fx.spr('electric_ring', b, { size: 4, dur: .4, tint: '#9fe8ff', mono: true, i: 1.6 }); } }); return; }
     if (kit === 'mage') { const big = n % 3 === 0, dur = Math.max(.15, dist(C, tgt) / 34), ball = fx.fxBall(a, b, '#ff7a1a', dur, big ? .4 : .26, () => { const { d } = atkDamage(C, tgt);
-        deal(C, tgt, d, 'mag'); burn(tgt, 15 + .05 * C.ap, C); fx.boom(b, '#ff7a1a', big ? 3 : 1.6); fx.spr('explosion_01', b, { size: big ? 5 : 3, dur: .5 }); if (big) for (const o of enemiesIn(C.team, b.x, b.z, 3)) if (o !== tgt) deal(C, o, d * .5, 'mag'); });
+        deal(C, tgt, d, 'mag'); if (big) burn(tgt, 10 + .04 * C.ap, C); fx.boom(b, '#ff7a1a', big ? 3 : 1.6); fx.spr('explosion_01', b, { size: big ? 5 : 3, dur: .5 }); if (big) for (const o of enemiesIn(C.team, b.x, b.z, 3)) if (o !== tgt) deal(C, o, d * .4, 'mag'); });
       if (ball && ball.position) fx.spr('fire_point', ball.position, { size: big ? 2.6 : 1.8, dur, loop: 1.5, follow: () => ball.position, fadeOut: .05 }); return; }
     /* support */ const fourth = n % 4 === 0; fx.fxBall(a, b, '#ffe9a0', Math.max(.15, dist(C, tgt) / 30), .3, () => { const { d } = atkDamage(C, tgt); deal(C, tgt, d, 'mag'); fx.spr('magic_05', b, { size: 3.4, dur: .4, tint: '#fff1b0', i: 1.4 }); fx.burst(b, '#fff6c8', 7, 5, .3);
       if (fourth) fx.fxBall(b, pos(C, 2), '#7dff9a', .35, .28, () => heal(C, C.max * .03)); }); }
   /* ---------- skills ---------- */
-  const aimTarget = r => nearestEnemy(P, r, o => o.kind !== 'nexus' || hittable(o)) || null;
-  const aimT = (C, r) => (C.forceT && C.forceT.alive && hittable(C.forceT) && visible(C.forceT) && dist(C, C.forceT) < r + 2 ? C.forceT : nearestEnemy(C, r, o => o.kind !== 'nexus' || hittable(o)) || null);
+  let LOCK = null;
+  const lockOk = (C, r) => SET.tapLock && LOCK && LOCK.alive && hittable(LOCK) && (LOCK.kind !== 'hero' || visible(LOCK)) && dist(C, LOCK) - (LOCK.radius || 0) < r + 1;
+  function pickFoe(C, r, filt) { if (C !== P) return nearestEnemy(C, r, filt); if (lockOk(C, r)) return LOCK;
+    let best = null, bs = 1e9; const pri = SET.pri || 'hero';
+    for (const o of units) { if (!enemy(o, C.team) || !hittable(o) || (o.kind === 'hero' && !visible(o)) || (filt && !filt(o))) continue; const d = dist(C, o) - (o.radius || 0); if (d >= r) continue;
+      let sc = d; if (pri === 'low') sc = (o.kind === 'hero' ? 0 : 2) + o.hp / o.max + d * .001; else if (pri === 'hero') sc = (o.kind === 'hero' ? 0 : o.kind === 'tower' || o.kind === 'nexus' ? 2000 : 1000) + d;
+      if (sc < bs) { bs = sc; best = o; } } return best; }
+  const aimTarget = r => pickFoe(P, r, o => o.kind !== 'nexus' || hittable(o)) || null;
+  const aimT = (C, r) => (C.forceT && C.forceT.alive && hittable(C.forceT) && visible(C.forceT) && dist(C, C.forceT) < r + 2 ? C.forceT : pickFoe(C, r, o => o.kind !== 'nexus' || hittable(o)) || null);
   const fwd = (C, d) => V3(C.x + Math.sin(C.yaw) * d, C.y, C.z + Math.cos(C.yaw) * d);
   const face = (C, p) => { C.yaw = Math.atan2(p.x - C.x, p.z - C.z); };
   function moveTo(C, to, dur, arc = 0, onEnd) { const fr = pos(C); let tx = to.x, tz = to.z; for (let k = 1; k >= 0; k -= .1) { const x = fr.x + (to.x - fr.x) * k, z = fr.z + (to.z - fr.z) * k; if (A.free(x, z)) { tx = x; tz = z; break; } tx = fr.x; tz = fr.z; }
@@ -209,20 +216,20 @@ export function createGame(A) {
       C => { const t = aimT(C, 6); if (!t) return false; face(C, t); for (let n = 0; n < 5; n++) after(.1 + n * .2, () => { if (!t.alive) return; const big = n === 4; deal(C, t, (70 + .55 * C.atk) * (1 + (1 - t.hp / t.max) * .5) * (big ? 1.6 : 1));
         fx.burst(pos(t, 2), n % 2 ? '#ffb0ec' : '#d6b0ff', 8, 8, .28); if (big) { fx.impact3(pos(t, 2), '#ff8ad8', 1.2); (C === P) && fx.hitStop(60); } }); } ],
     mage: [
-      C => { const t = aimT(C, 11), to = t ? pos(t) : fwd(C, 10); face(C, to); after(.2, () => fx.fxBall(pos(C, 2.6), V3(to.x, to.y + 1, to.z), '#ff8a2a', .45, .45, () => { fx.boom(to, '#ff7a1a', 4); fx.fireBoom(to, .6, 0, .4); aoe(C, to.x, to.z, 3.2, o => { deal(C, o, 200 + .9 * C.ap, 'mag'); burn(o, 30 + .1 * C.ap, C); }); })); },
+      C => { const t = aimT(C, 11), to = t ? pos(t) : fwd(C, 10); face(C, to); after(.2, () => fx.fxBall(pos(C, 2.6), V3(to.x, to.y + 1, to.z), '#ff8a2a', .45, .45, () => { fx.boom(to, '#ff7a1a', 4); fx.fireBoom(to, .6, 0, .4); aoe(C, to.x, to.z, 3.2, o => { deal(C, o, 280 + 1.15 * C.ap, 'mag'); burn(o, 30 + .1 * C.ap, C); }); })); },
       C => { const t = aimT(C, 10), to = t ? pos(t) : fwd(C, 7); face(C, to); const px = Math.cos(C.yaw), pz = -Math.sin(C.yaw);
         for (let i = -3; i <= 3; i++) fx.spr('fire_point', V3(to.x + px * i * 1.2, A.gy(to.x + px * i * 1.2, to.z + pz * i * 1.2) + 1.6, to.z + pz * i * 1.2), { size: 3.4, dur: 3, loop: 3, fadeIn: .2, fadeOut: .3 });
-        for (let n = 0; n < 6; n++) after(.3 + n * .5, () => units.forEach(o => { if (!enemy(o, C.team) || !hittable(o)) return; const dx = o.x - to.x, dz = o.z - to.z, a = dx * px + dz * pz, b = -dx * pz + dz * px; if (Math.abs(a) < 4.5 && Math.abs(b) < 1.6 + o.radius) { deal(C, o, 35 + .25 * C.ap, 'mag'); o.slowK = .35; o.slowEnd = G.T + 1; } })); },
+        for (let n = 0; n < 6; n++) after(.3 + n * .5, () => units.forEach(o => { if (!enemy(o, C.team) || !hittable(o)) return; const dx = o.x - to.x, dz = o.z - to.z, a = dx * px + dz * pz, b = -dx * pz + dz * px; if (Math.abs(a) < 4.5 && Math.abs(b) < 1.6 + o.radius) { deal(C, o, 50 + .32 * C.ap, 'mag'); o.slowK = .35; o.slowEnd = G.T + 1; } })); },
       C => { const t = aimT(C, 12), to = t ? pos(t) : fwd(C, 8); face(C, to); fx.magicCircle(() => to, { dur: 3.2, size: 10, col: '#ff6a1a', i: 1.3, drawIn: .3, fadeOut: .3 });
         for (let n = 0; n < 7; n++) after(.4 + n * .4, () => { const a = R() * 6.28, r = Math.sqrt(R()) * 4.5, x = to.x + Math.cos(a) * r, z = to.z + Math.sin(a) * r, g = V3(x, A.gy(x, z), z);
-          fx.fxBall(V3(x - 6, g.y + 28, z - 2), g, '#ff6a1a', .5, .8, () => { fx.fireBoom(g, .7, 0, .4); aoe(C, x, z, 3, o => deal(C, o, 130 + .5 * C.ap, 'mag')); }); }); } ],
+          fx.fxBall(V3(x - 6, g.y + 28, z - 2), g, '#ff6a1a', .5, .8, () => { fx.fireBoom(g, .7, 0, .4); aoe(C, x, z, 3, o => deal(C, o, 175 + .72 * C.ap, 'mag')); }); }); } ],
     marksman: [
       C => { const t = aimT(C, 12), to = t ? pos(t) : fwd(C, 10); face(C, to); for (let k = -2; k <= 2; k++) { const yaw = C.yaw + k * .2; ray(C, yaw, 12, o => deal(C, o, 80 + .55 * C.atk), '#d9f0c0'); } },
       C => { const t = aimT(C, 11); const away = t ? Math.atan2(C.x - t.x, C.z - t.z) : C.yaw + Math.PI; moveTo(C, V3(C.x + Math.sin(away) * 5, 0, C.z + Math.cos(away) * 5), .35, 1.5, () => { if (t) { face(C, t); fx.fxArrow(pos(C, 2.4), pos(t, 1.6), '#d9f0c0', .2, () => deal(C, t, 60 + .5 * C.atk)); } }); C.spdK = .4; C.spdEnd = G.T + 2; },
       C => { const t = aimT(C, 30), to = t ? pos(t) : fwd(C, 10); face(C, to); fx.spr('charge', pos(C, 2.4), { size: 5, dur: .6, mono: true, tint: '#9fe8ff', i: 1.2 }); after(.6, () => line(C, 200, 2.5, 120, o => deal(C, o, 450 + 1.6 * C.atk), '#9fe8ff', 'arrow')); } ],
     support: [
       C => { const t = aimT(C, 8), to = t ? pos(t) : fwd(C, 6); face(C, to); heal(C, C.max * .1); fx.fxRing(pos(C), '#7dff9a', 6, .5, .4); fx.spr('magic_05', pos(C, 2), { size: 6, dur: .5, tint: '#ffe9a0', i: 1.4 });
-        units.forEach(o => { if (!enemy(o, C.team) || !hittable(o) || dist(C, o) > 6.5) return; const ang = Math.abs(((Math.atan2(o.x - C.x, o.z - C.z) - C.yaw + 9.42) % 6.283) - 3.14); if (ang < .6) { deal(C, o, 80 + .5 * C.ap, 'mag'); fx.impact3(pos(o, 2), '#9dff9a', .6); } }); },
+        units.forEach(o => { if (!enemy(o, C.team) || !hittable(o) || dist(C, o) > 6.5) return; const ang = Math.abs(((Math.atan2(o.x - C.x, o.z - C.z) - C.yaw + 9.42) % 6.283) - 3.14); if (ang < .6) { deal(C, o, 105 + .65 * C.ap, 'mag'); fx.impact3(pos(o, 2), '#9dff9a', .6); } }); },
       C => { shieldU(C, 500 + .1 * C.max, 4); C.spdK = .25; C.spdEnd = G.T + 2; fx.fxDome(() => pos(C), '#ffe9a0', 3.2, 4); A.popText(C.x, C.y + 5.6, 'โล่ศักดิ์สิทธิ์', '#ffe9a0'); },
       C => { const c = pos(C); C.invulnUntil = G.T + 2; fx.magicCircle(() => c, { dur: 4, size: 14, col: '#ffd66a', i: 1.3, drawIn: .4, fadeOut: .4 }); fx.fxDome(() => c, '#ffe9a0', 7, 4);
         for (let n = 0; n < 8; n++) after(.5 + n * .5, () => { if (C.alive && dist(C, c) < 7) heal(C, C.max * .05); }); } ] };
@@ -273,7 +280,7 @@ export function createGame(A) {
   function cancelRecall() { if (!recall) return; recall = null; if (NC()) G.net.api.send({ t: 'rcx' }); else bc({ t: 'rcx', u: P.id }); msg('ยกเลิกวาป', '#ff9a8a', 1.2); }
 
   /* ---------- drag-to-aim skills + settings ---------- */
-  const SET = Object.assign({ mode: 'mix', lock: true, ring: true, sens: 70 }, (() => { try { return JSON.parse(localStorage.getItem('tv_aim') || '{}'); } catch (e) { return {}; } })());
+  const SET = Object.assign({ mode: 'mix', lock: true, ring: true, sens: 70, pri: 'hero', mark: true, tapLock: true }, (() => { try { return JSON.parse(localStorage.getItem('tv_aim') || '{}'); } catch (e) { return {}; } })());
   const saveSet = () => { try { localStorage.setItem('tv_aim', JSON.stringify(SET)); } catch (e) {} };
   const AIM = { tank1: ['line', 12.6, 2.4], tank2: ['self', 3.4], tank3: ['circle', 12, 6], fighter1: ['self', 4], fighter2: ['circle', 12, 4], fighter3: ['line', 22, 3.5], assa1: ['self', 2.5], assa2: ['line', 12.6, 1.6], assa3: ['line', 12, 2],
     mage1: ['circle', 19, 3.2], mage2: ['wall', 18, 7], mage3: ['circle', 19, 5], mark1: ['fan', 12, .84], mark2: ['back', 6, 2], mark3: ['line', 60, 2.5], sup1: ['cone', 7, 1.1], sup2: ['self', 3.2], sup3: ['self', 7] };
@@ -294,6 +301,7 @@ export function createGame(A) {
     scene.add(g); return { g, fill, lock, a, tip, stem, lineM }; }
   function dropInd() { if (!ind) return; for (const o of [ind.g, ind.lock]) { scene.remove(o); o.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.material) x.material.dispose(); }); } ind = null; }
   const skId = i => HD().sk[i + 1][4];
+  const skR = i => { const id = skId(i), pt = POINT[id], a = AIM[id]; if (pt) return pt[3] + 1; if (!a) return 8; return a[0] === 'self' ? Math.max(4, a[1] + 1) : Math.min(a[1], 30) + 1; };
   function canStart(i) { if (!P || !P.alive || over || locked() || P.stunEnd > G.T || P.sk[i] > 0) return false; if (P.mp < A.MPCOST[HD().sk[i + 1][0]]) { A.popText(P.x, P.y + 5.4, 'MP ไม่พอ', '#8cc4ff'); return false; } return true; }
   function startAim(i, o) { if (aimS || !canStart(i)) return; if (SET.mode === 'auto') { cast(i); return; }
     aimS = Object.assign({ i, dx: 0, dy: 0, drag: false, cancel: false, t0: performance.now() }, o); ind = buildInd(skId(i)); const b = hud && hud.querySelector(`[data-sk="${i}"]`); if (b) b.classList.add('aiming');
@@ -305,7 +313,7 @@ export function createGame(A) {
     const t = SET.mode === 'manual' ? null : aimTarget(pt[3] + 2); return Math.max(pt[2], Math.min(pt[3], t ? dist(P, t) : pt[3])); }
   function aimYaw() { const a = aimS; if (!a) return P.yaw;
     if (a.key) { ndc.set(mouse.x / innerWidth * 2 - 1, -(mouse.y / innerHeight) * 2 + 1); rayC.setFromCamera(ndc, A.camera); gplane.constant = -P.y; if (rayC.ray.intersectPlane(gplane, hitV)) { const dx = hitV.x - P.x, dz = hitV.z - P.z; if (dx * dx + dz * dz > .5) return Math.atan2(dx, dz); } return P.yaw; }
-    if (!a.drag) { if (SET.mode === 'manual') return P.yaw; const t = aimTarget(KIT() === 'mage' ? 22 : 16); return t ? Math.atan2(t.x - P.x, t.z - P.z) : P.yaw; }
+    if (!a.drag) { if (SET.mode === 'manual') return P.yaw; const t = aimTarget(skR(a.i)); return t ? Math.atan2(t.x - P.x, t.z - P.z) : P.yaw; }
     const th = A.WK.th, c = Math.cos(th), s = Math.sin(th), wx = a.dx * c + a.dy * s, wz = -a.dx * s + a.dy * c; return Math.atan2(wx, wz); }
   function lockOn(yaw) { if (!SET.lock || !aimS || !(aimS.drag || aimS.key) || POINT[skId(aimS.i)]) return null; const a = AIM[skId(aimS.i)]; if (!a || a[0] === 'self') return null; let best = null, bd = .45;
     for (const o of units) { if (!enemy(o, 'b') || !hittable(o) || o.kind === 'nexus') continue; const d = dist(P, o); if (d > Math.min(a[1], 30) + 4) continue; const df = Math.abs(((Math.atan2(o.x - P.x, o.z - P.z) - yaw) + Math.PI * 3) % (Math.PI * 2) - Math.PI); if (df < bd) { bd = df; best = o; } } return best; }
@@ -315,23 +323,38 @@ export function createGame(A) {
     if (cancel || a.cancel) { A.popText(P.x, P.y + 5.4, 'ยกเลิก', '#ff9a8a'); return; }
     const tap = a.key ? performance.now() - a.t0 < 200 : !a.drag; if (tap) { if (SET.mode === 'manual') cast(a.i, P.yaw); else cast(a.i); } else cast(a.i, yaw, lastAimDist); }
   let lastAimYaw = 0; const aimYawFinal = a => lastAimYaw;
-  function updAim() { if (!aimS || !ind) return; let yaw = aimYaw(); const t = lockOn(yaw); if (t) yaw = Math.atan2(t.x - P.x, t.z - P.z); lastAimYaw = yaw;
+  let MK = null;
+  function updMark() { if (!P || !G.on) return; if (!MK) { const g = new THREE.Group(), m1 = matI('#ff4a3a', .95), m2 = matI('#ff4a3a', .35);
+      const r1 = new THREE.Mesh(new THREE.RingGeometry(1.25, 1.55, 40).rotateX(-Math.PI / 2), m1), r2 = new THREE.Mesh(new THREE.CircleGeometry(1.25, 40).rotateX(-Math.PI / 2), m2), ar = new THREE.Mesh(new THREE.ConeGeometry(.42, .8, 4).rotateX(Math.PI), m1);
+      ar.position.y = 4.6; [r1, r2, ar].forEach(x => { x.renderOrder = 52; x.frustumCulled = false; g.add(x); }); scene.add(g); MK = { g, m1, m2, ar }; }
+    let t = null; if (P.alive && !over && SET.mark) { const r = aimS ? skR(aimS.i) : Math.max(P.range + .6, 9); t = lockOk(P, r + 4) ? LOCK : aimS && aimS.drag ? null : aimTarget(r); }
+    MK.g.visible = !!t; if (!t) return; const lk = t === LOCK, col = lk ? '#ffd66a' : '#ff4a3a'; MK.m1.color.set(col); MK.m2.color.set(col);
+    const sc = Math.max(.8, (t.radius || .6) * 1.3); MK.g.position.set(t.x, (t.y || 0) + .18, t.z); MK.g.scale.setScalar(sc * (1 + .06 * Math.sin(G.T * 8))); MK.ar.position.y = ((t.bh || 4) + .9) / sc; MK.ar.rotation.y = G.T * 2; }
+  function dropMark() { if (!MK) return; scene.remove(MK.g); MK.g.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.material) x.material.dispose(); }); MK = null; }
+  function updAim() { try { updMark(); } catch (e) { } if (!aimS || !ind) return; let yaw = aimYaw(); const t = lockOn(yaw); if (t) yaw = Math.atan2(t.x - P.x, t.z - P.z); lastAimYaw = yaw;
     ind.g.position.set(P.x, Math.max(P.y, A.waterY !== undefined ? A.waterY : -9) + .25, P.z); ind.g.rotation.y = yaw;
     const dd = aimDist(yaw); lastAimDist = dd; if (dd !== undefined) { const r = ind.a[1]; if (ind.tip) ind.tip.position.z = dd; if (ind.stem) ind.stem.scale.z = dd / r; if (ind.lineM) ind.lineM.scale.z = dd / r; } ind.fill.color.set(aimS.cancel ? '#ff5a4a' : '#7fd0ff'); ind.lock.visible = !!t; if (t) ind.lock.position.set(t.x, t.y + .2, t.z);
     if (!canStartQuiet(aimS.i)) endAim(true); }
   const canStartQuiet = i => P && P.alive && !over && !locked() && P.stunEnd <= G.T;
   addEventListener('pointermove', e => { mouse.x = e.clientX; mouse.y = e.clientY; if (G.on) moveAim(e.clientX, e.clientY, e.pointerId); });
+  { const cv = A.overlay && A.overlay.renderer && A.overlay.renderer.domElement; let td = null;
+    if (cv) { cv.addEventListener('pointerdown', e => { td = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId }; });
+      cv.addEventListener('pointerup', e => { const d = td; td = null; if (!d || d.id !== e.pointerId || !G.on || !P || !SET.tapLock || aimS) return; if (performance.now() - d.t > 300 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 14) return;
+        const r = cv.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); rayC.setFromCamera(ndc, A.camera); let best = null, bd = 1e9;
+        for (const o of units) { if (!enemy(o, 'b') || !o.alive || !hittable(o) || (o.kind === 'hero' && !visible(o))) continue; const c = V3(o.x, (o.y || 0) + (o.bh || 3) * .5, o.z), dd = rayC.ray.distanceToPoint(c), lim = Math.max(1.6, (o.radius || .6) * 1.6) + (o.kind === 'hero' ? .8 : 0); if (dd < lim && dd < bd) { bd = dd; best = o; } }
+        if (best) { LOCK = best; A.popText(best.x, (best.y || 0) + (best.bh || 4) + 1.2, 'ล็อกเป้า', '#ffd66a'); } else if (LOCK) { LOCK = null; A.popText(P.x, P.y + 5.4, 'ยกเลิกล็อกเป้า', '#bfe6ff'); } }); } }
   addEventListener('pointerup', e => { if (G.on && aimS && !aimS.key && (aimS.pid === undefined || aimS.pid === e.pointerId)) endAim(false); });
   addEventListener('pointercancel', e => { if (G.on && aimS && !aimS.key && aimS.pid === e.pointerId) endAim(true); });
   addEventListener('contextmenu', e => { if (G.on && aimS) { e.preventDefault(); endAim(true); } });
   addEventListener('keyup', e => { if (!G.on || !aimS || !aimS.key) return; if (e.code === ['Digit1', 'Digit2', 'Digit3'][aimS.i]) endAim(false); });
   function openSettings() { const ov = document.createElement('div'); ov.className = 'gov'; ov.innerHTML = `<div class="gcard"><h2>ตั้งค่า</h2><div class="gopt">
     <b>วิธีใช้สกิล</b>${[['mix', 'แตะ = เล็งศัตรูใกล้สุดอัตโนมัติ · ลาก = เล็งเอง'], ['manual', 'เล็งเองทุกครั้ง (แตะเฉย ๆ = ใช้ไปทางที่ฮีโร่หัน)'], ['auto', 'อัตโนมัติอย่างเดียว (ปิดการลาก)']].map(([v, t]) => `<label><input type="radio" name="gm" value="${v}" ${SET.mode === v ? 'checked' : ''}> ${t}</label>`).join('')}
-    <b>ตัวเลือกเพิ่ม</b><label><input type="checkbox" data-o="lock" ${SET.lock ? 'checked' : ''}> ล็อกเป้าศัตรูที่ใกล้เส้นเล็งที่สุด</label><label><input type="checkbox" data-o="ring" ${SET.ring ? 'checked' : ''}> แสดงวงระยะสกิลรอบตัวตอนเล็ง</label>
+    <b>เลือกเป้าอัตโนมัติจาก</b>${[['hero', 'ฮีโร่ก่อน'], ['near', 'ใกล้สุด'], ['low', 'เลือดน้อยสุด']].map(([v, t]) => `<label><input type="radio" name="gp" value="${v}" ${(SET.pri || 'hero') === v ? 'checked' : ''}> ${t}</label>`).join('')}
+    <b>ตัวเลือกเพิ่ม</b><label><input type="checkbox" data-o="mark" ${SET.mark ? 'checked' : ''}> แสดงวงแดงใต้เป้าอัตโนมัติ</label><label><input type="checkbox" data-o="tapLock" ${SET.tapLock ? 'checked' : ''}> แตะศัตรูบนจอเพื่อล็อกเป้า (แตะพื้นว่าง = ยกเลิก)</label><label><input type="checkbox" data-o="lock" ${SET.lock ? 'checked' : ''}> ล็อกเป้าศัตรูที่ใกล้เส้นเล็งตอนลาก</label><label><input type="checkbox" data-o="ring" ${SET.ring ? 'checked' : ''}> แสดงวงระยะสกิลรอบตัวตอนเล็ง</label>
     <label>ความไวการลาก <input type="range" min="40" max="120" step="1" value="${SET.sens}" data-o="sens"></label>
     <b>บนคอม</b><p style="margin:0;color:#aab6d6;font-size:13px">กด 1 · 2 · 3 แล้วปล่อยเร็ว = ใช้อัตโนมัติ · กดค้างแล้วชี้เมาส์ = เล็งตามเมาส์ ปล่อยปุ่มเพื่อใช้ · คลิกขวาระหว่างเล็ง = ยกเลิก</p>${A.wx ? `<b>สภาพอากาศ</b>${[['sun', 'แดด'], ['drizzle', 'ฝนปรอย'], ['rain', 'ฝนหนัก']].map(([v, t]) => `<label><input type="radio" name="gwx" value="${v}" ${A.wx.get() === v ? 'checked' : ''}> ${t}</label>`).join('')}<label><input type="checkbox" data-wxs ${A.wx.snd() ? 'checked' : ''}> เสียงฝน</label>` : ''}</div>
     <p></p><button class="ggo" data-close>เสร็จ</button></div>`; hud.appendChild(ov);
-    ov.addEventListener('change', e => { const t = e.target; if (t.name === 'gwx') { A.wx.set(t.value); return; } if (t.hasAttribute('data-wxs')) { A.wx.setSnd(t.checked); return; } if (t.name === 'gm') SET.mode = t.value; else if (t.dataset.o === 'sens') SET.sens = +t.value; else if (t.dataset.o) SET[t.dataset.o] = t.checked; saveSet(); });
+    ov.addEventListener('change', e => { const t = e.target; if (t.name === 'gwx') { A.wx.set(t.value); return; } if (t.hasAttribute('data-wxs')) { A.wx.setSnd(t.checked); return; } if (t.name === 'gm') SET.mode = t.value; else if (t.name === 'gp') SET.pri = t.value; else if (t.dataset.o === 'sens') SET.sens = +t.value; else if (t.dataset.o) SET[t.dataset.o] = t.checked; saveSet(); });
     ov.addEventListener('input', e => { if (e.target.dataset.o === 'sens') { SET.sens = +e.target.value; saveSet(); } });
     ov.querySelector('[data-close]').onclick = () => ov.remove(); }
   /* ---------- HUD ---------- */
@@ -745,7 +768,7 @@ export function createGame(A) {
     const stg = on => { if (on) { const el = ov.querySelector('[data-stage]'); if (!el) return; try { if (!stage) stage = heroStage(A); stage.attach(el); stage.hero(A.HD[sel].kit, A.HD[sel].c); } catch (e) { console.warn('home stage', e); stage = null; } } else if (stage) { stage.close(); stage = null; } };
     const kill = () => { stg(false); ov.remove(); };
     const draw = () => { let h = ''; A.home.enter();
-      if (mode === 'menu') { homeCSS(); ov.className = 'hm'; ov.innerHTML = homeHTML({ nm, hero: A.HD[sel], spell: SPD[mySpell] ? { id: mySpell, n: SPD[mySpell].n } : SPELLS[0], spells: SPELLS, icon, code: code0, busy: busy ? busyK : '', err, pnl, icat, S: A.settings, ver: A.appv, upd, nHero: A.HD.length }); if (ov.style.display !== 'none') stg(true); return; }
+      if (mode === 'menu') { homeCSS(); ov.className = 'hm'; ov.innerHTML = homeHTML({ nm, hero: A.HD[sel], spell: SPD[mySpell] ? { id: mySpell, n: SPD[mySpell].n } : SPELLS[0], spells: SPELLS, icon, code: code0, busy: busy ? busyK : '', err, pnl, icat, S: A.settings, aim: SET, ver: A.appv, upd, nHero: A.HD.length }); if (ov.style.display !== 'none') stg(true); return; }
       ov.className = 'gh'; stg(false);
       if (mode === 'menu') h = `<h2>เล่นเกม</h2>${nameBox()}<div class="gmode"><button data-m="bot"><b>เล่นกับบอท</b><span>เล่นคนเดียว 5 ต่อ 5</span></button><button class="gold" data-m="host"><b>${busy ? 'กำลังสร้างห้อง…' : 'สร้างห้องออนไลน์'}</b><span>ได้รหัส 5 ตัว ส่งให้เพื่อน</span></button><button data-m="join"><b>เข้าห้องด้วยรหัส</b><span>กรอกรหัสที่เพื่อนส่งมา</span></button></div>${errP()}<button class="ggo2" data-x>ยกเลิก</button>`;
       else if (mode === 'bot') h = `<h2>เลือกฮีโร่</h2><p>5 ต่อ 5 · คุณ + บอททีมฟ้า 4 ตัว ปะทะบอททีมแดง 5 ตัว · บอทแบ่งเลนตามสายเอง</p>${grid()}${spRow()}
@@ -798,6 +821,7 @@ export function createGame(A) {
       if (e.target.matches && e.target.matches('[data-dim]')) { pnl = null; draw(); return; }
       const pn = q('[data-pnl]'); if (pn) { const k = pn.dataset.pnl; if (k === 'heroes') openSel(false, true); else if (k === 'map') { close(); kill(); A.home.mapView(); } else { pnl = k; draw(); } return; }
       if (q('[data-pclose]')) { pnl = null; draw(); return; }
+      const as = q('[data-aimset]'); if (as) { const [k, v] = as.dataset.aimset.split(':'); SET[k] = v === '1' ? true : v === '0' ? false : v; saveSet(); draw(); return; }
       const st = q('[data-set]'); if (st) { const [k, v] = st.dataset.set.split(':'); A.settings[k] = k === 'gfx' ? +v : v === '1'; draw(); return; }
       const icq = q('[data-icat]'); if (icq) { icat = icq.dataset.icat; draw(); return; }
       if (q('[data-upd]')) { upd = 'กำลังตรวจ…'; draw(); A.settings.checkUpdate().then(rr => { upd = rr === 'latest' ? 'ล่าสุดแล้ว' : rr === 'new' ? 'กำลังอัปเดต…' : 'ตรวจไม่ได้ ลองใหม่'; if (document.body.contains(ov)) draw(); }); return; }
@@ -820,7 +844,7 @@ export function createGame(A) {
   function start(i, remotes = [], diff = null, myName = null) { RUNCFG = diff ? { b: diff, r: diff } : BOTCFG; uid = 0; byId = new Map(); G.netT = 0; G.heroIdx = i; G.T = 0; units = []; timers = []; zones = []; over = false; kills = 0; wave = 0; nextWave = 8; lastStats = '#'; recall = null; atkHeld = false;
     A.enter(); const sh = A.shop(); sh.S.inv.length = 0; sh.S.gold = 300; sh.setHero(i);
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); structs(); for (const u of units) { u.g.visible = true; u.ns = 1; } minBuff = { b: 0, r: 0 }; mkJungle(); makeHero(myName); applyItems(); spawnBots(remotes); buildHud(); G.on = true; { const LN = ['เลนบน', 'เลนกลาง', 'เลนล่าง'], mine = ROLE_LANE[KIT()], al = bots.filter(b => b.team === 'b'); after(7.5, () => msg('เลนแนะนำของคุณ: ' + (mine >= 0 ? LN[mine] : 'เดินช่วยทุกเลน') + ' · เพื่อน: ' + al.map(b => b.name + '→' + LN[b.lane].replace('เลน', '')).join(' · '), '#bfe6ff', 6)); } msg(matchMedia('(pointer:coarse)').matches ? 'ลากจอยซ้ายล่างเพื่อเดิน · ครีปออกใน 8 วินาที' : 'คลิกที่แมพ 1 ครั้ง แล้วกด W A S D เพื่อเดิน (หรือลากจอยซ้ายล่างด้วยเมาส์)', '#ffd66a', 7); }
-  function stop(exit) { if (aimS) { aimS = null; } dropInd(); G.on = false; for (const u of units) { if (u.bar) A.removeBar(u.bar); if (u.kind === 'minion') scene.remove(u.g); if (NC() && u.kind === 'hero') { scene.remove(u.H.root); if (u.ring) scene.remove(u.ring); } if (u.kind === 'tower' || u.kind === 'nexus') u.g.visible = true; }
+  function stop(exit) { if (aimS) { aimS = null; } dropInd(); dropMark(); LOCK = null; G.on = false; for (const u of units) { if (u.bar) A.removeBar(u.bar); if (u.kind === 'minion') scene.remove(u.g); if (NC() && u.kind === 'hero') { scene.remove(u.H.root); if (u.ring) scene.remove(u.ring); } if (u.kind === 'tower' || u.kind === 'nexus') u.g.visible = true; }
     try { if (A.jungle) A.jungle.reset(); } catch (e) { }
     for (const b of bots) { scene.remove(b.H.root); scene.remove(b.ring); b.recall = null; } bots = [];
     if (P) { scene.remove(P.H.root); P = null; } units = []; timers = []; zones = []; byId = new Map(); if (hud) { hud.remove(); hud = null; } if (G.net) { const n = G.net; G.net = null; try { n.api.close(); } catch (e) { } } if (exit) A.exit(); }
@@ -865,7 +889,7 @@ export function createGame(A) {
       [P.x, P.z] = A.slide ? A.slide(P.x, P.z, nx, nz) : [A.free(nx, P.z) ? nx : P.x, A.free(P.x, nz) ? nz : P.z]; if (!(AN.busy() && P.spinEnd <= G.T)) P.yaw = A.angLerp(P.yaw, Math.atan2(dx, dz), Math.min(1, dt * 14)); moving = true; P.y = A.gy(P.x, P.z); }
     else P.y = A.gy(P.x, P.z);
     if ((atkHeld || A.keys.Space) && !stunned && !P.dash && !fxr) { if (recall) cancelRecall();
-      if (P.cd <= 0) { const t = nearestEnemy(P, P.range + .6); if (t) heroAttack(P, t); else { const t2 = !moving && nearestEnemy(P, 16); if (t2) P.yaw = Math.atan2(t2.x - P.x, t2.z - P.z); heroAttack(P, null); } } }
+      if (P.cd <= 0) { const t = pickFoe(P, P.range + .6); if (t) heroAttack(P, t); else { const t2 = !moving && nearestEnemy(P, 16); if (t2) P.yaw = Math.atan2(t2.x - P.x, t2.z - P.z); heroAttack(P, null); } } }
     if (recall && G.T - recall.t0 >= 6) { recall = null; P.x = A.FOUNT.b[0] + 6; P.z = A.FOUNT.b[1] - 6; P.y = A.gy(P.x, P.z); P.hp = P.max; P.mp = P.mpMax; P.spdK = .5; P.spdEnd = G.T + 3; syncBar(P); fx.magicCircle(() => pos(P), { dur: 1.2, size: 8, col: '#7fd0ff', i: 1.6, drawIn: .25, spinMul: 3, fadeOut: .6 }); msg('ถึงบ้านแล้ว · HP MP เต็ม', '#7dff9a', 1.5); }
     H.root.position.set(P.x, P.y, P.z); H.root.rotation.y = P.yaw;
     const op = Math.min(fxr ? fxr.op : 1, P.invisUntil > G.T ? .35 : 1); for (const m of H.mats) m.opacity = op;

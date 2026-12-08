@@ -92,6 +92,10 @@ export function homeHTML(o) {
       <div class="grp"><span>เสียงฝน</span>${seg('rain', 1, 'เปิด', S.rain)}${seg('rain', 0, 'ปิด', !S.rain)}</div>
       <div class="grp"><span>ป้ายชื่อ</span>${seg('lbl', 1, 'เปิด', S.lbl)}${seg('lbl', 0, 'ปิด', !S.lbl)}</div>
       <div class="grp"><span>ตัวเลขดาเมจ</span>${seg('pop', 1, 'เปิด', S.pop)}${seg('pop', 0, 'ปิด', !S.pop)}</div>
+      <div class="grp"><span>วิธีใช้สกิล</span>${[['mix', 'แตะ = อัตโนมัติ · ลาก = เล็งเอง'], ['manual', 'เล็งเองทุกครั้ง'], ['auto', 'อัตโนมัติอย่างเดียว']].map(([v, t]) => `<button class="seg${o.aim.mode === v ? ' on' : ''}" data-aimset="mode:${v}">${t}</button>`).join('')}</div>
+      <div class="grp"><span>เลือกเป้าจาก</span>${[['hero', 'ฮีโร่ก่อน'], ['near', 'ใกล้สุด'], ['low', 'เลือดน้อยสุด']].map(([v, t]) => `<button class="seg${(o.aim.pri || 'hero') === v ? ' on' : ''}" data-aimset="pri:${v}">${t}</button>`).join('')}</div>
+      <div class="grp"><span>วงแดงใต้เป้า</span><button class="seg${o.aim.mark ? ' on' : ''}" data-aimset="mark:1">เปิด</button><button class="seg${!o.aim.mark ? ' on' : ''}" data-aimset="mark:0">ปิด</button></div>
+      <div class="grp"><span>แตะศัตรูล็อกเป้า</span><button class="seg${o.aim.tapLock ? ' on' : ''}" data-aimset="tapLock:1">เปิด</button><button class="seg${!o.aim.tapLock ? ' on' : ''}" data-aimset="tapLock:0">ปิด</button></div>
       <div class="grp"><span>เวอร์ชัน</span><b class="seg" style="cursor:default">v${esc(o.ver)}</b><button class="seg" data-upd>${esc(o.upd || 'ตรวจอัปเดต')}</button></div>
       <div class="note">ปุ่มควบคุม — คอม: WASD เดิน · Space ตี (กดค้าง) · 1 2 3 สกิล · F สกิลชาเลนเจอร์ · B วาป · ล้อเมาส์ซูม<br>มือถือ: จอยซ้ายเดิน · ปุ่มขวาตีและใช้สกิล · ลากปุ่มสกิลเพื่อเล็ง</div>
       <div class="foot"><button class="btn" data-pclose>ปิด</button></div></div>`; }
