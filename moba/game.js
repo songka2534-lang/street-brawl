@@ -14,7 +14,7 @@ const CSS = `
 .gbtn.lowmp{border-color:#3f6fd8;color:#8cb4ff}
 .gbtn.atk{width:96px;height:96px;right:0;bottom:0;font-size:15px;font-weight:700;background:radial-gradient(circle at 40% 35%,#3a4a7a,#141f44)}
 .gbtn.s{width:64px;height:64px;font-size:12px}
-.gbtn.rc{width:48px;height:48px;font-size:11px;border-color:#5a8ad8;color:#bfe0ff}
+.gbtn.grc{width:56px;height:56px;font-size:13px;border-color:#5a8ad8;color:#bfe0ff}
 .gmsg{position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:22px;font-weight:700;text-shadow:0 2px 8px #000;text-align:center;white-space:nowrap}
 .gov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(4,8,20,.6);pointer-events:auto}
 .gcard{background:#0c1530;border:2px solid #d4ab4e;border-radius:14px;padding:18px;width:min(560px,94vw);max-height:92vh;overflow:auto;text-align:center}
@@ -316,7 +316,7 @@ export function createGame(A) {
     const h = HD(); hud.innerHTML = `<div class="gtop"><span>เวลา <b data-t>0:00</b></span><span class="gsc"><b style="color:#7fc0ff" data-sb>0</b> : <b style="color:#ff8a7a" data-sr>0</b></span><span>ป้อมศัตรูเหลือ <b data-tw>9</b></span><span>ฆ่าครีป <b data-k>0</b></span></div>
       <button class="gexit pe" data-exit>ออกจากเกม</button><button class="gset pe" data-set>ตั้งค่า</button><div class="gcx" data-cx>ยกเลิก</div><div class="gmsg" data-msg></div>
       <div class="gsk pe">${[0, 1, 2].map(i => { const p = [[118, 6], [86, 78], [16, 116]][i]; return `<button class="gbtn s" data-sk="${i}" style="right:${p[0]}px;bottom:${p[1]}px"><span>${h.sk[i + 1][1]}</span><span class="cd"></span><span class="cn"></span><span class="kh">${i + 1}</span></button>`; }).join('')}
-      <button class="gbtn rc" data-rc style="right:196px;bottom:0"><span>วาป</span><span class="cd"></span><span class="kh">B</span></button><button class="gbtn atk" data-atk>ตี<span class="kh">Space</span></button></div>`;
+      <button class="gbtn grc" data-rc style="right:196px;bottom:0"><span>วาป</span><span class="cd"></span><span class="kh">B</span></button><button class="gbtn atk" data-atk>ตี<span class="kh">Space</span></button></div>`;
     document.body.appendChild(hud);
     hud.querySelector('[data-exit]').addEventListener('click', () => stop(true));
     hud.querySelector('[data-set]').addEventListener('click', openSettings);

@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>แผนที่ 3D หุบเขาอัสนี</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600&display=swap" rel="stylesheet">
@@ -20,7 +20,8 @@ html,body{margin:0;height:100%;background:#0b1220;color:var(--ink);font:16px/1.5
 </head>
 <body>
 <style>
-#stage{position:fixed;inset:0}#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+#stage{position:fixed;inset:0}#stage html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}body.ingame{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas{display:block;width:100%;height:100%;touch-action:none}
 #labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}#labels.off{display:none}
 .lb{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;white-space:nowrap;will-change:transform;transition:opacity .2s}
 .lb span{font-size:13px;line-height:1.3;padding:3px 10px;border-radius:999px;background:rgba(8,12,24,.74);border:1px solid rgba(255,255,255,.26);color:#fff}
@@ -1911,13 +1912,15 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
     return { k, done, f: h.f, s: h.s, y: P.y, yaw: P.yaw, op: P.op, clip: h.back ? null : clip, carry: CARRY[h.id] ? CARRY[h.id](k) : 1 }; }
   /* ---------- playable mode (game.js) ---------- */
   const soldierMeshes = () => [...Object.values(I), ...Object.values(IC)];
+  ['gesturestart', 'gesturechange'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
+  document.addEventListener('dblclick', e => { if (GAMEON) e.preventDefault(); }, { passive: false });
   function enterGame() { GAMEON = true; if (walking) setWalk(false); hideHeroes(); stopTour(); tw = null; controls.enabled = false; document.body.classList.add('ingame');
     soldierMeshes().forEach(m => { m.visible = false; }); WK.th = WK.thT = 0; WK.zt = .3; joy.hidden = false; try { window.focus(); } catch (e) {} }
   function exitGame() { GAMEON = false; controls.enabled = true; document.body.classList.remove('ingame'); soldierMeshes().forEach(m => { m.visible = true; }); joy.hidden = true; flyTo(VIEW.over, 1.6); setCamBtn('over'); }
   $('#playBtn').addEventListener('click', () => {
     const go = () => GAME.pick();
     if (GAME) return go();
-    import('./game.js').then(m => { GAME = m.createGame({ THREE, scene, camera, fx: { fxRing, fxBall, fxArrow, fxDome, fxArc, xCross, impact3, boom, fireBoom, slam, spr, dust, burst, bigHit, fxHit, scorch, debris, magicCircle, flashLight, addShake, hitStop, shockwave },
+    import('./game.js?v=1208a').then(m => { GAME = m.createGame({ THREE, scene, camera, fx: { fxRing, fxBall, fxArrow, fxDome, fxArc, xCross, impact3, boom, fireBoom, slam, spr, dust, burst, bigHit, fxHit, scorch, debris, magicCircle, flashLight, addShake, hitStop, shockwave },
       gy, free, slide, angLerp, waterY: WY, lanes: laneArr, FOUNT, towers: TWR, nexi: NXS, HD, HPMAX, MPMAX, MPCOST, RIG, makeRigHero, setClip, doCarry, SG, neutralM, std, mkBar, removeBar, popText,
       keys, jv, WK, camFollow, now: () => clock.elapsedTime, wx: { get: () => wxMode, set: setWx, snd: () => wxSnd, setSnd: setWxSnd }, shop: () => SHOP, enter: enterGame, exit: exitGame, fxCast, fxStep, ultCinema, setDumHook: f => { DUMHOOK = f; } }); go(); }).catch(e => { console.error(e); showCap('โหลดโหมดเล่นเกมไม่สำเร็จ', 3000); });
   });
