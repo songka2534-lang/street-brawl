@@ -32,6 +32,7 @@ const G = {
   sprint: '<path d="M21 16v18h-4v9h22q0-6-8-8l-4-2V16z" fill="rgba(255,255,255,.92)" stroke="none"/><path d="M42 20h12M45 28h9M43 36h8" stroke-width="2.6"/>',
   execute: '<path d="M25 12h14l-2 24h-10z" fill="rgba(255,255,255,.92)" stroke="none"/><path d="M32 36v8"/><path d="M20 50l6-6M44 50l-6-6M32 54v-4" stroke-width="2.6"/>',
   purify: '<path d="M32 12l4 14l14 4l-14 4l-4 14l-4-14l-14-4l14-4z" fill="rgba(255,255,255,.95)" stroke="none"/><path d="M48 46l1.5 4l4 1.5l-4 1.5l-1.5 4l-1.5-4l-4-1.5l4-1.5z" fill="#fff" stroke="none"/>',
+  punish: '<path d="M17 47L41 23" stroke-width="4"/><path d="M37 19l8 8M20 40l4 4"/><path d="M45 10l-6 10h7l-6 10" stroke="#fff6a8" stroke-width="2.6"/><path d="M12 30q-3-6 2-11M50 44q4 4 1 9" stroke-width="2"/>',
   disrupt: '<path d="M24 52V28h16v24M21 28h22v-7h-4v3h-4v-3h-6v3h-4v-3h-4z"/><path d="M13 15l38 38" stroke="#ff8a7a" stroke-width="3.6"/>'
 };
 const ALIAS = { tank1: 'tank1', tank2: 'tank2', tank3: 'tank3', fighter1: 'fighter1', fighter2: 'fighter2', fighter3: 'fighter3', assa1: 'assassin1', assa2: 'assassin2', assa3: 'assassin3', mage1: 'mage1', mage2: 'mage2', mage3: 'mage3', mark1: 'marksman1', mark2: 'marksman2', mark3: 'marksman3', sup1: 'support1', sup2: 'support2', sup3: 'support3' };
@@ -53,5 +54,6 @@ export const SPELLS = [
   { id: 'sprint', n: 'เร่งฝีเท้า', cd: 100, d: 'วิ่งเร็วขึ้น 50% นาน 4 วิ' },
   { id: 'execute', n: 'ประหาร', cd: 90, d: 'ฟาดฮีโร่ศัตรูใกล้ๆ ยิ่งเลือดน้อยยิ่งแรง' },
   { id: 'purify', n: 'ล้างสถานะ', cd: 120, d: 'หลุดมึนและช้าทันที และกันมึน 1.5 วิ' },
-  { id: 'disrupt', n: 'สกัดป้อม', cd: 60, d: 'ป้อมศัตรูใกล้ๆ หยุดยิง 4 วิ' }
+  { id: 'disrupt', n: 'สกัดป้อม', cd: 60, d: 'ป้อมศัตรูใกล้ๆ หยุดยิง 4 วิ' },
+  { id: 'punish', n: 'ตีมอนป่า', cd: 30, d: 'ฟาดมอนป่าหรือครีปใกล้ๆ แรงมาก ใช้ชิงบัฟ/มังกร' }
 ];

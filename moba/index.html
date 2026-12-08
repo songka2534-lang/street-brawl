@@ -154,7 +154,7 @@ body.ingame .joy{bottom:max(24px,calc(env(safe-area-inset-bottom) + 12px))!impor
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
   /* auto-update: when a newer version is deployed, reload once so the plain link always runs the latest build */
-  const APPV = '1208e';
+  const APPV = '1208f';
   try { if (/github\.io$/.test(location.hostname)) fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (!j || !j.v || j.v === APPV) return; const k = 'tv_rl_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); const u = new URL(location.href); u.searchParams.set('v', j.v); location.replace(u.toString()); }).catch(() => { }); } catch (e) { }
 
 {
@@ -1252,10 +1252,10 @@ void main(){ vec2 d = vUv - uC; vec2 da = vec2(d.x * uAsp, d.y); float r = lengt
   setTime(2);
   const vW = new THREE.Vector3();
   function updBoss(dt) {
-    if (playing) { setTime(gameMin + dt * .5); if (gameMin >= 20) setPlay(false); }
-    if (curForm >= 2 && R() < .6) { const k = DFORM[curForm - 1].s; fxF.spawn(dragon.position.x + rr(-3, 3) * k, dragon.position.y + rr(-1, 3) * k, dragon.position.z + rr(-3, 3) * k, .35, curForm === 3 ? '#ffd76a' : '#9fd8ff', .18, 0, rr(.5, 1.5), 0, 0, 4); }
-    if (curForm >= 2 && R() < .12) { vW.set(rr(-1.5, 1.5), 9.5, 0); golem.localToWorld(vW); fxS.spawn(vW.x, vW.y, vW.z, 1.2, '#7a7068', 2.2, 0, 1.2, 0, 2.5); }
-    if (curForm === 3) for (const sx of [-2.9, 2.9]) { vW.set(sx + rr(-.4, .4), 8, rr(-.4, .4)); golem.localToWorld(vW); fxF.spawn(vW.x, vW.y, vW.z, .9, R() < .5 ? '#ff7a1a' : '#ffc04a', .45, rr(-.3, .3), 2.4, rr(-.3, .3), .6, 3); }
+    if (playing && !GAMEON) { setTime(gameMin + dt * .5); if (gameMin >= 20) setPlay(false); }
+    if (curForm >= 2 && dragon.visible && R() < .6) { const k = DFORM[curForm - 1].s; fxF.spawn(dragon.position.x + rr(-3, 3) * k, dragon.position.y + rr(-1, 3) * k, dragon.position.z + rr(-3, 3) * k, .35, curForm === 3 ? '#ffd76a' : '#9fd8ff', .18, 0, rr(.5, 1.5), 0, 0, 4); }
+    if (curForm >= 2 && golem.visible && R() < .12) { vW.set(rr(-1.5, 1.5), 9.5, 0); golem.localToWorld(vW); fxS.spawn(vW.x, vW.y, vW.z, 1.2, '#7a7068', 2.2, 0, 1.2, 0, 2.5); }
+    if (curForm === 3 && golem.visible) for (const sx of [-2.9, 2.9]) { vW.set(sx + rr(-.4, .4), 8, rr(-.4, .4)); golem.localToWorld(vW); fxF.spawn(vW.x, vW.y, vW.z, .9, R() < .5 ? '#ff7a1a' : '#ffc04a', .45, rr(-.3, .3), 2.4, rr(-.3, .3), .6, 3); }
   }
 
   /* ---------- river creeps: rock crabs + giant frogs ---------- */
@@ -1291,22 +1291,28 @@ void main(){ vec2 d = vUv - uC; vec2 da = vec2(d.x * uAsp, d.y); float r = lengt
   const frogCamps = [90, 130].map(i => { const P = rivAt(i), camp = { x: P.x, z: P.z, frogs: [], lab: mkLabel('กบยักษ์', 'w') }; camp.lab.p.set(P.x, WY + 4.2, P.z);
     [[0, 0, 1.25], [2.4, 1.2, .8], [-2.2, 1.5, .8]].forEach(([ox, oz, s]) => { const g = makeFrog(s); scene.add(g); camp.frogs.push({ g, s, hx: P.x + ox, hz: P.z + oz, x: P.x + ox, z: P.z + oz, fx: P.x + ox, fz: P.z + oz, tx: P.x + ox, tz: P.z + oz, t0: -99, next: rr(1, 5), landed: true, ripT: -9, ph: R() * 6, yaw: R() * 6.3, rip: ripple() }); });
     return camp; });
+  const jungleApi = { slimes, elems, dragon, golem, frogCamps, crabs,
+    home: o => o.userData.home || (o.userData.home = [o.position.x, o.position.z]),
+    form: f => applyForm(f), setRiver: on => { JG.river = on; },
+    reset() { for (const o of [...slimes, ...elems]) { o.visible = true; const h = o.userData.home; if (h) { o.position.x = h[0]; o.position.z = h[1]; } }
+      for (const c of frogCamps) for (const f of c.frogs) f.dead = false; for (const c of crabs) c.dead = false; JG.river = true; applyForm(formAt(gameMin)); } };
   function riverCard() { const f = gameMin >= 1, c = gameMin >= 1.5;
     return `<div class="ch"><i style="background:#47c6c4"></i><b>มอนแม่น้ำ</b></div>
 <p class="fn">ปูหินแม่น้ำ × 2</p><p class="ft">${c ? 'เกิดแล้ว' : 'เกิดตอน 01:30'} · เกิดใหม่ 2 นาที</p><p class="fa">เดินขวางไปมาตามแม่น้ำ</p><ul><li>ทอง 60</li><li>วิ่งเร็วขึ้น 20% นาน 10 วินาที</li></ul>
 <p class="fn">กบยักษ์ × 2 แคมป์</p><p class="ft">${f ? 'เกิดแล้ว' : 'เกิดตอน 01:00'} · เกิดใหม่ 1:30 นาที</p><p class="fa">แคมป์ละ 3 ตัว นั่งแช่น้ำ กระโดด พองคอร้อง</p><ul><li>ทอง 45 และค่าประสบการณ์</li><li>ฟื้นมานา 20%</li></ul>`; }
   let rState = -1;
+  const JG = { river: true };
   function updRiver(t) {
-    const frogOn = gameMin >= 1, crabOn = gameMin >= 1.5, rs = (frogOn ? 1 : 0) + (crabOn ? 1 : 0);
+    const frogOn = GAMEON ? JG.river : gameMin >= 1, crabOn = GAMEON ? JG.river : gameMin >= 1.5, rs = (frogOn ? 1 : 0) + (crabOn ? 1 : 0);
     if (rs !== rState) { rState = rs; $('#bc-r').innerHTML = riverCard(); }
-    crabs.forEach((c, k) => { c.g.visible = c.rip.visible = crabOn; c.lab.off = !crabOn; if (!crabOn) return;
+    crabs.forEach((c, k) => { c.g.visible = c.rip.visible = crabOn && !c.dead; c.lab.off = !crabOn; if (!crabOn) return;
       const P = rivAt(c.a + (c.b - c.a) * (Math.sin(t * .09 + c.ph) * .5 + .5), Math.sin(t * .23 + c.ph) * 2), y = Math.max(groundAt(P.x, P.z), WY - .55);
       c.g.position.set(P.x, y + Math.abs(Math.sin(t * 9)) * .05, P.z); c.g.rotation.y = Math.atan2(-P.tz, P.tx);
       c.g.userData.legs.forEach((l, j) => { l.rotation.z = l.userData.base + Math.sin(t * 14 + j * 1.3) * .25; });
       c.g.userData.arms.forEach((a, j) => { a.pin.rotation.x = -Math.max(0, Math.sin(t * 3.2 + j * 1.7 + k)) * .6; a.arm.rotation.x = Math.sin(t * 1.4 + j) * .15; });
       const r = (t * .8 + k * .5) % 1; c.rip.position.set(P.x, WY + .03, P.z); c.rip.scale.setScalar(1.4 + r * 2.4); c.rip.material.opacity = (1 - r) * .55;
       c.lab.p.set(P.x, y + 4, P.z); });
-    frogCamps.forEach(camp => { camp.lab.off = !frogOn; camp.frogs.forEach(f => { f.g.visible = f.rip.visible = frogOn; if (!frogOn) return;
+    frogCamps.forEach(camp => { camp.lab.off = !frogOn; camp.frogs.forEach(f => { f.g.visible = f.rip.visible = frogOn && !f.dead; if (!frogOn) return;
       if (t - f.t0 > f.next) { f.t0 = t; f.next = rr(3, 7); f.fx = f.x; f.fz = f.z; const a = R() * 6.3, r = rr(.6, 2.4); f.tx = f.hx + Math.cos(a) * r; f.tz = f.hz + Math.sin(a) * r; f.yaw = Math.atan2(f.tx - f.fx, f.tz - f.fz); f.landed = false; }
       const hp = Math.min(1, (t - f.t0) / .55), arc = hp < 1 ? Math.sin(hp * Math.PI) : 0;
       f.x = f.fx + (f.tx - f.fx) * hp; f.z = f.fz + (f.tz - f.fz) * hp;
@@ -1926,7 +1932,7 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
     if (GAME) return go();
     import('./game.js?v=' + APPV).then(m => { GAME = m.createGame({ THREE, scene, camera, fx: { fxRing, fxBall, fxArrow, fxDome, fxArc, xCross, impact3, boom, fireBoom, slam, spr, dust, burst, bigHit, fxHit, scorch, debris, magicCircle, flashLight, addShake, hitStop, shockwave },
       gy, free, slide, angLerp, waterY: WY, lanes: laneArr, FOUNT, towers: TWR, nexi: NXS, HD, HPMAX, MPMAX, MPCOST, RIG, makeRigHero, setClip, doCarry, SG, neutralM, std, mkBar, removeBar, popText,
-      keys, jv, WK, camFollow, now: () => clock.elapsedTime, wx: { get: () => wxMode, set: setWx, snd: () => wxSnd, setSnd: setWxSnd }, shop: () => SHOP, enter: enterGame, exit: exitGame, fxCast, fxStep, ultCinema, setDumHook: f => { DUMHOOK = f; } }); go(); }).catch(e => { console.error(e); showCap('โหลดโหมดเล่นเกมไม่สำเร็จ', 3000); });
+      keys, jv, WK, camFollow, now: () => clock.elapsedTime, wx: { get: () => wxMode, set: setWx, snd: () => wxSnd, setSnd: setWxSnd }, shop: () => SHOP, enter: enterGame, exit: exitGame, fxCast, fxStep, ultCinema, jungle: jungleApi, setDumHook: f => { DUMHOOK = f; } }); go(); }).catch(e => { console.error(e); showCap('โหลดโหมดเล่นเกมไม่สำเร็จ', 3000); });
   });
   if (/[?&]room=/.test(location.search)) setTimeout(() => $('#playBtn').click(), 1200);
   /* ---------- real rigged characters: KayKit mannequin + motion clips (CC0) ---------- */
