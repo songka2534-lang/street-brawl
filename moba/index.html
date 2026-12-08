@@ -133,7 +133,7 @@ body.ingame .joy{bottom:max(24px,calc(env(safe-area-inset-bottom) + 12px))!impor
 .hsn{font-size:14px;font-weight:500}.hsn small{font-weight:400;color:var(--mut);margin-left:6px;font-size:12px}.hsd{font-size:13px;color:#d6dbe6;line-height:1.5}
 .hplay{min-height:32px;margin-top:5px;padding:0 12px;font-size:13px;border-color:rgba(242,193,78,.6);color:#ffe9b0}
 .hnote{margin:8px 0 0;font-size:12px;color:#8a93a8}
-.pops{position:fixed;inset:0;pointer-events:none;overflow:hidden}.rc{position:absolute;left:0;top:0;width:58px;height:58px;display:none}.rc b{position:absolute;inset:0;display:grid;place-items:center;color:#eaf6ff;font-size:17px;font-weight:600;text-shadow:0 1px 3px #000}.hplay+.hplay{margin-left:6px}.pop{position:absolute;left:0;top:0;font-size:20px;font-weight:600;white-space:nowrap;text-shadow:0 2px 0 rgba(0,0,0,.65),0 0 8px rgba(0,0,0,.5)}
+.pops{position:fixed;inset:0;pointer-events:none;overflow:hidden}.rc{position:absolute;left:0;top:0;width:58px;height:58px;display:none}.rc b{position:absolute;inset:0;display:grid;place-items:center;color:#eaf6ff;font-size:17px;font-weight:600;text-shadow:0 1px 3px #000}.hplay+.hplay{margin-left:6px}.pop{position:absolute;left:0;top:0;font-size:15px;font-weight:600;white-space:nowrap;text-shadow:0 2px 0 rgba(0,0,0,.7),0 0 6px rgba(0,0,0,.55)}.pop.d{font-size:14px;font-style:italic;letter-spacing:.3px}.pop.d.c{font-size:20px}.pop.d.c span{display:inline-block;animation:pdsh .25s linear 2}.pop small{font-size:11px;font-style:normal;margin-right:3px;color:#ff7a3c}.pop.d.me,.pop.d.hl{font-size:12px}.pop.d.ab,.pop.d.sm{font-size:11px}.pop.d.sm{opacity:.85}@keyframes pdsh{25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
 .ingame .title,.ingame .bar,.ingame .boss,.ingame .walkui,.ingame #labels,.ingame .hint,.ingame .cap{display:none!important}.ingame .shud{left:max(12px,env(safe-area-inset-left));right:auto;top:calc(max(10px,env(safe-area-inset-top)) + 50px);bottom:auto;align-items:flex-start}
 .shud{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 84px);display:flex;flex-direction:column;align-items:flex-end;gap:8px;z-index:6}.shud[hidden]{display:none}
 .sbtn{display:flex;align-items:center;gap:8px;min-height:46px;padding:0 14px 0 8px;border-radius:12px;border:2px solid #d4ab4e;background:rgba(12,21,48,.92);color:#ffe6a0;font:inherit;font-size:15px;font-weight:600;cursor:pointer}.sbtn b{color:#ffd66a;font-variant-numeric:tabular-nums}
@@ -180,7 +180,7 @@ body.home .title,body.home .bar,body.home .boss,body.home .walkui,body.home #lab
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
   /* auto-update: when a newer version is deployed, reload once so the plain link always runs the latest build */
-  const APPV = '1209q';
+  const APPV = '1209r';
   try { if (/github\.io$/.test(location.hostname)) fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (!j || !j.v || j.v === APPV) return; const k = 'tv_rl_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); const u = new URL(location.href); u.searchParams.set('v', j.v); location.replace(u.toString()); }).catch(() => { }); } catch (e) { }
 
 {
@@ -1437,12 +1437,18 @@ void main(){ vec2 d = vUv - uC; vec2 da = vec2(d.x * uAsp, d.y); float r = lengt
     g.scale.setScalar(1.25); sh(g); g.visible = false; scene.add(g); return { g, tilt, straw }; }
   const DUM = [[13, 0], [14.5, -4], [14.5, 4]].map(([f, s]) => { const d = makeDummy(), pos = W(f, s); d.g.position.copy(pos); return { ...d, f, s, pos, w: 0, v: 0, kb: 0, fl: 0 }; });
   const popBox = $('#pops'), POPS = [];
-  function popText(x, y, z, txt, col) { if (!POPON) return; if (FR.cur) [x, y, z] = frP(FR.cur, x, y, z); const el = document.createElement('div'); el.className = 'pop'; el.textContent = txt; el.style.color = col; popBox.appendChild(el); POPS.push({ el, p: new THREE.Vector3(x, y, z), t0: clock.elapsedTime }); }
+  /* floating numbers: o = { cls, key, val, pre }  — same key within .35 s adds into one number (DoT ticks, rapid hits) */
+  function popText(x, y, z, txt, col, o) { if (!POPON) return; const now = clock.elapsedTime;
+    if (o && o.key) for (const q of POPS) if (q.key === o.key && now - q.t0 < .35) { q.val += o.val || 0; q.tn.textContent = (o.sign || '') + Math.round(q.val); q.t0 = now - .04; return; }
+    if (FR.cur) [x, y, z] = frP(FR.cur, x, y, z); const el = document.createElement('div'); el.className = 'pop' + (o && o.cls ? ' ' + o.cls : ''); el.style.color = col;
+    if (o && o.pre) { const sm = document.createElement('small'); sm.textContent = o.pre; el.appendChild(sm); } const tn = document.createElement('span'); tn.textContent = txt; el.appendChild(tn);
+    popBox.appendChild(el); if (POPS.length > 40) { POPS[0].el.remove(); POPS.shift(); }
+    POPS.push({ el, tn, key: o && o.key, val: o && o.val || 0, big: !!(o && /\bc\b/.test(o.cls || '')), p: new THREE.Vector3(x, y, z), t0: now }); }
   const pv = new THREE.Vector3();
   function updPops(t) { for (let i = POPS.length - 1; i >= 0; i--) { const o = POPS[i], k = (t - o.t0) / 1.2; if (k >= 1) { o.el.remove(); POPS.splice(i, 1); continue; }
-      pv.copy(o.p); pv.y += k * 2.2; pv.project(camera); if (pv.z > 1) { o.el.style.opacity = 0; continue; } const sc = 1 + Math.max(0, 1 - k / .15) * .6;
+      pv.copy(o.p); pv.y += k * 2.2; pv.project(camera); if (pv.z > 1) { o.el.style.opacity = 0; continue; } const sc = 1 + Math.max(0, 1 - k / .15) * (o.big ? 1 : .6);
       o.el.style.opacity = String(1 - k * k); o.el.style.transform = `translate(${((pv.x * .5 + .5) * VW).toFixed(1)}px,${((-pv.y * .5 + .5) * VH).toFixed(1)}px) translate(-50%,-50%) scale(${sc.toFixed(2)})`; } }
-  function dumHit(d, dmg, col = '#ffffff', txt = null, kb = 0) { if (GAMEON && DUMHOOK) { DUMHOOK(frVec(d.pos.clone()), dmg); return; } d.fl = 1; d.v += 2.5 + kb; d.kb = Math.max(d.kb, kb); if (d.bar) barDmg(d.bar, dmg); popText(d.pos.x, d.pos.y + 5, txt || String(dmg), col); fxF.spawn(d.pos.x - .6, d.pos.y + 2.1, d.pos.z, .9, '#fff2b8', .12, 0, 0, 0, .5, 3); }
+  function dumHit(d, dmg, col = '#ffffff', txt = null, kb = 0) { if (GAMEON && DUMHOOK) { DUMHOOK(frVec(d.pos.clone()), dmg); return; } d.fl = 1; d.v += 2.5 + kb; d.kb = Math.max(d.kb, kb); if (d.bar) barDmg(d.bar, dmg); popText(d.pos.x, d.pos.y + 5, d.pos.z, txt || String(dmg), col); fxF.spawn(d.pos.x - .6, d.pos.y + 2.1, d.pos.z, .9, '#fff2b8', .12, 0, 0, 0, .5, 3); }
 
   /* ---------- overhead HP / MP bars (HOK style) ---------- */
   const BARS = [], bv = new THREE.Vector3(), NOW = () => clock.elapsedTime;
@@ -1480,10 +1486,10 @@ void main(){ vec2 d = vUv - uC; vec2 da = vec2(d.x * uAsp, d.y); float r = lengt
   function heroHeal(v, at) { HEALQ.push({ t: NOW() + (at || 0), v }); }
   function heroHurt(frac) { if (heroIdx < 0) return; const H = HEROS[heroIdx], hp = H.root.position; let d = Math.round(heroBar.max * frac); if (act && act.id === 'tank2') d = Math.round(d * .6);
     const src = DUM[0], a = new THREE.Vector3(src.pos.x, src.pos.y + 2.2, src.pos.z), b = new THREE.Vector3(hp.x, hp.y + 2.2, hp.z);
-    fxArrow(a, b, '#ff8a7a', .35, () => { barDmg(heroBar, d); popText(hp.x + .6, hp.y + 4.6, '-' + d, '#ff6a5a'); impact3(b, '#ff8a7a', .5); addShake(.2); }); }
+    fxArrow(a, b, '#ff8a7a', .35, () => { barDmg(heroBar, d); popText(hp.x + .6, hp.y + 4.6, hp.z, '-' + d, '#ff6a5a'); impact3(b, '#ff8a7a', .5); addShake(.2); }); }
   let supT = 0;
   function updHeroBars(dt) { const now = NOW();
-    for (let i = HEALQ.length - 1; i >= 0; i--) if (now >= HEALQ[i].t) { const v = HEALQ[i].v; HEALQ.splice(i, 1); if (heroIdx < 0) continue; const a = barHeal(heroBar, v); if (a > 0) { const hp = HEROS[heroIdx].root.position; popText(hp.x - .6, hp.y + 4.4, '+' + Math.round(a), '#7dff9a'); } }
+    for (let i = HEALQ.length - 1; i >= 0; i--) if (now >= HEALQ[i].t) { const v = HEALQ[i].v; HEALQ.splice(i, 1); if (heroIdx < 0) continue; const a = barHeal(heroBar, v); if (a > 0) { const hp = HEROS[heroIdx].root.position; popText(hp.x - .6, hp.y + 4.4, hp.z, '+' + Math.round(a), '#7dff9a'); } }
     if (heroIdx === 5) { supT += dt; if (supT >= 5) { supT = 0; if (heroBar.hp < heroBar.max) heroHeal(Math.round(heroBar.max * .06)); } } else supT = 0;
     heroBar.on = heroIdx >= 0 && HEROS[heroIdx].root.visible;
     if (heroBar.on) { const H = HEROS[heroIdx], op = H.mats && H.mats.length ? H.mats[0].opacity : 1; heroBar.op = Math.min(1, op * 1.4); heroBar.on = op > .25; heroBar.p.copy(H.root.position); heroBar.p.y += 4.5; }
@@ -1722,7 +1728,7 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
         spr('electric_ring', c, { ground: true, size: 8, dur: .55, mono: true, tint: '#ffd76a', i: 1.5 }); flashLight(W(12.6, 0, 2), '#ffd27a', 90, .3); addShake(.55);
         for (let i = 0; i < 12; i++) fxF.spawn(c.x, c.y + .6, c.z, .25, '#ffe08a', .5, rr(-5, 5), rr(2, 7), rr(-5, 5), 0, 4); } } },
     tank2: { dur: 3, step(k, e, P, H, O) { P.aL = -1.45; P.aLz = .45; P.aR = -.6; P.legL = -.3; P.legR = .25;
-      if (O.once('dome', true)) { spr('electric_ring', W(0, 0), { ground: true, size: 11, dur: .8, mono: true, tint: '#ffd76a', i: 1.6 }); spr('charge', W(0, 0, 2.4), { size: 8, dur: 3, loop: 3, mono: true, tint: '#ffd76a', i: .7, fadeIn: .1, fadeOut: .15, follow: () => H.root.position, dy: 2.4 }); fxDome(() => H.root.position, '#ffd76a', 3.4, 3); fxDome(() => H.root.position, '#ffffff', 3.6, .4); flashLight(W(0, 0, 3), '#ffd76a', 90, 1.2); fxRing(W(0, 0), '#ffd76a', 5, .6); popText(HOME.x, HOME.y + 5.5, 'ลดดาเมจ 40%', '#ffd76a'); DUM.forEach(d => popText(d.pos.x, d.pos.y + 4.6, 'ถูกยั่ว!', '#ff8a7a')); } } },
+      if (O.once('dome', true)) { spr('electric_ring', W(0, 0), { ground: true, size: 11, dur: .8, mono: true, tint: '#ffd76a', i: 1.6 }); spr('charge', W(0, 0, 2.4), { size: 8, dur: 3, loop: 3, mono: true, tint: '#ffd76a', i: .7, fadeIn: .1, fadeOut: .15, follow: () => H.root.position, dy: 2.4 }); fxDome(() => H.root.position, '#ffd76a', 3.4, 3); fxDome(() => H.root.position, '#ffffff', 3.6, .4); flashLight(W(0, 0, 3), '#ffd76a', 90, 1.2); fxRing(W(0, 0), '#ffd76a', 5, .6); popText(HOME.x, HOME.y + 5.5, HOME.z, 'ลดดาเมจ 40%', '#ffd76a'); DUM.forEach(d => popText(d.pos.x, d.pos.y + 4.6, d.pos.z, 'ถูกยั่ว!', '#ff8a7a')); } } },
     tank3: { dur: 1.7, step(k, e, P, H, O) {
       if (k < .45) { const q = k / .45; P.y = Math.sin(q * Math.PI * .5) * 7; P.f = 6 * q; P.aL = -2.2; P.aR = -2.6; P.legL = -.5; P.legR = .4; }
       else if (k < .55) { const q = (k - .45) / .1; P.y = 7 * (1 - q); P.f = 6 + 2 * q; P.aR = .3; P.aL = -1; }
@@ -1740,7 +1746,7 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
         for (let n = 0; n < 70; n++) { const a = R() * 6.283, v = rr(3, 12); fxF.spawn(c.x, c.y + rr(.5, 2), c.z, rr(.2, .45), R() < .6 ? '#ffd76a' : '#fff3c4', rr(.8, 1.8), Math.cos(a) * v, rr(3, 10), Math.sin(a) * v, 0, 3.5); }
         decal(c, 'crack', 7, 7); scorch(c, 10); debris(c, 16); flashLight(W(9.5, 0, 3), '#ffd27a', 240, .7);
         addShake(1.4); hitStop(140); shockwave(cu, 1.4); zoomPunch(.8);
-        DUM.forEach(d => { dumHit(d, 520, '#ffffff', null, 1.5); popText(d.pos.x, d.pos.y + 5.4, 'สตั้น 1.5 วิ', '#ffe066'); }); } } },
+        DUM.forEach(d => { dumHit(d, 520, '#ffffff', null, 1.5); popText(d.pos.x, d.pos.y + 5.4, d.pos.z, 'สตั้น 1.5 วิ', '#ffe066'); }); } } },
     fighter1: { dur: 2.8, step(k, e, P, H, O) { const SP = .8, q = Math.min(1, k / SP); P.spin = q * Math.PI * 28; P.f = k < SP ? 11 * Math.sin(q * Math.PI * .5) : 11 * (1 - ease((k - SP) / (1 - SP)));
       P.aR = -1.57; P.aRz = -1.2; P.aL = -1.57; P.aLz = 1.2; runLegs(P, e, .3);
       if (O.once('vx', true)) { spr('vortex', W(0, 0), { ground: true, size: 9.5, dur: 2.3, loop: 6, i: 1.3, spin: -16, fadeIn: .05, fadeOut: .12, follow: () => H.root.position }); spr('wispy_smoke_01', W(0, 0, 1), { size: 7.5, dur: 2.3, loop: 2, normal: true, mono: true, tint: '#cdbb94', spin: -10, grow: .3, fadeIn: .08, fadeOut: .25, follow: () => H.root.position, dy: 1 }); }
@@ -1749,7 +1755,7 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
     fighter2: { dur: 1.4, step(k, e, P, H, O) {
       if (k < .45) { const q = k / .45; P.f = 11 * q; P.y = Math.sin(q * Math.PI) * 5; P.aR = -2.8; P.aL = -2; P.legL = -.6; P.legR = .3; }
       else if (k < .6) { P.f = 11; P.aR = .4; P.pitch = .3; } else { P.f = 11 * (1 - ease((k - .6) / .4)); runLegs(P, e, .5); }
-      if (O.once('slam', k >= .45)) { const c = W(12, 0); fxRing(c, '#9fd8ff', 6, .6, .3); slam(c, '#9fd8ff', 5, .8); bigHit(W(12, 0, 2.2), '#9fd8ff', 1.1, 90, .9); spr('electric_ring', c, { ground: true, size: 13, dur: .7, i: 1.4 }); dust(c, 8, 3); scorch(c, 6); DUM.forEach(d => { dumHit(d, 280); popText(d.pos.x, d.pos.y + 5.4, 'ช้าลง', '#9fd8ff'); }); } } },
+      if (O.once('slam', k >= .45)) { const c = W(12, 0); fxRing(c, '#9fd8ff', 6, .6, .3); slam(c, '#9fd8ff', 5, .8); bigHit(W(12, 0, 2.2), '#9fd8ff', 1.1, 90, .9); spr('electric_ring', c, { ground: true, size: 13, dur: .7, i: 1.4 }); dust(c, 8, 3); scorch(c, 6); DUM.forEach(d => { dumHit(d, 280); popText(d.pos.x, d.pos.y + 5.4, d.pos.z, 'ช้าลง', '#9fd8ff'); }); } } },
     fighter3: { dur: 1.5, step(k, e, P, H, O) { P.legL = -.4; P.legR = .35; P.aRz = -.6;
       if (k < .35) { P.aR = -2.9 * (k / .35); P.pitch = -.15; } else { P.aR = k < .45 ? lerp(-2.9, .5, (k - .35) / .1) : .5; P.pitch = .25; }
       if (O.once('ch', true)) spr('charge', W(0, 0, 2.6), { size: 6, dur: .6, mono: true, tint: '#bfe6ff', i: 1.4, fadeIn: .2, fadeOut: .05, follow: () => H.root.position, dy: 2.6 });
@@ -1763,7 +1769,7 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
         for (let i = 0; i < 2; i++) { const a = rr(-1, 1); fxF.spawn(HOME.x + f + Math.cos(a) * 7, HOME.y + rr(.8, 2), HOME.z + Math.sin(a) * 7, .35, '#dff2ff', .3, rr(4, 9), rr(0, 2), 0, 0, 3); } }
       if (O.once('hit', k >= .55)) { addShake(.6); DUM.forEach(d => { const q = new THREE.Vector3(d.pos.x, d.pos.y + 2.2, d.pos.z); dumHit(d, 900, '#ffcf6a', '900!', 1.5); debris(d.pos, 4); spr('star_explosion', q, { size: 7, dur: .55, mono: true, tint: '#bfe6ff', i: 2.4 }); fxHit(q, '#ffffff', 1.2); burst(q, '#bfe6ff', 10, 9); }); hitStop(130); shockwave(DUM[0].pos, 1); } } },
     assa1: { dur: 3.2, step(k, e, P, H, O) {
-      if (O.once('in', true)) { puff(W(0, 0, 1.5), '#8a5ad0'); popText(HOME.x, HOME.y + 5.5, 'ล่องหน', '#c9a6ff'); }
+      if (O.once('in', true)) { puff(W(0, 0, 1.5), '#8a5ad0'); popText(HOME.x, HOME.y + 5.5, HOME.z, 'ล่องหน', '#c9a6ff'); }
       if (k < .1) P.op = 1 - k / .1 * .85; else if (k < .9) { P.op = .15; const th = (k - .1) / .8 * 6.283; P.f = 9 - 9 * Math.cos(th); P.s = 6 * Math.sin(th); P.yaw = Math.atan2(9 * Math.sin(th), 6 * Math.cos(th)) - Math.PI / 2; runLegs(P, e, .9); }
       else { P.op = .15 + (k - .9) / .1 * .85; }
       if (O.once('out', k >= .9)) puff(W(0, 0, 1.5), '#8a5ad0'); } },
@@ -1781,7 +1787,7 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
         burst(q, n % 2 ? '#ffb0ec' : '#d6b0ff', 8, 8, .28); flashLight(q, '#d6b0ff', 50, .15); addShake(big ? .6 : .15); dumHit(DUM[0], 180 + n * 60, big ? '#ff8ad8' : '#ffffff');
         if (big) { xCross(q, '#a040ff', 1.6); spr('star_explosion', q, { size: 10, dur: .6, mono: true, tint: '#e0b8ff', i: 2.6 }); fxArc(W(12.6, 0, .3), { fan: true, r0: .3, r1: 8, arc: 6.2, c1: '#ffd0f4', c2: '#7a3cff', i: 1.3, dur: .55 }); dust(W(12.6, 0), 8, 2.5, '#2a1646'); burst(q, '#ffffff', 20, 13); hitStop(150); shockwave(q, 1.1); zoomPunch(.55); } else hitStop(35); } } },
     mage1: { dur: 1.2, step(k, e, P, H, O) { P.aR = k < .3 ? -1.5 * k / .3 : -1.5; P.aL = -.6; P.legL = -.3; P.legR = .25;
-      if (O.once('cast', k >= .3)) { const b = fxBall(orbPos(H), W(13, 0, 2.2), '#ff8a2a', .45, .45, () => { boom(W(13, 0), '#ff7a1a', 5); fireBoom(W(13, 0), 1, 70, .7); DUM.forEach(d => { if (Math.hypot(d.f - 13, d.s) < 5.5) { dumHit(d, 340, '#ffb070'); popText(d.pos.x, d.pos.y + 5.4, 'ไหม้', '#ff9a4a'); } }); }); spr('fire_point', b.position, { size: 3, dur: .45, loop: 1.5, follow: () => b.position, fadeOut: .05 }); } } },
+      if (O.once('cast', k >= .3)) { const b = fxBall(orbPos(H), W(13, 0, 2.2), '#ff8a2a', .45, .45, () => { boom(W(13, 0), '#ff7a1a', 5); fireBoom(W(13, 0), 1, 70, .7); DUM.forEach(d => { if (Math.hypot(d.f - 13, d.s) < 5.5) { dumHit(d, 340, '#ffb070'); popText(d.pos.x, d.pos.y + 5.4, d.pos.z, 'ไหม้', '#ff9a4a'); } }); }); spr('fire_point', b.position, { size: 3, dur: .45, loop: 1.5, follow: () => b.position, fadeOut: .05 }); } } },
     mage2: { dur: 3.6, step(k, e, P, H, O) { P.aR = -1.4; P.aL = -1; if (O.once('scorch', k >= .2)) { for (let i = -2; i <= 2; i++) decal(W(12, i * 2.6), 'burn', 2.2, 6); for (let i = -3; i <= 3; i++) spr('flame_01', W(12 + rr(-.3, .3), i * 1.85, 2.3), { size: rr(4.6, 5.6), dur: 3.1, loop: 4 + R() * 2, fadeIn: .08, fadeOut: .1 }); spr('fire_ring', W(12, 0), { ground: true, size: 9, dur: .7, i: 1.2 }); } if (k > .15 && R() < .15) flashLight(W(12, rr(-5, 5), 1.5), '#ff7a1a', 60, .25);
       if (k > .15) { for (let i = 0; i < 3; i++) fxF.spawn(HOME.x + 12 + rr(-.4, .4), HOME.y + .3, HOME.z + rr(-6, 6), rr(.8, 1.4), R() < .5 ? '#ff7a1a' : '#ffc04a', rr(.5, .9), 0, rr(2, 4), 0, .5, 3);
         if (R() < .25) fxS.spawn(HOME.x + 12, HOME.y + 3, HOME.z + rr(-5, 5), 1.2, '#5a5048', 2, 0, 1.5, 0, 2); }
@@ -1798,7 +1804,7 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
       if (k < .45) { const q = k / .45; P.f = -6 * ease(q); P.y = Math.sin(q * Math.PI) * 3; P.pitch = -q * 6.283; P.legL = -.8; P.legR = -.8; }
       else { P.f = -6 * (1 - ease((k - .45) / .55)); runLegs(P, e, .9); if (R() < .6) fxF.spawn(HOME.x + P.f - 1, HOME.y + 1.5, HOME.z + rr(-.8, .8), .4, '#9dff9a', .3, -3, 0, 0, 0, 2); }
       if (O.once('shot', k >= .25)) fxArrow(W(P.f, 0, 3.2), W(13, 0, 2.2), '#d9f0c0', .3, () => { dumHit(DUM[0], 200); impact3(W(13, 0, 2.2), '#9dff9a', .9); hitStop(40); });
-      if (O.once('spd', k >= .45)) popText(HOME.x, HOME.y + 5, 'วิ่งเร็วขึ้น', '#9dff9a'); } },
+      if (O.once('spd', k >= .45)) popText(HOME.x, HOME.y + 5, HOME.z, 'วิ่งเร็วขึ้น', '#9dff9a'); } },
     mark3: { dur: 4, step(k, e, P, H, O) { P.aL = -1.5; P.aR = -1.3; P.aRz = .35; P.legL = -.35; P.legR = .35; const B = W(1.6, 0, 2.3);
       const T0 = .8, FL = 1.8, X0 = HOME.x + 1.6, X1 = HALF - 4, ay = x => Math.max(gAtFx(x, HOME.z), gAtFx(x + 4, HOME.z), gAtFx(x - 4, HOME.z)) + 2.4;
       const ax = e2 => X0 + (X1 - X0) * Math.min(1, Math.max(0, e2) / FL);
@@ -1839,7 +1845,7 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
         for (let i = 0; i < 26; i++) { const a = rr(-.6, .6), v = rr(10, 20); fxF.spawn(HOME.x + 1, HOME.y + rr(.8, 2.4), HOME.z, rr(.25, .45), R() < .5 ? '#fff1b0' : '#ffffff', rr(.6, .9), Math.cos(a) * v, rr(0, 1.5), Math.sin(a) * v, 0, 3); }
         fxRing(W(0, 0), '#7dff9a', 3.5, .6, .2); spr('magic_05', W(0, 0), { ground: true, size: 5, dur: .9, tint: '#7dff9a', i: 1.3, spin: 3, grow: .4 });
         for (let i = 0; i < 14; i++) { const a = R() * 6.283, r = rr(.4, 1.4); fxF.spawn(HOME.x + Math.cos(a) * r, HOME.y + rr(.2, 1), HOME.z + Math.sin(a) * r, .3, '#9dffb0', rr(.8, 1.2), 0, rr(2, 4), 0, 0, 3); }
-        flashLight(W(3, 0, 2), '#ffe9a0', 80, .5); popText(HOME.x, HOME.y + 5.5, '+180', '#7dff9a'); }
+        flashLight(W(3, 0, 2), '#ffe9a0', 80, .5); popText(HOME.x, HOME.y + 5.5, HOME.z, '+180', '#7dff9a'); }
       if (O.once('hit', k >= .5)) DUM.forEach(d => { const q = new THREE.Vector3(d.pos.x, d.pos.y + 2, d.pos.z); dumHit(d, 60, '#ffe9a0'); spr('impact_white', q, { size: 3.5, dur: .3, tint: '#fff1b0', i: 1.4 }); burst(q, '#fff1b0', 6, 5, .25); }); } },
     sup2: { dur: 2.6, step(k, e, P, H, O) { P.aR = -2.4; P.aL = -.5; const hp = H.root.position, at = m => m.position.set(hp.x, hp.y + 1.6, hp.z);
       if (O.once('sh', true)) {
@@ -1850,7 +1856,7 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
         for (let i = 0; i < 3; i++) fx3(new THREE.TorusGeometry(3.7 + i * .25, .055, 8, 120), { c1: '#ffffff', c2: '#ffd66a', i: 1.6, rim: .5, base: .7, dur: 2.6, fadeIn: .15, fadeOut: .15 },
           (k, m) => { at(m); m.rotation.set(1.15 + i * .55, k * 6.5 * (i % 2 ? 1 : -1) + i * 2.1, i * .8); m.scale.setScalar(Math.min(1, k / .1)); });
         spr('magic_05', W(0, 0), { ground: true, size: 8.5, dur: 2.6, tint: '#ffd66a', i: 1.2, spin: 1.2, fadeIn: .1, fadeOut: .15, follow: () => hp });
-        flashLight(W(0, 0, 3), '#fff1b0', 110, .8); popText(HOME.x, HOME.y + 5.5, 'โล่ +300 · เร็วขึ้น', '#ffe9a0'); }
+        flashLight(W(0, 0, 3), '#fff1b0', 110, .8); popText(HOME.x, HOME.y + 5.5, HOME.z, 'โล่ +300 · เร็วขึ้น', '#ffe9a0'); }
       if (R() < .8) { const a = R() * 6.283, y = rr(-.6, .9), r = 3.2 * Math.sqrt(1 - y * y); fxF.spawn(hp.x + Math.cos(a) * r, hp.y + 1.6 + y * 3.2, hp.z + Math.sin(a) * r, rr(.2, .35), R() < .5 ? '#fff1b0' : '#ffd66a', rr(.6, 1), 0, rr(1, 2.5), 0, 0, 3); }
       if (k > .2) { P.f = 3 * Math.sin((k - .2) / .8 * Math.PI); runLegs(P, e, .6); } } },
     sup3: { dur: 3.2, step(k, e, P, H, O) { P.aR = -2.8; P.aL = -2.8; P.aRz = -.4; P.aLz = .4;
@@ -1861,10 +1867,10 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
         fx3(new THREE.SphereGeometry(1, 40, 24), { pos: W(0, 0, 1.5), c1: '#ffffff', c2: '#ffd66a', i: 1.5, rim: 1.3, base: .25, dur: .55, fadeOut: .7 }, (k, m) => m.scale.setScalar(1 + ease(k) * 8));
         fxArc(W(0, 0, .25), { fan: true, r0: .3, r1: 12, arc: 6.2, c1: '#ffffff', c2: '#ffcf5a', i: 1.2, dur: .7 });
         spr('magic_05', C, { ground: true, size: 19, dur: 3.2, tint: '#ffe08a', i: 1.3, spin: -.4, fadeIn: .08, fadeOut: .15 });
-        flashLight(W(0, 0, 3), '#ffe08a', 140, 3.2); shockwave(W(0, 0, 1.5), .8); popText(HOME.x, HOME.y + 6.2, 'ไม่ตาย 2 วิ', '#ffe08a'); }
+        flashLight(W(0, 0, 3), '#ffe08a', 140, 3.2); shockwave(W(0, 0, 1.5), .8); popText(HOME.x, HOME.y + 6.2, HOME.z, 'ไม่ตาย 2 วิ', '#ffe08a'); }
       for (let i = 0; i < 3; i++) { const a = R() * 6.283, r = Math.sqrt(R()) * 8.5; fxF.spawn(HOME.x + Math.cos(a) * r, HOME.y + .3, HOME.z + Math.sin(a) * r, rr(.25, .45), R() < .6 ? '#fff3c4' : '#ffd66a', rr(1, 1.6), 0, rr(2, 4), 0, 0, 3); }
       if (R() < .7) { const a = e * 5 + R() * .4, r = 2.4; fxF.spawn(HOME.x + Math.cos(a) * r, HOME.y + .5, HOME.z + Math.sin(a) * r, .4, '#ffffff', 1.4, -Math.sin(a) * 2, 5, Math.cos(a) * 2, 0, 3); }
-      for (let n = 0; n < 4; n++) if (O.once('h' + n, k >= .15 + n * .2)) { popText(HOME.x + rr(-1, 1), HOME.y + 5, '+120', '#7dff9a'); fxArc(W(0, 0, .3), { fan: true, r0: .3, r1: 9, arc: 6.2, c1: '#e8ffd0', c2: '#5fe08a', i: .7, dur: .6 }); } } } };
+      for (let n = 0; n < 4; n++) if (O.once('h' + n, k >= .15 + n * .2)) { popText(HOME.x + rr(-1, 1), HOME.y + 5, HOME.z, '+120', '#7dff9a'); fxArc(W(0, 0, .3), { fan: true, r0: .3, r1: 9, arc: 6.2, c1: '#e8ffd0', c2: '#5fe08a', i: .7, dur: .6 }); } } } };
   const MK3 = { applied: 0 }, mk3Reset = () => { if (MK3.applied) { camera.position.x -= MK3.applied; controls.target.x -= MK3.applied; } MK3.applied = 0; MK3.camX0 = undefined; };
   let heroIdx = -1, act = null;
   /* ---------- recall (warp home) ---------- */
@@ -1881,7 +1887,7 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
       rcShow(rcV.set(hp.x, hp.y + 5, hp.z), e / CH, CH - e); }
     if (X) { if (O.once('shot', e >= 1.75)) fxArrow(new THREE.Vector3(DUM[0].pos.x, DUM[0].pos.y + 2.2, DUM[0].pos.z), new THREE.Vector3(hp.x, hp.y + 2.2, hp.z), '#ff8a7a', .45);
       if (O.once('x', e >= CH)) { for (let i = 0; i < 44; i++) { const a = i / 44 * 6.283; fxF.spawn(hp.x + Math.cos(a) * 3, hp.y + .3, hp.z + Math.sin(a) * 3, .3, '#ffd66a', .5, Math.cos(a) * rr(3, 7), rr(1, 4), Math.sin(a) * rr(3, 7), 0, 3.5); }
-        popText(hp.x, hp.y + 6, 'ยกเลิก', '#ff9a8a'); popText(hp.x + .8, hp.y + 4.2, '-120', '#ff6a5a'); barDmg(heroBar, 120); impact3(new THREE.Vector3(hp.x, hp.y + 2.2, hp.z), '#ff8a7a', .5); addShake(.3); }
+        popText(hp.x, hp.y + 6, hp.z, 'ยกเลิก', '#ff9a8a'); popText(hp.x + .8, hp.y + 4.2, hp.z, '-120', '#ff6a5a'); barDmg(heroBar, 120); impact3(new THREE.Vector3(hp.x, hp.y + 2.2, hp.z), '#ff8a7a', .5); addShake(.3); }
       return; }
     if (O.once('dis', e >= 6)) { const c = new THREE.Vector3(hp.x, hp.y + 1.8, hp.z);
       fx3(new THREE.SphereGeometry(1, 32, 20), { pos: c, c1: '#ffffff', c2: '#ffd66a', i: 1.5, rim: 1.3, base: .3, dur: .5, fadeOut: .8 }, (k, m) => m.scale.setScalar(1 + ease(k) * 3.5));
@@ -1899,8 +1905,8 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
         fxArc(g.clone().setY(g.y + .3), { fan: true, r0: .3, r1: 9, arc: 6.2, c1: '#ffffff', c2: '#4fb8ff', i: 1.3, dur: .7 });
         fx3(new THREE.SphereGeometry(1, 32, 20), { pos: g.clone().setY(g.y + 1.8), c1: '#ffffff', c2: '#7fd0ff', i: 1.4, rim: 1.3, base: .25, dur: .5, fadeOut: .8 }, (k, m) => m.scale.setScalar(1 + ease(k) * 3));
         magicCircle(() => g, { dur: 1.5, size: 8, col: '#7fd0ff', i: 1.6, drawIn: .25, spinMul: 3, fadeOut: .6 }); flashLight(g.clone().setY(g.y + 3), '#9fe0ff', 110, .6);
-        popText(x, g.y + 5.6, 'HP · MP เต็ม', '#7dff9a'); heroBar.hp = heroBar.trail = heroBar.max; heroBar.mp = heroBar.mpMax; }
-      if (O.once('spd', e >= 8.5)) popText(x, P.y + HOME.y + 5, 'วิ่งเร็วขึ้น 3 วิ', '#bfe6ff');
+        popText(x, g.y + 5.6, z, 'HP · MP เต็ม', '#7dff9a'); heroBar.hp = heroBar.trail = heroBar.max; heroBar.mp = heroBar.mpMax; }
+      if (O.once('spd', e >= 8.5)) popText(x, P.y + HOME.y + 5, z, 'วิ่งเร็วขึ้น 3 วิ', '#bfe6ff');
       if (O.once('dep', e >= 10.4)) for (let i = 0; i < 30; i++) fxF.spawn(x + rr(-.6, .6), P.y + HOME.y + rr(.3, 3.4), z + rr(-.6, .6), .3, '#dffcff', rr(.8, 1.3), 0, rr(3, 7), 0, 0, 3); }
     if (O.once('back', e >= 10.45)) flyTo(V([-73, 97], 30, .85, 0), 1);
     if (e >= 10.55) { P.op = e < 10.75 ? 0 : Math.min(1, (e - 10.75) / .4); if (O.once('home', e >= 10.75)) { const hm = W(0, 0); magicCircle(() => hm, { dur: 1, size: 6, col: '#ffd66a', i: 1.4, drawIn: .2, spinMul: 3, fadeOut: .5 }); } } }
@@ -1908,7 +1914,7 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
   SK.recallX = { dur: 3.4, step(k, e, P, H, O) { recallStep(e, P, H, O, true); } };
   const O = { once: (key, cond) => { if (!cond || act.fired.has(key)) return false; act.fired.add(key); return true; } };
   function playSkill(id) { if (heroIdx < 0 || !SK[id]) return; const meta = HD[heroIdx].sk.find(x => x[4] === id);
-    if (meta) { const cost = MPCOST[meta[0]] || 0, hp = HEROS[heroIdx].root.position; if (heroBar.mp < cost) { popText(hp.x, hp.y + 5.4, 'MP ไม่พอ', '#8cc4ff'); return; } heroBar.mp -= cost; popText(hp.x + 1.2, hp.y + 5, '-' + cost + ' MP', '#8cc4ff');
+    if (meta) { const cost = MPCOST[meta[0]] || 0, hp = HEROS[heroIdx].root.position; if (heroBar.mp < cost) { popText(hp.x, hp.y + 5.4, hp.z, 'MP ไม่พอ', '#8cc4ff'); return; } heroBar.mp -= cost; popText(hp.x + 1.2, hp.y + 5, hp.z, '-' + cost + ' MP', '#8cc4ff');
       if (id === 'tank2') barShield(heroBar, Math.round(heroBar.max * .15), 3.2); if (id === 'sup2') barShield(heroBar, 600, 4); if (id === 'sup1') heroHeal(Math.round(heroBar.max * .15), .45);
       if (id === 'sup3') for (let n = 0; n < 5; n++) heroHeal(Math.round(heroBar.max * .07), .7 + n * .45); }
     mk3Reset(); act = { d: SK[id], id, t0: GT.t, fired: new Set() }; if (meta && meta[0] === 'อัลติ') ultCinema(meta[1], HD[heroIdx].c); }
