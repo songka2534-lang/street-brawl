@@ -1,4 +1,5 @@
 import { ITEMS, SETS } from './shop.js';
+import { icon, SPELLS } from './icons.js?v=1208c';
 /* Thunder Valley MOBA — single-player combat slice: hero, minion waves, towers, nexus, gold, items */
 const CSS = `
 .gh{position:fixed;inset:0;pointer-events:none;z-index:7;font-family:inherit;color:#eef3ff}
@@ -14,6 +15,10 @@ const CSS = `
 .gbtn.lowmp{border-color:#3f6fd8;color:#8cb4ff}
 .gbtn.atk{width:96px;height:96px;right:0;bottom:0;font-size:15px;font-weight:700;background:radial-gradient(circle at 40% 35%,#3a4a7a,#141f44)}
 .gbtn.s{width:64px;height:64px;font-size:12px}
+.gico{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}.gbtn{box-shadow:0 2px 8px rgba(0,0,0,.55)}.gbtn .kh{z-index:2;background:rgba(0,0,0,.55);border-radius:6px;padding:0 4px;color:#e6ecfa}.gbtn .cd,.gbtn .cn{z-index:1}
+.gbtn.gsp{width:56px;height:56px;border-color:#ffd66a}.gbtn.grc{border-color:#5a8ad8}
+.gpas{position:absolute;top:max(10px,env(safe-area-inset-top));left:calc(max(12px,env(safe-area-inset-left)) + 196px);width:42px;height:42px;border-radius:11px;border:1px solid #d4ab4e;overflow:visible;background:#0c1530}.gpas .gico{border-radius:10px;overflow:hidden}.gpas .pv{position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);white-space:nowrap;font-size:10px;line-height:14px;padding:0 5px;border-radius:7px;background:rgba(8,14,32,.9);border:1px solid #d4ab4e;color:#ffe6a0}.gpas.glow{box-shadow:0 0 0 2px #ffd66a,0 0 14px #ffd66a}
+.gspl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:4px 0 10px}.gspl button{display:flex;align-items:center;gap:6px;text-align:left;min-height:46px;border-radius:10px;border:1px solid #33447a;background:#101b3a;color:#e6ecfa;font:inherit;font-size:12px;padding:4px 6px;cursor:pointer;line-height:1.15}.gspl button.on{border-color:#ffd66a;box-shadow:0 0 0 1px #ffd66a inset}.gspl i{position:relative;flex:none;width:34px;height:34px;border-radius:50%;overflow:hidden}.gspl small{display:block;color:#9fb0d6;font-size:10px}
 .gbtn.grc{width:56px;height:56px;font-size:13px;border-color:#5a8ad8;color:#bfe0ff}
 .gmsg{position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:22px;font-weight:700;text-shadow:0 2px 8px #000;text-align:center;white-space:nowrap}
 .gov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(4,8,20,.6);pointer-events:auto}
@@ -122,7 +127,7 @@ export function createGame(A) {
   const HD = () => A.HD[G.heroIdx], KIT = () => HD().kit;
   function makeHero(nameIn) { const h = HD(), b = BASE[h.kit], H = A.makeRigHero(h.kit); H.root.visible = true;
     P = mkUnit({ kind: 'hero', team: 'b', name: nameIn || h.n, H, g: H.root, x: A.FOUNT.b[0] + 6, z: A.FOUNT.b[1] - 6, max: A.HPMAX(h), mpMax: A.MPMAX[h.kit], atk: b.atk, ap: b.ap, armor: b.armor, mr: b.mr, as: b.as, range: b.range, ranged: b.ranged, speed: 9, radius: .9, bw: 104, col: '#5fd36a', bh: 4.5 });
-    P.mp = P.mpMax; P.kit = h.kit; P.base = { ...b, hp: P.max, mp: P.mpMax }; P.yaw = Math.PI * .75; P.sk = [0, 0, 0]; P.anim = null; P.animEnd = 0; P.atkN = 0; P.crit = 0; P.cdr = 0; P.ls = 0; P.apen = 0; P.mpen = 0; P.mpenF = 0; P.passT = 0; P.tankShT = -99; P.fxs = [];
+    P.mp = P.mpMax; P.kit = h.kit; P.base = { ...b, hp: P.max, mp: P.mpMax }; P.yaw = Math.PI * .75; P.sk = [0, 0, 0]; P.anim = null; P.animEnd = 0; P.atkN = 0; P.crit = 0; P.cdr = 0; P.ls = 0; P.apen = 0; P.mpen = 0; P.mpenF = 0; P.passT = 0; P.tankShT = -99; P.fxs = []; P.spell = { id: mySpell, cd: 0 };
     units.push(P); }
   function parseSt(inv) { const s = { atk: 0, ap: 0, hp: 0, mp: 0, armor: 0, mr: 0, as: 0, crit: 0, cdr: 0, spd: 0, ls: 0, apen: 0, mpen: 0, mpenF: 0 };
     for (const it of inv) for (const part of it.st.split(' · ')) { let m;
@@ -326,13 +331,16 @@ export function createGame(A) {
   function buildHud() { hud = document.createElement('div'); hud.className = 'gh';
     const h = HD(); hud.innerHTML = `<div class="gtop"><span>เวลา <b data-t>0:00</b></span><span class="gsc"><b style="color:#7fc0ff" data-sb>0</b> : <b style="color:#ff8a7a" data-sr>0</b></span><span>ป้อมศัตรูเหลือ <b data-tw>9</b></span><span>ฆ่าครีป <b data-k>0</b></span></div>
       <button class="gexit pe" data-exit>ออกจากเกม</button><button class="gset pe" data-set>ตั้งค่า</button><div class="gcx" data-cx>ยกเลิก</div><div class="gmsg" data-msg></div>
-      <div class="gsk pe">${[0, 1, 2].map(i => { const p = [[118, 6], [86, 78], [16, 116]][i]; return `<button class="gbtn s" data-sk="${i}" style="right:${p[0]}px;bottom:${p[1]}px"><span>${h.sk[i + 1][1]}</span><span class="cd"></span><span class="cn"></span><span class="kh">${i + 1}</span></button>`; }).join('')}
-      <button class="gbtn grc" data-rc style="right:196px;bottom:0"><span>วาป</span><span class="cd"></span><span class="kh">B</span></button><button class="gbtn atk" data-atk>ตี<span class="kh">Space</span></button></div>`;
+      <div class="gsk pe">${[0, 1, 2].map(i => { const p = [[118, 6], [86, 78], [16, 116]][i]; return `<button class="gbtn s" data-sk="${i}" title="${h.sk[i + 1][1]}" style="right:${p[0]}px;bottom:${p[1]}px">${icon(h.sk[i + 1][4] || h.kit + (i + 1))}<span class="cd"></span><span class="cn"></span><span class="kh">${i + 1}</span></button>`; }).join('')}
+      <button class="gbtn grc" data-rc title="วาปกลับฐาน" style="right:196px;bottom:0">${icon('recall')}<span class="cd"></span><span class="kh">B</span></button><button class="gbtn gsp" data-spl title="${SPD[mySpell].n}" style="right:262px;bottom:0">${icon(mySpell)}<span class="cd"></span><span class="cn"></span><span class="kh">F</span></button><button class="gbtn atk" data-atk title="ตี">${icon('atk:' + h.kit)}<span class="kh">Space</span></button></div>
+      <div class="gpas pe" data-pas title="${h.sk[0][1]} · ${h.sk[0][3]}">${icon(PICON[h.kit] || 'tank2')}<span class="pv"></span></div>`;
     document.body.appendChild(hud);
     hud.querySelector('[data-exit]').addEventListener('click', () => stop(true));
     hud.querySelector('[data-set]').addEventListener('click', openSettings);
     hud.querySelectorAll('[data-sk]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); const r = b.getBoundingClientRect(); startAim(+b.dataset.sk, { pid: e.pointerId, cx: r.left + r.width / 2, cy: r.top + r.height / 2 }); }));
     hud.querySelector('[data-rc]').addEventListener('pointerdown', e => { e.preventDefault(); startRecall(); });
+    hud.querySelector('[data-spl]').addEventListener('pointerdown', e => { e.preventDefault(); useSpell(); });
+    hud.querySelector('[data-pas]').addEventListener('click', () => msg(h.sk[0][1] + ' · ' + h.sk[0][3], '#ffe6a0', 3));
     const ab = hud.querySelector('[data-atk]'); ab.addEventListener('pointerdown', e => { e.preventDefault(); atkHeld = true; ab.setPointerCapture(e.pointerId); }); const up = () => { atkHeld = false; }; ab.addEventListener('pointerup', up); ab.addEventListener('pointercancel', up); }
   let msgT = 0; function msg(t, c = '#fff', s = 2.2) { if (!hud) return; const m = hud.querySelector('[data-msg]'); m.textContent = t; m.style.color = c; msgT = s; }
   function updHud(dt) { const q = s => hud.querySelector(s), t = Math.floor(G.T); q('[data-t]').textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
@@ -340,6 +348,11 @@ export function createGame(A) {
     const h = HD(); hud.querySelectorAll('[data-sk]').forEach(b => { const i = +b.dataset.sk, full = parseFloat(h.sk[i + 1][2]) * (1 - P.cdr), left = P.sk[i];
       b.querySelector('.cd').style.background = left > 0 ? `conic-gradient(rgba(0,0,0,.68) ${(left / full * 360).toFixed(0)}deg, transparent 0)` : 'none'; b.querySelector('.cn').textContent = left > 0 ? Math.ceil(left) : '';
       b.classList.toggle('lowmp', P.mp < A.MPCOST[h.sk[i + 1][0]]); });
+    { const left = NC() ? (P.spCd || 0) : P.spell ? P.spell.cd : 0, full = SPD[mySpell].cd, b = q('[data-spl]'); b.querySelector('.cd').style.background = left > 0 ? `conic-gradient(rgba(0,0,0,.7) ${(left / full * 360).toFixed(0)}deg, transparent 0)` : 'none'; b.querySelector('.cn').textContent = left > 0 ? Math.ceil(left) : ''; }
+    { const pv = NC() ? (P.pv || 0) : passVal(P), k = HD().kit, el = q('[data-pas]'), t = el.querySelector('.pv'); let txt = '', glow = false;
+      if (k === 'tank') { txt = pv > 0 ? Math.ceil(pv) + ' วิ' : 'พร้อม'; glow = pv <= 0; } else if (k === 'fighter') { txt = '+' + pv + '%'; glow = pv >= 15; } else if (k === 'assassin') { txt = pv ? 'หลังศัตรู' : 'อ้อมหลัง'; glow = !!pv; }
+      else if (k === 'mage') { txt = 'ไหม้ ' + pv; glow = pv > 0; } else if (k === 'marksman') { txt = '●'.repeat(pv) + '○'.repeat(2 - pv) + '⚡'; glow = pv === 2; } else { txt = Math.ceil(pv) + ' วิ'; glow = pv <= 1; }
+      if (t.textContent !== txt) t.textContent = txt; el.classList.toggle('glow', glow); }
     q('[data-rc] .cd').style.background = recall ? `conic-gradient(rgba(127,208,255,.55) ${((G.T - recall.t0) / 6 * 360).toFixed(0)}deg, transparent 0)` : 'none';
     if (msgT > 0 && (msgT -= dt) <= 0) q('[data-msg]').textContent = '';
     if (!P.alive) q('[data-msg]').textContent = 'เกิดใหม่ใน ' + Math.max(1, Math.ceil(P.deadUntil - G.T)) + ' วิ'; }
@@ -369,9 +382,9 @@ export function createGame(A) {
   function makeBot(hi, team, opt = {}) { const h = A.HD[hi], b0 = BASE[h.kit], D = opt.D || DIFF[RUNCFG[team]] || DIFF.normal, H = A.makeRigHero(h.kit); H.root.visible = true; const [sx, sz] = spawnPt(team);
     const u = mkUnit({ kind: 'hero', bot: true, team, kit: h.kit, hi, name: opt.name || h.n, H, g: H.root, x: sx + rr(-3, 3), z: sz + rr(-3, 3), max: A.HPMAX(h) * D.hp, mpMax: A.MPMAX[h.kit], atk: b0.atk, ap: b0.ap, armor: b0.armor, mr: b0.mr, as: b0.as, range: b0.range, ranged: b0.ranged, speed: 9, radius: .9, bw: 96, col: team === 'b' ? '#4fa3ff' : '#e24b4a', bh: 4.5 });
     Object.assign(u, { D, mp: u.mpMax, base: { ...b0, hp: u.max, mp: u.mpMax }, yaw: team === 'b' ? Math.PI * .75 : -Math.PI * .25, sk: [0, 0, 0], anim: null, animEnd: 0, atkN: 0, crit: 0, cdr: 0, ls: 0, apen: 0, mpen: 0, mpenF: 0, passT: 0, tankShT: -99, gold: 300, inv: [], thinkT: R() * .5, mode: 'go', path: [], lat: rr(-1.8, 1.8), engT: -99, stuckT: 0, roamT: rr(70, 100), vx: 0, vz: 0 });
-    u.ring = new THREE.Mesh(ringG, ringM[team]); u.ring.rotation.x = -Math.PI / 2; scene.add(u.ring); botStats(u); return u; }
+    u.ring = new THREE.Mesh(ringG, ringM[team]); u.ring.rotation.x = -Math.PI / 2; scene.add(u.ring); u.spell = { id: opt.spell || BOT_SPELL[h.kit] || 'flicker', cd: 0 }; botStats(u); return u; }
   function spawnBots(remotes = []) { bots = []; score = { b: 0, r: 0 };
-    for (const p of remotes) { const b = makeBot(p.hi, p.team, { name: p.name, D: DIFF.normal }); Object.assign(b, { remote: true, pid: p.id, inp: {}, mode: 'lane', lane: ROLE_LANE[b.kit] >= 0 ? ROLE_LANE[b.kit] : 1 }); b.path = []; bots.push(b); units.push(b); }
+    for (const p of remotes) { const b = makeBot(p.hi, p.team, { name: p.name, D: DIFF.normal, spell: SPD[p.sp] ? p.sp : 'flicker' }); Object.assign(b, { remote: true, pid: p.id, inp: {}, mode: 'lane', lane: ROLE_LANE[b.kit] >= 0 ? ROLE_LANE[b.kit] : 1 }); b.path = []; bots.push(b); units.push(b); }
     const heroesFor = (n, used) => { const a = shuffle([...A.HD.keys()].filter(i => !used.has(i))); while (a.length < n) a.push(Math.floor(R() * A.HD.length)); return a.slice(0, Math.max(0, n)); };
     const rb = remotes.filter(p => p.team === 'b'), rr_ = remotes.filter(p => p.team === 'r');
     const allies = heroesFor(4 - rb.length, new Set([G.heroIdx, ...rb.map(p => p.hi)])).map(i => makeBot(i, 'b'));
@@ -428,6 +441,7 @@ export function createGame(A) {
     if (b.mode === 'flee' || hr < D.ret || (hr < D.ret + .2 && foes.length > mates.length + 1)) { b.mode = 'flee';
       const close = foes.filter(f => dist(f, b) < 12);
       if (close.length) { const t = close[0], d = dist(b, t); if (b.kit === 'assassin') botCast(b, 0); else if (b.kit === 'marksman' && d < 8) botCast(b, 1, t); else if (b.kit === 'support') botCast(b, hr < .3 ? 2 : 1); else if (b.kit === 'tank') botCast(b, 1); }
+      botSpell(b, hr, foes, true);
       if (!foes.some(f => dist(f, b) < 15) && G.T - (b.hitT || -99) > 2.2 && !dangerT) { botRecall(b); return; }
       b.goal = carrot(b, fromAdv(team, 0)); return; }
     /* pick an enemy hero worth fighting */
@@ -445,6 +459,7 @@ export function createGame(A) {
     if (b.tgt && b.tgt.kind === 'hero' && G.T - b.engT > D.react && R() < D.sk) botSkills(b, b.tgt, dist(b, b.tgt), foes, false);
     else if (b.tgt && b.tgt.kind === 'minion' && D.lh > 0 && R() < .25) botSkills(b, b.tgt, dist(b, b.tgt), foes, true);
     if (b.kit === 'support' && hr < .6 && foes.length) botCast(b, 1);
+    botSpell(b, hr, foes, false);
     /* movement */
     if (dangerT && !(b.tgt && b.tgt.kind === 'hero' && b.tgt.hp / b.tgt.max < .15 && D.kite >= 1)) { b.tgt = b.tgt && dist(b, b.tgt) <= b.range + b.tgt.radius && !(dist(b.tgt, dangerT) < dangerT.range) ? b.tgt : null; const a = Math.atan2(b.x - dangerT.x, b.z - dangerT.z); b.goal = [b.x + Math.sin(a) * 6, b.z + Math.cos(a) * 6]; b.coll = true; return; }
     if (b.tgt) { const t = b.tgt, d = dist(b, t) - t.radius;
@@ -461,13 +476,13 @@ export function createGame(A) {
     if (coll && b.stuckT < 1 && A.slide) [b.x, b.z] = A.slide(b.x, b.z, nx, nz); else { b.x = nx; b.z = nz; }
     const moved = Math.hypot(b.x - ox, b.z - oz); b.stuckT = moved < sp * .25 ? b.stuckT + dt : Math.max(0, b.stuckT - dt * .5); if (b.stuckT > 2.5) b.stuckT = 0;
     if (!AN.busy(b) || b.spinEnd > G.T) b.yaw = A.angLerp(b.yaw, Math.atan2(dx, dz), Math.min(1, dt * 12)); return true; }
-  function updBot(b, dt) { const H = b.H; for (let i = 0; i < 3; i++) b.sk[i] = Math.max(0, b.sk[i] - dt); b.cd = Math.max(0, b.cd - dt);
+  function updBot(b, dt) { const H = b.H; for (let i = 0; i < 3; i++) b.sk[i] = Math.max(0, b.sk[i] - dt); if (b.spell) b.spell.cd = Math.max(0, b.spell.cd - dt); if (!b.remote && b.alive && b.stunEnd > G.T + .4 && b.spell && b.spell.id === 'purify' && b.spell.cd <= 0) castSpell(b); b.cd = Math.max(0, b.cd - dt);
     if (!b.alive) { if (G.T >= b.deadUntil) botRespawn(b); else { A.setClip(H, b.clipS = 'Death_A'); H.mixer.update(dt); } return; }
     const ff = A.FOUNT[b.team], ef = A.FOUNT[b.team === 'b' ? 'r' : 'b'];
     if (Math.hypot(b.x - ff[0], b.z - ff[1]) < 12) { heal(b, b.max * .15 * dt, true); b.mp = Math.min(b.mpMax, b.mp + b.mpMax * .15 * dt); if (b.mode === 'flee') b.mode = 'heal'; }
     if (Math.hypot(b.x - ef[0], b.z - ef[1]) < 13) deal(null, b, 900 * dt, 'true');
     if (b.bigHeart && G.T - (b.hitT || -99) > 5) heal(b, b.max * .02 * dt, true);
-    if (b.kit === 'support') { b.passT += dt; if (b.passT >= 5) { b.passT = 0; if (b.hp < b.max) heal(b, b.max * .06, true); } }
+    if (b.kit === 'support') { b.passT += dt; if (b.passT >= 5) { b.passT = 0; supPassive(b); } }
     if (b.kit === 'tank' && b.hp < b.max * .3 && G.T - b.tankShT > 60) { b.tankShT = G.T; shieldU(b, b.max * .15, 4); }
     if (b.mp < b.mpMax) { b.mp = Math.min(b.mpMax, b.mp + 14 * dt); syncBar(b); }
     b.gold += 4 * b.D.gold * dt;
@@ -484,6 +499,48 @@ export function createGame(A) {
     let clip = AN.busy(b) ? b.anim : moving ? ['Running_A', b.spdEnd > G.T ? 1.4 : 1.1] : b.recall ? ['PickUp', 0] : stunned ? 'Hit_A' : H.idle; if (b.spinEnd > G.T) clip = ['Melee_2H_Attack_Spinning', 1.8];
     b.clipS = clip; A.setClip(H, clip); H.mixer.update(dt); if (H.carry) A.doCarry(H, AN.busy(b) && b.kit === 'tank' && b.anim !== 'Melee_Blocking' ? 0 : 1, dt); }
   /* ---------- pick screen ---------- */
+  /* ---------- challenger spells + passive readouts ---------- */
+  const SPD = Object.fromEntries(SPELLS.map(s => [s.id, s]));
+  const PICON = { tank: 'tank2', fighter: 'fighter3', assassin: 'assa2', mage: 'mage1', marksman: 'atk:marksman', support: 'sup3' };
+  const BOT_SPELL = { tank: 'flicker', fighter: 'execute', assassin: 'execute', mage: 'flicker', marksman: 'flicker', support: 'heal' };
+  let mySpell = (() => { try { const v = localStorage.getItem('tv_spell'); return SPD[v] ? v : 'flicker'; } catch (e) { return 'flicker'; } })();
+  function passVal(o) { if (!o || !o.alive) return 0; const k = o.kit;
+    if (k === 'tank') return Math.max(0, Math.ceil(60 - (G.T - (o.tankShT === undefined ? -99 : o.tankShT))));
+    if (k === 'fighter') return Math.round(30 * (1 - o.hp / o.max));
+    if (k === 'assassin') { const t = nearestEnemy(o, 8, x => x.kind === 'hero'); return t && behind(o, t) ? 1 : 0; }
+    if (k === 'mage') return units.filter(x => x.alive && x.team !== o.team && x.burn && x.burn.end > G.T && dist(x, o) < 25).length;
+    if (k === 'marksman') return (o.atkN || 0) % 3;
+    if (k === 'support') return Math.max(0, r1(5 - (o.passT || 0)));
+    return 0; }
+  function supPassive(C) { let best = null, br = 1; for (const o of units) { if (o.kind !== 'hero' || !o.alive || o.team !== C.team || dist(o, C) > 10) continue; const r = o.hp / o.max; if (r < br) { br = r; best = o; } }
+    if (!best) return; const quiet = !P || dist(best, P) > 30; heal(best, best.max * .06, quiet); if (!quiet) try { fx.fxHit(pos(best, 2), '#ffe08a', .7); } catch (e) { } }
+  function inDir() { const k = A.keys, jv = A.jv, ix = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + jv.x, iz = (k.KeyS || k.ArrowDown ? 1 : 0) - (k.KeyW || k.ArrowUp ? 1 : 0) + jv.y;
+    if (Math.hypot(ix, iz) < .1) return undefined; const th = A.WK.th, c = Math.cos(th), s = Math.sin(th); return Math.atan2(ix * c + iz * s, -ix * s + iz * c); }
+  function spellFx(C, id, ex, ox = C.x, oz = C.z) { const d = SPD[id]; if (!d || (P && dist(C, P) > 45)) return; const at = (x, z) => () => V3(x, A.gy(x, z) + .1, z);
+    try { if (id === 'flicker') { fx.magicCircle(at(ox, oz), { dur: .5, size: 3.2, col: '#ffe08a', i: 1.6, drawIn: .08, fadeOut: .35 }); fx.magicCircle(() => pos(C, .1), { dur: .6, size: 3.6, col: '#fff3b0', i: 1.8, drawIn: .08, fadeOut: .4 }); }
+      else if (id === 'heal') fx.magicCircle(() => pos(C, .1), { dur: 1, size: 10, col: '#8cffb0', i: 1.4, drawIn: .2, fadeOut: .5 });
+      else if (id === 'sprint') fx.magicCircle(() => pos(C, .1), { dur: .8, size: 4, col: '#8fd4ff', i: 1.4, drawIn: .15, fadeOut: .5, spinMul: 3 });
+      else if (id === 'execute') { const t = ex && byId.get(ex[0]); if (t) { fx.fxHit(pos(t, 2.2), '#ffd66a', 1.6); fx.fxHit(pos(t, 1.2), '#ff6a4a', 1.2); if (t === P || C === P) fx.addShake(.5); } }
+      else if (id === 'purify') fx.magicCircle(() => pos(C, .1), { dur: .8, size: 4.5, col: '#ffffff', i: 1.6, drawIn: .12, fadeOut: .5 });
+      else if (id === 'disrupt') { for (const o of units) if ((o.kind === 'tower' || o.kind === 'nexus') && o.alive && o.team !== C.team && dist(o, C) < 18) fx.fxHit(pos(o, o.kind === 'tower' ? 11.2 : 8), '#ff8a7a', 1.8); }
+      A.popText(C.x - 1, C.y + 6, d.n, '#ffe08a'); } catch (e) { console.warn('spell fx', e); } }
+  function castSpell(C, yaw) { const s = C.spell; if (!s || s.cd > 0 || !C.alive || over) return false; const id = s.id, ox = C.x, oz = C.z; let ex = null;
+    if (id === 'flicker') { const y = typeof yaw === 'number' ? yaw : C.yaw; let tx = C.x, tz = C.z; for (let d = 8; d >= 1; d -= .5) { const x = C.x + Math.sin(y) * d, z = C.z + Math.cos(y) * d; if (A.free(x, z)) { tx = x; tz = z; break; } }
+      C.dash = null; C.x = tx; C.z = tz; C.y = A.gy(tx, tz); C.yaw = y; ex = [r1(tx), r1(tz)]; if (C === P && recall) cancelRecall(); if (C.recall) botRecallCancel(C); if (C === P && P.fxs) P.fxs.forEach(a => { a.locked = false; a.move = false; }); }
+    else if (id === 'heal') { for (const o of units) if (o.kind === 'hero' && o.alive && o.team === C.team && dist(o, C) < 10) { heal(o, o.max * .15); o.spdK = Math.max(o.spdEnd > G.T ? o.spdK : 0, .3); o.spdEnd = Math.max(o.spdEnd || 0, G.T + 2); } }
+    else if (id === 'sprint') { C.spdK = .5; C.spdEnd = G.T + 4; }
+    else if (id === 'execute') { const t = nearestEnemy(C, 7, o => o.kind === 'hero'); if (!t) { if (C === P) A.popText(P.x, P.y + 5.4, 'ไม่มีฮีโร่ศัตรูในระยะ', '#ffd66a'); return false; } ex = [t.id]; deal(C, t, 300 + (t.max - t.hp) * .15, 'true'); }
+    else if (id === 'purify') { C.stunEnd = 0; C.slowEnd = 0; C.ccImmEnd = G.T + 1.5; }
+    else if (id === 'disrupt') { const ts = units.filter(o => (o.kind === 'tower' || o.kind === 'nexus') && o.alive && o.team !== C.team && dist(o, C) < 18); if (!ts.length) { if (C === P) A.popText(P.x, P.y + 5.4, 'ไม่มีป้อมศัตรูในระยะ', '#ffd66a'); return false; } for (const t of ts) { t.silenceEnd = G.T + 4; t.tgt = null; } }
+    s.cd = SPD[id].cd; spellFx(C, id, ex, ox, oz); bc({ t: 'sp', u: C.id, id, ex }); return true; }
+  function useSpell() { if (!G.on || !P || !P.alive || over) return; const y = inDir();
+    if (NC()) { if ((P.spCd || 0) > 0) return; G.net.api.send({ t: 'sp', y: y === undefined ? null : Math.round(y * 1000) / 1000 }); P.spCd = .5; return; }
+    castSpell(P, y); }
+  function botSpell(b, hr, foes, fleeing) { const s = b.spell; if (!s || s.cd > 0 || R() > b.D.sk + .2) return; const id = s.id, t = b.tgt && b.tgt.kind === 'hero' ? b.tgt : null, close = foes.filter(f => dist(f, b) < 10);
+    if (fleeing) { if (close.length && (id === 'flicker' || id === 'sprint' || id === 'heal' || id === 'purify')) castSpell(b, Math.atan2(b.x - close[0].x, b.z - close[0].z)); return; }
+    if (id === 'execute' && t && dist(b, t) < 7 && t.hp <= 300 + (t.max - t.hp) * .15 + 40) castSpell(b);
+    else if (id === 'heal' && hr < .35 && close.length) castSpell(b);
+    else if (id === 'flicker' && t && b.D.kite >= 1 && t.hp / t.max < .15 && dist(b, t) > b.range + 1 && dist(b, t) < b.range + 7) castSpell(b, Math.atan2(t.x - b.x, t.z - b.z)); }
   /* ---------- online: host runs the match, clients replay it ---------- */
   const NH = () => !!(G.net && G.net.host), NC = () => !!(G.net && G.net.client);
   const bc = m => { if (NH()) try { G.net.api.bcast(m); } catch (e) { } };
@@ -499,7 +556,7 @@ export function createGame(A) {
         else if (o.kind === 'minion') d.push({ id: o.id, k: 'minion', ty: o.type, tm: o.team, ln: o.lane, mx: o.max }); }
       const row = [o.id, r1(o.x), r1(o.z), Math.round((o.yaw || 0) * 100) / 100, Math.round(o.hp), o.alive ? 1 : 0];
       if (o.kind === 'hero') row.push(Math.round(o.mp), Math.round(o.max), Math.round(o.mpMax), o.clipS || null, r1(o.sk[0]), r1(o.sk[1]), r1(o.sk[2]), Math.round(o.shield > 0 && o.shieldEnd > G.T ? o.shield : 0), o.invisUntil > G.T ? 1 : 0,
-        o.alive ? 0 : r1(Math.max(0, (o.deadUntil || 0) - G.T)), r1(o.speed * (o.spdEnd > G.T ? 1 + o.spdK : 1) * (o.slowEnd > G.T ? 1 - o.slowK : 1)), r1(Math.max(0, o.y - A.gy(o.x, o.z))));
+        o.alive ? 0 : r1(Math.max(0, (o.deadUntil || 0) - G.T)), r1(o.speed * (o.spdEnd > G.T ? 1 + o.spdK : 1) * (o.slowEnd > G.T ? 1 - o.slowK : 1)), r1(Math.max(0, o.y - A.gy(o.x, o.z))), r1(o.spell ? o.spell.cd : 0), passVal(o));
       u.push(row); }
     return { t: 'S', T: r1(G.T), sc: [score.b, score.r], d, u }; }
   function remoteCtl(b) { const n = b.inp || {}, mx = +n.mx || 0, mz = +n.mz || 0, m = Math.hypot(mx, mz); b.tgt = null;
@@ -513,11 +570,12 @@ export function createGame(A) {
         for (const o of units) { if (!enemy(o, b.team) || !hittable(o) || !visible(o)) continue; const e = Math.hypot(o.x - x, o.z - z) - o.radius; if (e < bd) { bd = e; best = o; } }
         at = best || fakePt(x, z); }
       botRecallCancel(b); botCast(b, m.i, at); }
+    else if (m.t === 'sp') { if (b.alive && !over) castSpell(b, typeof m.y === 'number' ? m.y : undefined); }
     else if (m.t === 'rc') { if (b.alive && !over) botRecall(b); } else if (m.t === 'rcx') botRecallCancel(b);
     else if (m.t === 'inv') { b.inv = (Array.isArray(m.n) ? m.n : []).slice(0, 6).map(n => ITEMS.find(x => x.n === n)).filter(Boolean); botStats(b); } }
   function netLeave(pid) { const b = bots.find(o => o.remote && o.pid === pid); if (!b) return; b.remote = false; b.inp = null; b.D = DIFF[RUNCFG[b.team]] || DIFF.normal; b.thinkT = 0; b.path = []; if (b.mode !== 'dead') b.mode = 'lane';
     const s = b.name + ' ออกจากเกม · บอทเล่นแทน'; msg(s, '#ffd66a', 3); bc({ t: 'm', s }); }
-  function startClient(m, api, me) { const mine = m.players.find(p => p.id === me);
+  function startClient(m, api, me) { const mine = m.players.find(p => p.id === me); mySpell = mine && SPD[mine.sp] ? mine.sp : 'flicker';
     G.net = { client: true, api, me, players: m.players }; G.heroIdx = mine ? mine.hi : 0; G.T = 0; uid = 0; byId = new Map(); units = []; timers = []; zones = []; bots = []; over = false; kills = 0; lastStats = '#'; netInvSig = ''; netLastIn = ''; netInT = 0; recall = null; atkHeld = false; P = null; score = { b: 0, r: 0 };
     A.enter(); const sh = A.shop(); sh.S.inv.length = 0; sh.S.gold = 300; sh.setHero(G.heroIdx);
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); structs(); for (const u of units) u.g.visible = true; buildHud(); G.on = true;
@@ -544,7 +602,7 @@ export function createGame(A) {
     const seen = new Set();
     for (const r of m.u) { const u = byId.get(r[0]); if (!u) continue; seen.add(u); u.tx = r[1]; u.tz = r[2]; u.tyaw = r[3];
       if (u.fresh) { u.fresh = 0; u.x = r[1]; u.z = r[2]; u.yaw = r[3]; u.y = A.gy(u.x, u.z); }
-      if (u.kind === 'hero') { u.mp = r[6]; u.max = r[7]; u.mpMax = r[8]; u.clipS = r[9]; u.sk = [r[10], r[11], r[12]]; u.shield = r[13]; u.shieldEnd = r[13] ? G.T + 1 : 0; u.invisUntil = r[14] ? G.T + .3 : 0; if (!r[5]) u.deadUntil = G.T + r[15]; u.speed = r[16] || 9; u.dy = r[17] || 0; }
+      if (u.kind === 'hero') { u.mp = r[6]; u.max = r[7]; u.mpMax = r[8]; u.clipS = r[9]; u.sk = [r[10], r[11], r[12]]; u.shield = r[13]; u.shieldEnd = r[13] ? G.T + 1 : 0; u.invisUntil = r[14] ? G.T + .3 : 0; if (!r[5]) u.deadUntil = G.T + r[15]; u.speed = r[16] || 9; u.dy = r[17] || 0; u.spCd = r[18] || 0; u.pv = r[19] || 0; }
       const hp = r[4]; if (hp !== u.hp) { const hit = hp < u.hp; u.hp = hp; syncBar(u, hit); } else if (u.kind === 'hero') syncBar(u);
       const al = !!r[5]; if (u.alive && !al) clDeath(u); else if (!u.alive && al) clRevive(u); }
     for (let i = units.length - 1; i >= 0; i--) { const u = units[i]; if (u.kind === 'tower' || u.kind === 'nexus' || u === P || seen.has(u)) continue; clRemove(u); } }
@@ -567,7 +625,7 @@ export function createGame(A) {
     netInT -= dt; const sig = r1(dx) + ',' + r1(dz) + ',' + (atk ? 1 : 0);
     if (P && netInT <= 0 && (sig !== netLastIn || netInT < -.4)) { G.net.api.send({ t: 'in', mx: r1(dx), mz: r1(dz), atk: atk ? 1 : 0 }); netLastIn = sig; netInT = .066; }
     for (const u of units) { if (u.kind === 'tower' || u.kind === 'nexus' || u.tx === undefined) continue;
-      if (u.kind === 'hero') for (let i = 0; i < 3; i++) u.sk[i] = Math.max(0, u.sk[i] - dt);
+      if (u.kind === 'hero') { for (let i = 0; i < 3; i++) u.sk[i] = Math.max(0, u.sk[i] - dt); u.spCd = Math.max(0, (u.spCd || 0) - dt); }
       const ox = u.x, oz = u.z;
       if (u.dash) { const d = u.dash, k = Math.min(1, (G.T - d.t0) / d.dur); u.x = d.fx + (d.tx - d.fx) * k; u.z = d.fz + (d.tz - d.fz) * k; u.y = A.gy(u.x, u.z) + Math.sin(k * Math.PI) * d.arc; if (k >= 1) { u.dash = null; try { d.onEnd && d.onEnd(); } catch (e) { } } }
       else if (u === P && P.alive) { if (moving) { const sp = (P.speed || 9) * dt, nx = P.x + dx * sp, nz = P.z + dz * sp; [P.x, P.z] = A.slide ? A.slide(P.x, P.z, nx, nz) : [nx, nz]; if (!AN.busy(P)) P.yaw = A.angLerp(P.yaw, Math.atan2(dx, dz), Math.min(1, dt * 14)); }
@@ -591,6 +649,7 @@ export function createGame(A) {
     else if (m.t === 'kf') { if (!P) return; if (m.v === P.id) msg('ถูก ' + (m.kn || 'ป้อม / ครีป') + ' กำจัด', '#ff8a7a'); else if (m.k === P.id) msg('คุณกำจัด ' + m.vn + '!', '#ffd66a');
       else if (m.vt !== P.team) msg((m.kn ? m.kn + ' (ทีมเรา) ' : 'ทีมเรา') + 'กำจัด ' + m.vn, '#bfe6ff', 1.8); else msg(m.vn + ' (ทีมเรา) ถูก' + (m.kn ? ' ' + m.kn + ' ' : '') + 'กำจัด', '#ff9a8a', 1.8); }
     else if (m.t === 'rc') { const u = U(m.u); if (u) clRc(u); } else if (m.t === 'rcx') { const u = U(m.u); if (u) { u.rcT = null; if (u === P) recall = null; } }
+    else if (m.t === 'sp') { const u = U(m.u); if (!u) return; const ox = u.x, oz = u.z; if (m.id === 'flicker' && m.ex) { u.x = u.tx = m.ex[0]; u.z = u.tz = m.ex[1]; u.y = A.gy(u.x, u.z); } spellFx(u, m.id, m.ex, ox, oz); }
     else if (m.t === 'm') msg(m.s, m.c || '#bfe6ff', 3);
     else if (m.t === 'end') { if (!over) endGame(!!P && m.w === P.team); } }
   function netLost() { if (!G.on || over || !hud) return; over = true; const ov = document.createElement('div'); ov.className = 'gov';
@@ -599,7 +658,8 @@ export function createGame(A) {
     if (t === 'timeout') return 'เชื่อมต่อไม่สำเร็จ (หมดเวลา) · เน็ตนี้อาจบล็อกการเชื่อมต่อ ลองใช้เน็ตมือถือ'; if (t === 'network' || t === 'server-error' || t === 'socket-error' || t === 'socket-closed') return 'ต่อระบบจับคู่ไม่ได้ · ลองเปลี่ยนเน็ต (Wi-Fi บริษัทอาจบล็อก)';
     if (t === 'browser-incompatible') return 'เบราว์เซอร์นี้เล่นออนไลน์ไม่ได้'; return 'เชื่อมต่อไม่สำเร็จ (' + t + ')'; };
   /* ---------- play menu, rooms and hero pick ---------- */
-  function pick() { const ov = document.createElement('div'); ov.className = 'gh'; let sel = G.heroIdx, mode = 'menu', L = null, conn = null, me = null, err = '', busy = false, live = false, route = null, flash = '';
+  function pick() { const spRow = () => `<p style="margin:6px 0 4px">สกิลชาเลนเจอร์ (เลือก 1)</p><div class="gspl">${SPELLS.map(s => `<button class="${s.id === mySpell ? 'on' : ''}" data-sp="${s.id}" title="${s.d}"><i>${icon(s.id)}</i><span>${s.n}<small>${s.cd} วิ · ${s.d}</small></span></button>`).join('')}</div>`;
+    const ov = document.createElement('div'); ov.className = 'gh'; let sel = G.heroIdx, mode = 'menu', L = null, conn = null, me = null, err = '', busy = false, live = false, route = null, flash = '';
     let nm = (() => { try { return localStorage.getItem('tv_name') || ''; } catch (e) { return ''; } })() || 'ผู้เล่น';
     const qRoom = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); let code0 = qRoom; if (qRoom) mode = 'join';
     const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -609,7 +669,7 @@ export function createGame(A) {
     const close = () => { if (conn) { try { conn.close(); } catch (e) { } conn = null; } };
     const draw = () => { let h = '';
       if (mode === 'menu') h = `<h2>เล่นเกม</h2>${nameBox()}<div class="gmode"><button data-m="bot"><b>เล่นกับบอท</b><span>เล่นคนเดียว 5 ต่อ 5</span></button><button class="gold" data-m="host"><b>${busy ? 'กำลังสร้างห้อง…' : 'สร้างห้องออนไลน์'}</b><span>ได้รหัส 5 ตัว ส่งให้เพื่อน</span></button><button data-m="join"><b>เข้าห้องด้วยรหัส</b><span>กรอกรหัสที่เพื่อนส่งมา</span></button></div>${errP()}<button class="ggo2" data-x>ยกเลิก</button>`;
-      else if (mode === 'bot') h = `<h2>เลือกฮีโร่</h2><p>5 ต่อ 5 · คุณ + บอททีมฟ้า 4 ตัว ปะทะบอททีมแดง 5 ตัว · บอทแบ่งเลนตามสายเอง</p>${grid()}
+      else if (mode === 'bot') h = `<h2>เลือกฮีโร่</h2><p>5 ต่อ 5 · คุณ + บอททีมฟ้า 4 ตัว ปะทะบอททีมแดง 5 ตัว · บอทแบ่งเลนตามสายเอง</p>${grid()}${spRow()}
         ${[['b', 'บอททีมเรา'], ['r', 'บอทศัตรู']].map(([tm, lb]) => `<div class="gdf"><span>${lb}</span>${Object.keys(DIFF).map(k => `<button class="${BOTCFG[tm] === k ? 'on' : ''}" data-df="${tm}:${k}">${DIFF[k].n}</button>`).join('')}</div>`).join('')}
         <button class="ggo" data-go>${A.RIG.ready ? 'เริ่มเกม' : 'กำลังโหลดตัวละคร…'}</button><button class="ggo2" data-back>กลับ</button>
         <p class="gkeys">คอม: WASD เดิน · Space ตี (กดค้าง) · 1 2 3 สกิล · B วาป · ล้อเมาส์ซูม — มือถือ: จอยซ้าย ปุ่มขวา</p>`;
@@ -620,7 +680,7 @@ export function createGame(A) {
           h = `<h2>ห้องออนไลน์</h2><p>รหัสห้อง · ส่งให้เพื่อนกรอกในหน้า "เข้าห้องด้วยรหัส"</p><div class="gcode">${[...L.code].map(c => `<i>${c}</i>`).join('')}</div>
             <div class="grow2"><button data-share>${flash || 'แชร์ / คัดลอกรหัส'}</button>${!host ? '<button data-team>ย้ายทีม</button>' : ''}</div>
             <div class="gteams"><div class="gtb"><b>ทีมฟ้า</b>${team('b')}</div><div class="gtr"><b>ทีมแดง</b>${team('r')}</div></div>
-            <p>ฮีโร่ของคุณ</p>${grid()}
+            <p>ฮีโร่ของคุณ</p>${grid()}${spRow()}
             ${host ? `<div class="gdf"><span>บอทเติมช่องว่าง</span>${Object.keys(DIFF).map(k => `<button class="${L.diff === k ? 'on' : ''}" data-ld="${k}">${DIFF[k].n}</button>`).join('')}</div>` : `<p>บอทเติมช่องว่าง: ${DIFF[L.diff] ? DIFF[L.diff].n : 'ปกติ'}</p>`}
             ${host ? `<button class="ggo" data-start>${A.RIG.ready ? 'เริ่มเกม' : 'กำลังโหลดตัวละคร…'}</button>` : `<p class="gwait">รอหัวห้องกดเริ่มเกม…</p>`}
             ${errP()}<button class="ggo2" data-leave>ออกจากห้อง</button>`; } }
@@ -628,12 +688,13 @@ export function createGame(A) {
     const pushL = () => { if (conn && me === 'host') conn.bcast({ t: 'L', L }); draw(); };
     const lobbyH = (pid, m) => { if (!L || !m) return; let p = L.players.find(x => x.id === pid);
       if (m.t === 'hi') { if (!p) { if (L.players.length >= 10) { conn.send(pid, { t: 'full' }); return; } const nb = L.players.filter(x => x.team === 'b').length, nr = L.players.length - nb;
-          p = { id: pid, name: String(m.name || 'ผู้เล่น').slice(0, 12), team: nb <= nr && nb < 5 ? 'b' : nr < 5 ? 'r' : 'b', hi: Math.abs(m.hi | 0) % A.HD.length }; L.players.push(p); } }
+          p = { id: pid, name: String(m.name || 'ผู้เล่น').slice(0, 12), team: nb <= nr && nb < 5 ? 'b' : nr < 5 ? 'r' : 'b', hi: Math.abs(m.hi | 0) % A.HD.length, sp: SPD[m.sp] ? m.sp : 'flicker' }; L.players.push(p); } }
       else if (!p) return;
       else if (m.t === 'pk') p.hi = Math.abs(m.hi | 0) % A.HD.length;
+      else if (m.t === 'psp') { if (SPD[m.sp]) p.sp = m.sp; }
       else if (m.t === 'tm') { const to = p.team === 'b' ? 'r' : 'b'; if (L.players.filter(x => x.team === to).length < 5) p.team = to; }
       pushL(); };
-    const lobbyC = (_, m) => { if (!m) return; if (m.t === 'L') { L = m.L; const mine = L.players.find(p => p.id === me); if (mine) sel = mine.hi; draw(); }
+    const lobbyC = (_, m) => { if (!m) return; if (m.t === 'L') { L = m.L; const mine = L.players.find(p => p.id === me); if (mine) { sel = mine.hi; if (SPD[mine.sp]) mySpell = mine.sp; } draw(); }
       else if (m.t === 'full') { err = 'ห้องเต็มแล้ว (10 คน)'; close(); L = null; mode = 'join'; draw(); }
       else if (m.t === 'go') { live = true; ov.remove(); route = (__, mm) => netClientMsg(mm); startClient(m, conn, me); } };
     const lostC = () => { if (live) { netLost(); return; } conn = null; L = null; if (document.body.contains(ov)) { err = 'หลุดจากห้อง หรือหัวห้องปิดห้องแล้ว'; mode = 'join'; draw(); } };
@@ -641,10 +702,10 @@ export function createGame(A) {
     const doHost = async () => { if (busy) return; busy = true; err = ''; draw();
       try { const N = await loadNet(); let api = null, code = '';
         for (let k = 0; k < 3 && !api; k++) { code = N.newCode(); try { api = await N.host(code, { onData: (pid, m) => route && route(pid, m), onLeave: pid => leaveH(pid), onError: e => console.warn('net', e && e.type) }); } catch (e) { if (!(e && e.type === 'unavailable-id')) throw e; } }
-        if (!api) throw { type: 'server-error' }; conn = api; me = 'host'; L = { code, diff: BOTCFG.r, players: [{ id: 'host', name: nm, team: 'b', hi: sel }] }; mode = 'lobby'; route = lobbyH; }
+        if (!api) throw { type: 'server-error' }; conn = api; me = 'host'; L = { code, diff: BOTCFG.r, players: [{ id: 'host', name: nm, team: 'b', hi: sel, sp: mySpell }] }; mode = 'lobby'; route = lobbyH; }
       catch (e) { err = netErr(e); } busy = false; draw(); };
     const doJoin = async code => { if (busy) return; code0 = code; if (!/^[A-Z0-9]{5}$/.test(code)) { err = 'รหัสห้องต้องมี 5 ตัว'; draw(); return; } busy = true; err = ''; draw();
-      try { const N = await loadNet(); conn = await N.join(code, { onData: m => route && route(null, m), onClose: () => lostC() }); me = conn.id; L = null; mode = 'lobby'; route = lobbyC; conn.send({ t: 'hi', name: nm, hi: sel }); }
+      try { const N = await loadNet(); conn = await N.join(code, { onData: m => route && route(null, m), onClose: () => lostC() }); me = conn.id; L = null; mode = 'lobby'; route = lobbyC; conn.send({ t: 'hi', name: nm, hi: sel, sp: mySpell }); }
       catch (e) { err = netErr(e); conn = null; } busy = false; draw(); };
     const startNet = () => { if (!A.RIG.ready || !conn) return; live = true; const players = L.players.map(p => ({ ...p })); conn.bcast({ t: 'go', players, diff: L.diff }); route = (pid, m) => netHostMsg(pid, m); ov.remove();
       G.net = { host: true, api: conn, me: 'host', players }; start(players[0].hi, players.filter(p => p.id !== 'host'), L.diff, nm); };
@@ -656,6 +717,7 @@ export function createGame(A) {
     ov.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-code]')) doJoin(e.target.value); });
     ov.addEventListener('click', e => { const q = s => e.target.closest(s);
       const b = q('[data-h]'); if (b) { sel = +b.dataset.h; if (mode === 'lobby' && L) { if (me === 'host') { L.players[0].hi = sel; pushL(); } else conn && conn.send({ t: 'pk', hi: sel }); } draw(); return; }
+      const sp = q('[data-sp]'); if (sp) { mySpell = sp.dataset.sp; try { localStorage.setItem('tv_spell', mySpell); } catch (er) { } if (mode === 'lobby' && L) { if (me === 'host') { L.players[0].sp = mySpell; pushL(); } else conn && conn.send({ t: 'psp', sp: mySpell }); } draw(); return; }
       const df = q('[data-df]'); if (df) { const [tm, k] = df.dataset.df.split(':'); BOTCFG[tm] = k; try { localStorage.setItem('tv_bots', JSON.stringify(BOTCFG)); } catch (er) { } draw(); return; }
       const ld = q('[data-ld]'); if (ld && L) { L.diff = ld.dataset.ld; pushL(); return; }
       const md = q('[data-m]'); if (md) { err = ''; const k = md.dataset.m; if (k === 'host') doHost(); else { mode = k; draw(); } return; }
@@ -675,7 +737,7 @@ export function createGame(A) {
   function stop(exit) { if (aimS) { aimS = null; } dropInd(); G.on = false; for (const u of units) { if (u.bar) A.removeBar(u.bar); if (u.kind === 'minion') scene.remove(u.g); if (NC() && u.kind === 'hero') { scene.remove(u.H.root); if (u.ring) scene.remove(u.ring); } if (u.kind === 'tower' || u.kind === 'nexus') u.g.visible = true; }
     for (const b of bots) { scene.remove(b.H.root); scene.remove(b.ring); b.recall = null; } bots = [];
     if (P) { scene.remove(P.H.root); P = null; } units = []; timers = []; zones = []; byId = new Map(); if (hud) { hud.remove(); hud = null; } if (G.net) { const n = G.net; G.net = null; try { n.api.close(); } catch (e) { } } if (exit) A.exit(); }
-  addEventListener('keydown', e => { if (!G.on || e.repeat) return; const ki = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code); if (ki >= 0) startAim(ki, { key: true }); else if (e.code === 'KeyB') startRecall();
+  addEventListener('keydown', e => { if (!G.on || e.repeat) return; const ki = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code); if (ki >= 0) startAim(ki, { key: true }); else if (e.code === 'KeyB') startRecall(); else if (e.code === 'KeyF') useSpell();
     if (e.code === 'Space') e.preventDefault(); });
   /* ---------- per-frame ---------- */
   const v = new THREE.Vector3();
@@ -685,20 +747,20 @@ export function createGame(A) {
     if (!over && G.T >= nextWave) { spawnWave(); nextWave += 30; if (wave === 1) msg('ครีปออกแล้ว!', '#ffd66a'); }
     applyItems(); updHero(dt); for (const b of bots) updBot(b, dt);
     if (dt > 0) for (const h of [P, ...bots]) { if (h.px !== undefined) { h.vx = h.vx * .7 + (h.x - h.px) / dt * .3; h.vz = h.vz * .7 + (h.z - h.pz) / dt * .3; } else { h.vx = 0; h.vz = 0; } h.px = h.x; h.pz = h.z; }
-    for (const u of units) { if (!u.alive) continue; if (u.burn && u.burn.end > G.T) { u.burn.t += dt; if (u.burn.t >= .5) { u.burn.t = 0; deal(u.burn.src || P, u, u.burn.dps * .5, 'mag'); } }
+    for (const u of units) { if (!u.alive) continue; if (u.ccImmEnd > G.T) { u.stunEnd = 0; u.slowEnd = 0; } if (u.burn && u.burn.end > G.T) { u.burn.t += dt; if (u.burn.t >= .5) { u.burn.t = 0; deal(u.burn.src || P, u, u.burn.dps * .5, 'mag'); } }
       if (u.kind === 'minion') updMinion(u, dt); else if (u.kind === 'tower' || u.kind === 'nexus') updTower(u, dt); }
     for (const u of units) { if (!u.bar) continue; u.bar.on = u.alive && !(u.kind === 'hero' && u.team !== 'b' && u.invisUntil > G.T); if (!u.alive) continue; u.bar.p.set(u.x, u.y + (u.bh || 4), u.z); u.bar.op = u.kind === 'tower' && !hittable(u) ? .55 : 1; if (u.shield > 0 && u.shieldEnd <= G.T) { u.shield = 0; syncBar(u); } }
     if (P.alive && P.mp < P.mpMax) { P.mp = Math.min(P.mpMax, P.mp + 14 * dt); syncBar(P); }
     updAim(); A.camFollow(P.x, P.y, P.z, rdt); updHud(dt);
     if (NH() && (G.netT -= dt) <= 0) { G.netT = .066; if (G.net.api.count()) try { G.net.api.bcast(snap()); } catch (e) { console.warn('net snap', e); } }
   }
-  function updHero(dt) { const H = P.H; for (let i = 0; i < 3; i++) P.sk[i] = Math.max(0, P.sk[i] - dt); P.cd = Math.max(0, P.cd - dt);
+  function updHero(dt) { const H = P.H; for (let i = 0; i < 3; i++) P.sk[i] = Math.max(0, P.sk[i] - dt); if (P.spell) P.spell.cd = Math.max(0, P.spell.cd - dt); P.cd = Math.max(0, P.cd - dt);
     if (!P.alive) { if (G.T >= P.deadUntil) { P.alive = true; P.hp = P.max; P.mp = P.mpMax; P.x = A.FOUNT.b[0] + 6; P.z = A.FOUNT.b[1] - 6; P.anim = null; P.animEnd = 0; syncBar(P); msg('เกิดใหม่แล้ว', '#7dff9a', 1.2); }
       else { A.setClip(H, P.clipS = P.anim || 'Death_A'); H.mixer.update(dt); return; } }
     const fb = A.FOUNT.b, fr = A.FOUNT.r; if (Math.hypot(P.x - fb[0], P.z - fb[1]) < 12) { heal(P, P.max * .15 * dt, true); P.mp = Math.min(P.mpMax, P.mp + P.mpMax * .15 * dt); syncBar(P); }
     if (Math.hypot(P.x - fr[0], P.z - fr[1]) < 13) deal(null, P, 900 * dt, 'true');
     if (P.bigHeart && G.T - (P.hitT || -99) > 5) heal(P, P.max * .02 * dt, true);
-    if (KIT() === 'support') { P.passT += dt; if (P.passT >= 5) { P.passT = 0; if (P.hp < P.max) heal(P, P.max * .06); } }
+    if (KIT() === 'support') { P.passT += dt; if (P.passT >= 5) { P.passT = 0; supPassive(P); } }
     if (KIT() === 'tank' && P.hp < P.max * .3 && G.T - P.tankShT > 60) { P.tankShT = G.T; shieldU(P, P.max * .15, 4); A.popText(P.x, P.y + 5.6, 'เกราะเหล็ก', '#ffd76a'); }
     const stunned = P.stunEnd > G.T; let ix = 0, iz = 0;
     if (!stunned && !P.dash && !locked()) { const k = A.keys, jv = A.jv; ix = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + jv.x; iz = (k.KeyS || k.ArrowDown ? 1 : 0) - (k.KeyW || k.ArrowUp ? 1 : 0) + jv.y; }
@@ -739,7 +801,7 @@ export function createGame(A) {
   function animMinion(u, moving, dt) { const g = u.g; g.position.set(u.x, u.y, u.z); g.rotation.y = u.yaw || 0; u.ph += dt * (moving ? 9 : 0); const sw = moving ? Math.sin(u.ph) : 0, L = g.userData; u.lunge = Math.max(0, (u.lunge || 0) - dt);
     if (u.type === 'c') { L.wheels.forEach(w => { w.rotation.x += moving ? dt * 6 : 0; }); L.barrel.position.z = .1 - u.lunge * 1.2; return; }
     L.lL.rotation.x = sw * .6; L.lR.rotation.x = -sw * .6; L.aL.rotation.x = -.3 + sw * .3; L.aR.rotation.x = u.lunge > 0 ? -1.6 + (1 - u.lunge / .25) * 1.4 : u.type === 'g' ? -1.3 : -.4 - sw * .35; g.position.y += moving ? Math.abs(sw) * .06 : 0; }
-  function updTower(u, dt) { u.cd = Math.max(0, u.cd - dt);
+  function updTower(u, dt) { u.cd = Math.max(0, u.cd - dt); if (u.silenceEnd > G.T) return;
     if (u.tgt && (!u.tgt.alive || dist(u, u.tgt) > u.range + u.tgt.radius || (u.tgt.kind === 'hero' && !visible(u.tgt)))) u.tgt = null;
     if (!u.tgt) u.tgt = nearestEnemy(u, u.range, o => o.kind === 'minion') || nearestEnemy(u, u.range, o => o.kind === 'hero') || null;
     if (u.tgt && u.cd <= 0) { u.cd = 1 / u.as; bc({ t: 's', u: u.id, tg: u.tgt.id }); const tg = u.tgt, a = pos(u, u.kind === 'tower' ? 11.2 : 8), b = pos(tg, (tg.bh || 3) * .5), c = u.team === 'b' ? '#7fd0ff' : '#ff8a6a';
