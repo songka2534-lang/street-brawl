@@ -1,6 +1,7 @@
 import { ITEMS, SETS } from './shop.js';
 import { icon, SPELLS } from './icons.js?v=1208g';
 import { heroSelect } from './select.js?v=1208j';
+import { homeCSS, homeHTML, heroStage } from './home.js?v=1209a';
 /* Thunder Valley MOBA — single-player combat slice: hero, minion waves, towers, nexus, gold, items */
 const CSS = `
 .gh{position:fixed;inset:0;pointer-events:none;z-index:7;font-family:inherit;color:#eef3ff}
@@ -727,21 +728,25 @@ export function createGame(A) {
     if (t === 'browser-incompatible') return 'เบราว์เซอร์นี้เล่นออนไลน์ไม่ได้'; return 'เชื่อมต่อไม่สำเร็จ (' + t + ')'; };
   /* ---------- play menu, rooms and hero pick ---------- */
   function pick() { const spRow = () => `<p style="margin:6px 0 4px">สกิลชาเลนเจอร์ (เลือก 1)</p><div class="gspl">${SPELLS.map(s => `<button class="${s.id === mySpell ? 'on' : ''}" data-sp="${s.id}" title="${s.d}"><i>${icon(s.id)}</i><span>${s.n}<small>${s.cd} วิ · ${s.d}</small></span></button>`).join('')}</div>`;
-    const ov = document.createElement('div'); ov.className = 'gh'; let sel = G.heroIdx, mode = 'menu', L = null, conn = null, me = null, err = '', busy = false, live = false, route = null, flash = '';
+    const ov = document.createElement('div'); ov.className = 'gh'; let sel = G.heroIdx, mode = 'menu', pnl = null, icat = 'all', upd = '', busyK = '', stage = null, L = null, conn = null, me = null, err = '', busy = false, live = false, route = null, flash = '';
     let nm = (() => { try { return localStorage.getItem('tv_name') || ''; } catch (e) { return ''; } })() || 'ผู้เล่น';
-    const qRoom = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); let code0 = qRoom; if (qRoom) mode = 'join';
+    const qRoom = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); let code0 = qRoom;
     const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const grid = () => `<div class="gpk">${A.HD.map((h, i) => `<button class="${i === sel ? 'on' : ''}" data-h="${i}"><i style="background:${h.c}"></i>${h.n}<small>${h.r.split(' · ')[0]}</small></button>`).join('')}</div>`;
     const nameBox = () => `<label class="gname">ชื่อของคุณ <input data-name maxlength="12" value="${esc(nm)}" autocomplete="off"></label>`;
     const errP = () => err ? `<p class="gerr">${esc(err)}</p>` : '';
     let hsH = null; const saveSp = sp => { mySpell = sp; try { localStorage.setItem('tv_spell', sp); } catch (e) { } };
-    const openSel = lobby => { ov.style.display = 'none'; hsH = heroSelect(A, { hero: sel, spell: mySpell, spells: SPELLS, icon, title: lobby ? 'เลือกฮีโร่ · ห้อง ' + L.code : 'เลือกฮีโร่', startLabel: lobby ? 'ยืนยัน' : 'เริ่มเกม',
-        bots: lobby ? null : { cfg: BOTCFG, diff: DIFF, onChange: c => { try { localStorage.setItem('tv_bots', JSON.stringify(c)); } catch (e) { } } }, sub: lobby ? 'บอทเติมช่องว่าง: ' + (DIFF[L.diff] ? DIFF[L.diff].n : '') : '',
+    const openSel = (lobby, browse) => { stg(false); ov.style.display = 'none'; hsH = heroSelect(A, { hero: sel, spell: mySpell, spells: SPELLS, icon, title: lobby ? 'เลือกฮีโร่ · ห้อง ' + L.code : browse ? 'ฮีโร่ทั้งหมด' : 'เลือกฮีโร่', startLabel: lobby || browse ? 'ยืนยัน' : 'เริ่มเกม',
+        bots: lobby || browse ? null : { cfg: BOTCFG, diff: DIFF, onChange: c => { try { localStorage.setItem('tv_bots', JSON.stringify(c)); } catch (e) { } } }, sub: lobby ? 'บอทเติมช่องว่าง: ' + (DIFF[L.diff] ? DIFF[L.diff].n : '') : '',
         onBack: () => { hsH = null; ov.style.display = ''; if (!lobby) mode = 'menu'; draw(); },
-        onStart: (hi, sp) => { hsH = null; sel = hi; saveSp(sp); if (!lobby) { ov.remove(); start(sel); return; } ov.style.display = '';
+        onStart: (hi, sp) => { hsH = null; sel = hi; saveSp(sp); G.heroIdx = sel; if (browse) { ov.style.display = ''; draw(); return; } if (!lobby) { kill(); start(sel); return; } ov.style.display = '';
           if (L) { if (me === 'host') { L.players[0].hi = sel; L.players[0].sp = mySpell; pushL(); } else if (conn) { conn.send({ t: 'pk', hi: sel }); conn.send({ t: 'psp', sp: mySpell }); } } draw(); } }); };
     const close = () => { if (hsH) { hsH.close(); hsH = null; } if (conn) { try { conn.close(); } catch (e) { } conn = null; } };
-    const draw = () => { let h = '';
+    const stg = on => { if (on) { const el = ov.querySelector('[data-stage]'); if (!el) return; try { if (!stage) stage = heroStage(A); stage.attach(el); stage.hero(A.HD[sel].kit, A.HD[sel].c); } catch (e) { console.warn('home stage', e); stage = null; } } else if (stage) { stage.close(); stage = null; } };
+    const kill = () => { stg(false); ov.remove(); };
+    const draw = () => { let h = ''; A.home.enter();
+      if (mode === 'menu') { homeCSS(); ov.className = 'hm'; ov.innerHTML = homeHTML({ nm, hero: A.HD[sel], spell: SPD[mySpell] ? { id: mySpell, n: SPD[mySpell].n } : SPELLS[0], spells: SPELLS, icon, code: code0, busy: busy ? busyK : '', err, pnl, icat, S: A.settings, ver: A.appv, upd, nHero: A.HD.length }); if (ov.style.display !== 'none') stg(true); return; }
+      ov.className = 'gh'; stg(false);
       if (mode === 'menu') h = `<h2>เล่นเกม</h2>${nameBox()}<div class="gmode"><button data-m="bot"><b>เล่นกับบอท</b><span>เล่นคนเดียว 5 ต่อ 5</span></button><button class="gold" data-m="host"><b>${busy ? 'กำลังสร้างห้อง…' : 'สร้างห้องออนไลน์'}</b><span>ได้รหัส 5 ตัว ส่งให้เพื่อน</span></button><button data-m="join"><b>เข้าห้องด้วยรหัส</b><span>กรอกรหัสที่เพื่อนส่งมา</span></button></div>${errP()}<button class="ggo2" data-x>ยกเลิก</button>`;
       else if (mode === 'bot') h = `<h2>เลือกฮีโร่</h2><p>5 ต่อ 5 · คุณ + บอททีมฟ้า 4 ตัว ปะทะบอททีมแดง 5 ตัว · บอทแบ่งเลนตามสายเอง</p>${grid()}${spRow()}
         ${[['b', 'บอททีมเรา'], ['r', 'บอทศัตรู']].map(([tm, lb]) => `<div class="gdf"><span>${lb}</span>${Object.keys(DIFF).map(k => `<button class="${BOTCFG[tm] === k ? 'on' : ''}" data-df="${tm}:${k}">${DIFF[k].n}</button>`).join('')}</div>`).join('')}
@@ -769,27 +774,33 @@ export function createGame(A) {
       else if (m.t === 'tm') { const to = p.team === 'b' ? 'r' : 'b'; if (L.players.filter(x => x.team === to).length < 5) p.team = to; }
       pushL(); };
     const lobbyC = (_, m) => { if (!m) return; if (m.t === 'L') { L = m.L; const mine = L.players.find(p => p.id === me); if (mine) { sel = mine.hi; if (SPD[mine.sp]) mySpell = mine.sp; } draw(); }
-      else if (m.t === 'full') { err = 'ห้องเต็มแล้ว (10 คน)'; close(); L = null; mode = 'join'; draw(); }
-      else if (m.t === 'go') { live = true; if (hsH) { hsH.close(); hsH = null; } ov.remove(); route = (__, mm) => netClientMsg(mm); startClient(m, conn, me); } };
-    const lostC = () => { if (live) { netLost(); return; } conn = null; L = null; if (document.body.contains(ov)) { err = 'หลุดจากห้อง หรือหัวห้องปิดห้องแล้ว'; mode = 'join'; draw(); } };
+      else if (m.t === 'full') { err = 'ห้องเต็มแล้ว (10 คน)'; close(); L = null; mode = 'menu'; draw(); }
+      else if (m.t === 'go') { live = true; if (hsH) { hsH.close(); hsH = null; } kill(); route = (__, mm) => netClientMsg(mm); startClient(m, conn, me); } };
+    const lostC = () => { if (live) { netLost(); return; } conn = null; L = null; if (document.body.contains(ov)) { err = 'หลุดจากห้อง หรือหัวห้องปิดห้องแล้ว'; mode = 'menu'; draw(); } };
     const leaveH = pid => { if (live) { netLeave(pid); return; } if (!L) return; L.players = L.players.filter(p => p.id !== pid); pushL(); };
-    const doHost = async () => { if (busy) return; busy = true; err = ''; draw();
+    const doHost = async () => { if (busy) return; busyK = 'host'; busy = true; err = ''; draw();
       try { const N = await loadNet(); let api = null, code = '';
         for (let k = 0; k < 3 && !api; k++) { code = N.newCode(); try { api = await N.host(code, { onData: (pid, m) => route && route(pid, m), onLeave: pid => leaveH(pid), onError: e => console.warn('net', e && e.type) }); } catch (e) { if (!(e && e.type === 'unavailable-id')) throw e; } }
         if (!api) throw { type: 'server-error' }; conn = api; me = 'host'; L = { code, diff: BOTCFG.r, players: [{ id: 'host', name: nm, team: 'b', hi: sel, sp: mySpell }] }; mode = 'lobby'; route = lobbyH; }
       catch (e) { err = netErr(e); } busy = false; draw(); };
-    const doJoin = async code => { if (busy) return; code0 = code; if (!/^[A-Z0-9]{5}$/.test(code)) { err = 'รหัสห้องต้องมี 5 ตัว'; draw(); return; } busy = true; err = ''; draw();
+    const doJoin = async code => { if (busy) return; busyK = 'join'; code0 = code; if (!/^[A-Z0-9]{5}$/.test(code)) { err = 'รหัสห้องต้องมี 5 ตัว'; draw(); return; } busy = true; err = ''; draw();
       try { const N = await loadNet(); conn = await N.join(code, { onData: m => route && route(null, m), onClose: () => lostC() }); me = conn.id; L = null; mode = 'lobby'; route = lobbyC; conn.send({ t: 'hi', name: nm, hi: sel, sp: mySpell }); }
       catch (e) { err = netErr(e); conn = null; } busy = false; draw(); };
-    const startNet = () => { if (!A.RIG.ready || !conn) return; live = true; const players = L.players.map(p => ({ ...p })); conn.bcast({ t: 'go', players, diff: L.diff }); route = (pid, m) => netHostMsg(pid, m); ov.remove();
+    const startNet = () => { if (!A.RIG.ready || !conn) return; live = true; const players = L.players.map(p => ({ ...p })); conn.bcast({ t: 'go', players, diff: L.diff }); route = (pid, m) => netHostMsg(pid, m); kill();
       G.net = { host: true, api: conn, me: 'host', players }; start(players[0].hi, players.filter(p => p.id !== 'host'), L.diff, nm); };
     const share = () => { const url = 'https://songka2534-lang.github.io/street-brawl/moba/?room=' + L.code, text = 'มาเล่นหุบเขาอัสนีด้วยกัน รหัสห้อง ' + L.code;
       const ok = () => { flash = 'คัดลอกแล้ว'; draw(); setTimeout(() => { flash = ''; if (document.body.contains(ov)) draw(); }, 1600); };
       if (navigator.share) navigator.share({ title: 'หุบเขาอัสนี', text, url }).catch(() => { }); else if (navigator.clipboard) navigator.clipboard.writeText(text + ' ' + url).then(ok, () => { flash = 'รหัส ' + L.code; draw(); }); else { flash = 'รหัส ' + L.code; draw(); } };
     draw(); document.body.appendChild(ov);
-    ov.addEventListener('input', e => { const t = e.target; if (t.matches('[data-name]')) { nm = t.value.trim().slice(0, 12) || 'ผู้เล่น'; try { localStorage.setItem('tv_name', nm); } catch (er) { } } if (t.matches('[data-code]')) { const v = t.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); if (v !== t.value) t.value = v; code0 = v; } });
+    ov.addEventListener('input', e => { const t = e.target; if (t.matches('[data-name]')) { nm = t.value.trim().slice(0, 12) || 'ผู้เล่น'; try { localStorage.setItem('tv_name', nm); } catch (er) { } } if (t.matches('[data-vol]')) { A.settings.vol = +t.value; const b = ov.querySelector('[data-volv]'); if (b) b.textContent = t.value; } if (t.matches('[data-name]')) { const av = ov.querySelector('.av'); if (av) av.textContent = (nm.charAt(0) || 'P').toUpperCase(); } if (t.matches('[data-code]')) { const v = t.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); if (v !== t.value) t.value = v; code0 = v; } });
     ov.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-code]')) doJoin(e.target.value); });
     ov.addEventListener('click', e => { const q = s => e.target.closest(s);
+      if (e.target.matches && e.target.matches('[data-dim]')) { pnl = null; draw(); return; }
+      const pn = q('[data-pnl]'); if (pn) { const k = pn.dataset.pnl; if (k === 'heroes') openSel(false, true); else if (k === 'map') { close(); kill(); A.home.mapView(); } else { pnl = k; draw(); } return; }
+      if (q('[data-pclose]')) { pnl = null; draw(); return; }
+      const st = q('[data-set]'); if (st) { const [k, v] = st.dataset.set.split(':'); A.settings[k] = k === 'gfx' ? +v : v === '1'; draw(); return; }
+      const icq = q('[data-icat]'); if (icq) { icat = icq.dataset.icat; draw(); return; }
+      if (q('[data-upd]')) { upd = 'กำลังตรวจ…'; draw(); A.settings.checkUpdate().then(rr => { upd = rr === 'latest' ? 'ล่าสุดแล้ว' : rr === 'new' ? 'กำลังอัปเดต…' : 'ตรวจไม่ได้ ลองใหม่'; if (document.body.contains(ov)) draw(); }); return; }
       const b = q('[data-h]'); if (b) { sel = +b.dataset.h; if (mode === 'lobby' && L) { if (me === 'host') { L.players[0].hi = sel; pushL(); } else conn && conn.send({ t: 'pk', hi: sel }); } draw(); return; }
       const sp = q('[data-sp]'); if (sp) { mySpell = sp.dataset.sp; try { localStorage.setItem('tv_spell', mySpell); } catch (er) { } if (mode === 'lobby' && L) { if (me === 'host') { L.players[0].sp = mySpell; pushL(); } else conn && conn.send({ t: 'psp', sp: mySpell }); } draw(); return; }
       const df = q('[data-df]'); if (df) { const [tm, k] = df.dataset.df.split(':'); BOTCFG[tm] = k; try { localStorage.setItem('tv_bots', JSON.stringify(BOTCFG)); } catch (er) { } draw(); return; }
@@ -797,13 +808,13 @@ export function createGame(A) {
       const md = q('[data-m]'); if (md) { err = ''; const k = md.dataset.m; if (k === 'host') doHost(); else if (k === 'bot') openSel(false); else { mode = k; draw(); } return; }
       if (q('[data-pickh]')) { openSel(true); return; }
       if (q('[data-back]')) { err = ''; mode = 'menu'; draw(); return; }
-      if (q('[data-x]')) { close(); ov.remove(); return; }
+      if (q('[data-x]')) { close(); kill(); return; }
       if (q('[data-join]')) { const i = ov.querySelector('[data-code]'); doJoin(i ? i.value : ''); return; }
       if (q('[data-team]')) { conn && conn.send({ t: 'tm' }); return; }
       if (q('[data-share]')) { share(); return; }
       if (q('[data-start]')) { startNet(); return; }
       if (q('[data-leave]')) { close(); L = null; me = null; route = null; mode = 'menu'; draw(); return; }
-      if (q('[data-go]')) { if (!A.RIG.ready) return; ov.remove(); start(sel); } });
+      if (q('[data-go]')) { if (!A.RIG.ready) return; kill(); start(sel); } });
     const wait = setInterval(() => { if (!document.body.contains(ov)) return clearInterval(wait); if (A.RIG.ready) { if (mode === 'bot' || (mode === 'lobby' && me === 'host')) draw(); clearInterval(wait); } }, 500); }
   /* ---------- lifecycle ---------- */
   function start(i, remotes = [], diff = null, myName = null) { RUNCFG = diff ? { b: diff, r: diff } : BOTCFG; uid = 0; byId = new Map(); G.netT = 0; G.heroIdx = i; G.T = 0; units = []; timers = []; zones = []; over = false; kills = 0; wave = 0; nextWave = 8; lastStats = '#'; recall = null; atkHeld = false;

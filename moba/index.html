@@ -66,7 +66,7 @@ button.on{background:linear-gradient(#f7d983,#d9a83a);color:#2a1d05;border-color
   <div class="grp"><span>ขอบแมพ</span><button data-edge="clouds" class="on">ทะเลเมฆ</button><button data-edge="hills">ภูเขา</button></div>
   <div class="grp"><span>อากาศ</span><button data-wx="sun">แดด</button><button data-wx="drizzle">ฝนปรอย</button><button data-wx="rain">ฝนหนัก</button><button data-wxs>เสียงฝน: เปิด</button></div>
   <div class="grp"><span>ถนน</span><button data-road="ruin" class="on">ผุพัง</button><button data-road="dirt">ทางดิน</button><button data-road="stone">ปูหิน</button></div>
-  <div class="grp"><button id="playBtn" class="on">▶ เล่นเกม (ทดลอง)</button><button id="lbl" class="on" aria-pressed="true">ป้ายชื่อ</button><button id="q">กราฟิก: สูง</button></div>
+  <div class="grp"><button id="playBtn" class="on">‹ กลับเมนูเกม</button><button id="lbl" class="on" aria-pressed="true">ป้ายชื่อ</button><button id="q">กราฟิก: สูง</button></div>
 </nav>
 <style>
 .walkui{position:fixed;left:max(14px,env(safe-area-inset-left));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;align-items:stretch;padding:10px;background:var(--glass);border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);width:132px}
@@ -142,25 +142,52 @@ body.ingame .joy{bottom:max(24px,calc(env(safe-area-inset-bottom) + 12px))!impor
 <p id="hint" class="hint">ลากเพื่อหมุน · หมุนล้อหรือบีบสองนิ้วเพื่อซูม · คลิกขวาหรือลากสองนิ้วเพื่อเลื่อน</p>
 
 <style>
-.ld{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#1a2a4c,#070b16 70%);transition:opacity .9s;z-index:5;text-align:center;padding:24px}
+.ld{position:fixed;inset:0;z-index:50;overflow:hidden;color:#eef3ff;background:linear-gradient(180deg,#1a2350 0%,#33407a 30%,#7d86b8 56%,#d9c3c6 72%,#f1dccb 80%,#e9e2ec 100%);transition:opacity .7s}
 .ld.done{opacity:0;pointer-events:none}body.hsel .ld,body.ingame .ld{display:none!important}
-.ld h2{margin:0;font-size:40px;line-height:1.05;font-weight:600;color:#fff3d1}
-.ldbar{width:min(340px,72vw);height:6px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden;margin:18px auto 10px}
-.ldbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--blue),var(--gold),var(--red));transition:width .35s}
-.ld p{margin:0;color:var(--mut)}.ld small{display:block;margin-top:14px;color:#8a93a8;font-size:13px}
+.ld .lsun{position:absolute;left:50%;top:46%;width:70vmin;height:70vmin;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,rgba(255,236,200,.6),rgba(255,220,190,0) 62%)}
+.ld .lcl{position:absolute;left:-10%;right:-10%;border-radius:50%;background:radial-gradient(ellipse at center,rgba(255,255,255,.85),rgba(255,255,255,0) 68%);animation:ldDrift 18s ease-in-out infinite alternate}
+@keyframes ldDrift{from{transform:translateX(-3%)}to{transform:translateX(3%)}}
+.ld .lttl{position:absolute;left:0;right:0;top:20%;text-align:center}
+.ld h2{margin:0;font-size:clamp(38px,8vw,66px);line-height:1.15;letter-spacing:.04em;color:#fff3d1;text-shadow:0 0 24px #ffb84a,0 3px 0 #8a5a1a;font-weight:700}
+.ld .lsub{margin:6px 0 0;color:#ffe6a0;font-size:15px;letter-spacing:.3em;text-shadow:0 1px 4px #000}
+.ld .lbox{position:absolute;left:50%;bottom:max(7%,calc(env(safe-area-inset-bottom) + 14px));transform:translateX(-50%);width:min(660px,90vw);text-align:center;padding:14px 18px;border-radius:16px;background:rgba(10,16,40,.74);border:1px solid rgba(212,171,78,.55);box-sizing:border-box}
+.ld .lrow{display:flex;justify-content:space-between;font-size:14px;margin:0 2px 7px}.ld .lrow b{color:#ffe6a0}
+.ldbar{height:14px;border-radius:9px;background:rgba(4,8,20,.7);border:1px solid rgba(212,171,78,.6);overflow:hidden;padding:2px;box-sizing:border-box}
+.ldbar i{display:block;height:100%;width:0;border-radius:7px;background:linear-gradient(90deg,#7fb6ff,#c9e2ff);box-shadow:0 0 10px #9fd0ff;transition:width .35s}
+.ldbar.full i{background:linear-gradient(90deg,#ffd66a,#ff9a4a);box-shadow:0 0 14px #ffb84a}
+.ld .lst{display:flex;gap:6px;justify-content:center;margin-top:10px;flex-wrap:wrap}
+.ld .lst span{font-size:12px;padding:4px 10px;border-radius:20px;background:rgba(8,14,32,.6);border:1px solid rgba(160,180,255,.3);color:#9fb0d6}
+.ld .lst .ok{color:#bff0c8;border-color:rgba(120,220,150,.55)}.ld .lst .now{color:#ffe6a0;border-color:#d4ab4e}
+.ld .ltip{margin:10px 0 0;font-size:13px;color:#dfe6fa;min-height:1.4em}
+.ld .lok{display:block;margin:12px auto 2px;width:250px;height:52px;border-radius:15px;border:2px solid #fff3d1;background:linear-gradient(180deg,#ffe08a,#e39a2a);color:#3a2206;font:inherit;font-size:21px;font-weight:700;cursor:pointer;animation:ldPulse 1.6s ease-in-out infinite}
+.ld .lok[hidden]{display:none}
+@keyframes ldPulse{0%,100%{box-shadow:0 0 0 4px rgba(255,200,90,.25),0 0 22px rgba(255,180,70,.6)}50%{box-shadow:0 0 0 9px rgba(255,200,90,.12),0 0 34px rgba(255,180,70,.9)}}
+.ld .lver{position:absolute;right:14px;bottom:8px;font-size:12px;color:rgba(30,40,70,.75)}
+@media (max-height:500px){.ld .lttl{top:10%}.ld h2{font-size:40px}.ld .lsub{font-size:12px}.ld .lbox{padding:9px 14px}.ld .lok{height:42px;font-size:18px;margin-top:8px}.ld .ltip{font-size:11px;margin-top:6px}}
+body.home .title,body.home .bar,body.home .boss,body.home .walkui,body.home #labels,body.home .hint,body.home .cap,body.home .shud,body.home #joy,body.home #gfxWarn,body.home .warn,body.home .gfx{display:none!important}
 </style>
-<div id="ld" class="ld"><div><h2>หุบเขาอัสนี</h2><div class="ldbar"><i id="ldb"></i></div><p id="ldt">กำลังเริ่ม…</p><small>ฉากตัวอย่างแผนที่สำหรับเกม MOBA</small></div></div>
+<div id="ld" class="ld"><div class="lsun"></div><div class="lcl" style="top:12%;height:22%;opacity:.35"></div><div class="lcl" style="top:38%;height:26%;opacity:.55;animation-duration:24s"></div><div class="lcl" style="top:66%;height:30%;opacity:.9;animation-duration:14s"></div><div class="lcl" style="top:82%;height:30%;opacity:1"></div><div class="lttl"><h2>หุบเขาอัสนี</h2><p class="lsub">MOBA 5 ต่อ 5</p></div><div class="lbox"><div class="lrow"><span id="ldt">กำลังเริ่ม…</span><b id="ldp">0%</b></div><div class="ldbar" id="ldbar"><i id="ldb"></i></div><div class="lst" id="ldst"></div><p class="ltip" id="ldtip"></p><button id="ldok" class="lok" hidden>OK · เข้าเกม</button></div><small class="lver" id="ldv"></small></div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
   /* auto-update: when a newer version is deployed, reload once so the plain link always runs the latest build */
-  const APPV = '1208k';
+  const APPV = '1209a';
   try { if (/github\.io$/.test(location.hostname)) fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (!j || !j.v || j.v === APPV) return; const k = 'tv_rl_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); const u = new URL(location.href); u.searchParams.set('v', j.v); location.replace(u.toString()); }).catch(() => { }); } catch (e) { }
 
 {
 const $ = s => document.querySelector(s);
 const ldt = $('#ldt'), ldb = $('#ldb');
-const setLoad = (t, p) => { ldt.textContent = t; ldb.style.width = p.toFixed(0) + '%'; };
+const LDS = { map: 0, char: false, fx: false, snd: false, net: false, t0: 0, ok: false };
+const LDN = [['map', 'แผนที่'], ['char', 'ตัวละคร'], ['fx', 'เอฟเฟกต์'], ['snd', 'เสียง'], ['net', 'ระบบออนไลน์']];
+const ldDone = k => k === 'map' ? LDS.map >= 1 : LDS[k];
+function ldUpd(txt) { if (txt) ldt.textContent = txt;
+  const p = Math.min(100, LDS.map * 60 + (LDS.char ? 22 : 0) + (LDS.fx ? 6 : 0) + (LDS.snd ? 4 : 0) + (LDS.net ? 8 : 0)); ldb.style.width = p.toFixed(0) + '%'; $('#ldp').textContent = p.toFixed(0) + '%';
+  let cur = -1; $('#ldst').innerHTML = LDN.map(([k, n], i) => { const d = ldDone(k); if (!d && cur < 0) cur = i; return `<span class="${d ? 'ok' : cur === i ? 'now' : ''}">${d ? '✓ ' : ''}${n}</span>`; }).join('');
+  if (LDS.map >= 1 && !LDS.ok) { const wait = !LDS.char && performance.now() - LDS.t0 < 20000; if (LDS.net && LDS.fx && !wait) { LDS.ok = true; ldt.textContent = 'พร้อมแล้ว'; $('#ldbar').classList.add('full'); $('#ldok').hidden = false; try { $('#ldok').focus(); } catch (e) { } }
+    else if (!txt) ldt.textContent = !LDS.char ? 'กำลังโหลดตัวละคร…' : !LDS.fx ? 'กำลังโหลดเอฟเฟกต์…' : 'กำลังเตรียมระบบออนไลน์…'; } }
+const setLoad = (t, p) => { if (LDS.map < 1) LDS.map = Math.min(1, p / 100); ldUpd(t); };
+{ const TIPS = ['เคล็ดลับ: กด B เพื่อวาปกลับฐาน เลือดและมานาจะฟื้นเร็วขึ้น', 'เคล็ดลับ: ตีมอนป่าบัฟฟ้าได้มานาฟื้นไว บัฟแดงทำให้การโจมตีติดไฟ', 'เคล็ดลับ: ซ่อนในพุ่มหญ้า ศัตรูจะมองไม่เห็นคุณ', 'เคล็ดลับ: ล้มมังกรได้บัฟทั้งทีม ล้มยักษ์หินได้ครีปแกร่งขึ้น', 'เคล็ดลับ: สร้างห้องออนไลน์แล้วส่งรหัส 5 ตัวให้เพื่อนเข้ามาเล่นด้วย', 'เคล็ดลับ: เลือกสกิลชาเลนเจอร์ให้เข้ากับฮีโร่ เช่น สายป่าใช้ "ลงโทษ"'];
+  let ti = Math.floor(Math.random() * TIPS.length); const st = () => { const el = $('#ldtip'); if (!el || LDS.ok) return; el.textContent = TIPS[ti++ % TIPS.length]; setTimeout(st, 4200); }; st(); ldUpd(); }
 const tick = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 
 async function main() {
@@ -181,7 +208,7 @@ async function main() {
   const fbm = (x, z) => vn(x, z) * .55 + vn(x * 2.07 + 5.3, z * 2.07 + 1.7) * .3 + vn(x * 4.3 + 9.1, z * 4.3 + 3.3) * .15;
 
   const isMobile = matchMedia('(pointer:coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
-  let hiQ = !isMobile, Q = isMobile ? 0 : 1;
+  let Q = (() => { try { const v = localStorage.getItem('tv_q'); if (v !== null && [0, 1, 2].includes(+v)) return +v; } catch (e) { } return isMobile ? 0 : 1; })(), hiQ = Q >= 1;
   const pr = () => Math.min(devicePixelRatio || 1, Q === 2 ? 3 : hiQ ? 2 : 1.25);
 
   let renderer;
@@ -1028,6 +1055,7 @@ void main(){ vec2 d = vUv - uC; vec2 da = vec2(d.x * uAsp, d.y); float r = lengt
   const rnRips = Array.from({ length: RP }, () => ({ x: 0, y: -99, z: 0, age: R(), life: rr(.5, .9) })), rM4 = new THREE.Matrix4(), rC = new THREE.Color();
   for (let i = 0; i < RP; i++) { rnRipI.setMatrixAt(i, rM4.makeScale(0, 0, 0)); rnRipI.setColorAt(i, rC.setRGB(0, 0, 0)); }
   let wxAC = null, wxG = null;
+  let VOL = (() => { try { const v = localStorage.getItem('tv_vol'); return v === null ? 80 : Math.max(0, Math.min(100, +v || 0)); } catch (e) { return 80; } })(), POPON = (() => { try { return localStorage.getItem('tv_pop') !== '0'; } catch (e) { return true; } })();
   function wxAudio() { if (wxAC) { if (wxAC.state === 'suspended') wxAC.resume(); return; } if (!wxSnd || WXK[wxMode] <= 0) return;
     try { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; wxAC = new AC(); const sr = wxAC.sampleRate, len = sr * 3, buf = wxAC.createBuffer(2, len, sr);
       for (let ch = 0; ch < 2; ch++) { const d = buf.getChannelData(ch); let br = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; br = br * .985 + w * .015; d[i] = w * .35 + br * 3 + (Math.random() < .0009 ? (Math.random() - .5) * 2.4 : 0); } }
@@ -1038,7 +1066,7 @@ void main(){ vec2 d = vUv - uC; vec2 da = vec2(d.x * uAsp, d.y); float r = lengt
   function setWxSnd(on) { wxSnd = !!on; try { localStorage.setItem('tv_wxs', on ? '1' : '0'); } catch (e) { } document.querySelectorAll('[data-wxs]').forEach(b => { b.classList.toggle('on', wxSnd); b.textContent = 'เสียงฝน: ' + (wxSnd ? 'เปิด' : 'ปิด'); }); if (wxSnd) wxAudio(); }
   function updRain(t, dt) { const tg = WXK[wxMode];
     if (Math.abs(wxK - tg) > .001) { wxK += Math.sign(tg - wxK) * Math.min(Math.abs(tg - wxK), dt * .4); wetLook(); wxEnvDirty = true; } else if (wxEnvDirty) { wxEnvDirty = false; wxK = tg; wetLook(); rebuildEnv(); }
-    if (wxG) wxG.gain.value += ((wxSnd ? wxK * wxK * .3 : 0) - wxG.gain.value) * Math.min(1, dt * 3);
+    if (wxG) wxG.gain.value += ((wxSnd ? wxK * wxK * .3 * VOL / 100 : 0) - wxG.gain.value) * Math.min(1, dt * 3);
     const on = wxK > .02; rainL.visible = rnRipI.visible = on; if (!on) return;
     const tx = controls.target.x, ty = controls.target.y, tz = controls.target.z, s = Math.max(26, Math.min(110, camera.position.distanceTo(controls.target) * .62)), hg = s * 1.1;
     const n = Math.floor(RN * Math.min(1, Math.pow(wxK, 1.5))), v = 22 + 22 * wxK, len = (.55 + 1.1 * wxK) * s / 40, wx = .18 * len, wz = .06 * len;
@@ -1119,7 +1147,7 @@ void main(){ vec2 d = vUv - uC; vec2 da = vec2(d.x * uAsp, d.y); float r = lengt
     setTimeout(() => { applySeason(k); showCap(SEASONS[k].name, 1800); }, 60); }));
   $('#lbl').addEventListener('click', e => { showL = !showL; lblBox.classList.toggle('off', !showL); e.currentTarget.classList.toggle('on', showL); e.currentTarget.setAttribute('aria-pressed', String(showL)); });
   const qBtn = $('#q'), gfx = $('#gfx'), QN = ['ประหยัด', 'สูง', 'อัลตร้า'];
-  function setQ(q) { Q = q; hiQ = q >= 1; const U = q === 2; sun.castShadow = hiQ;
+  function setQ(q) { Q = q; hiQ = q >= 1; try { localStorage.setItem('tv_q', q); } catch (e) { } const U = q === 2; sun.castShadow = hiQ;
     const ms = U ? 4096 : 2048; if (sun.shadow.mapSize.x !== ms) { sun.shadow.mapSize.set(ms, ms); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
     bladeI.count = Math.min(blades.length, [2400, 5600, 14000][q] * 3); flowerI.count = Math.min(flowers.length, [45, 90, 200][q] * 14);
     if (gtao) gtao.enabled = U; waterMat.uniforms.uRefl.value = U ? 1 : 0; TS.uCaust.value = TS.uCloud.value = U ? 1 : 0;
@@ -1391,7 +1419,7 @@ void main(){ vec2 d = vUv - uC; vec2 da = vec2(d.x * uAsp, d.y); float r = lengt
     g.scale.setScalar(1.25); sh(g); g.visible = false; scene.add(g); return { g, tilt, straw }; }
   const DUM = [[13, 0], [14.5, -4], [14.5, 4]].map(([f, s]) => { const d = makeDummy(), pos = W(f, s); d.g.position.copy(pos); return { ...d, f, s, pos, w: 0, v: 0, kb: 0, fl: 0 }; });
   const popBox = $('#pops'), POPS = [];
-  function popText(x, y, z, txt, col) { if (FR.cur) [x, y, z] = frP(FR.cur, x, y, z); const el = document.createElement('div'); el.className = 'pop'; el.textContent = txt; el.style.color = col; popBox.appendChild(el); POPS.push({ el, p: new THREE.Vector3(x, y, z), t0: clock.elapsedTime }); }
+  function popText(x, y, z, txt, col) { if (!POPON) return; if (FR.cur) [x, y, z] = frP(FR.cur, x, y, z); const el = document.createElement('div'); el.className = 'pop'; el.textContent = txt; el.style.color = col; popBox.appendChild(el); POPS.push({ el, p: new THREE.Vector3(x, y, z), t0: clock.elapsedTime }); }
   const pv = new THREE.Vector3();
   function updPops(t) { for (let i = POPS.length - 1; i >= 0; i--) { const o = POPS[i], k = (t - o.t0) / 1.2; if (k >= 1) { o.el.remove(); POPS.splice(i, 1); continue; }
       pv.copy(o.p); pv.y += k * 2.2; pv.project(camera); if (pv.z > 1) { o.el.style.opacity = 0; continue; } const sc = 1 + Math.max(0, 1 - k / .15) * .6;
@@ -1924,17 +1952,26 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
   const soldierMeshes = () => [...Object.values(I), ...Object.values(IC)];
   ['gesturestart', 'gesturechange'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
   document.addEventListener('dblclick', e => { if (GAMEON) e.preventDefault(); }, { passive: false });
-  function enterGame() { GAMEON = true; if (walking) setWalk(false); hideHeroes(); stopTour(); tw = null; controls.enabled = false; document.body.classList.add('ingame');
+  function enterGame() { GAMEON = true; document.body.classList.remove('home'); POST = null; if (walking) setWalk(false); hideHeroes(); stopTour(); tw = null; controls.enabled = false; document.body.classList.add('ingame');
     soldierMeshes().forEach(m => { m.visible = false; }); WK.th = WK.thT = 0; WK.zt = .3; joy.hidden = false; try { window.focus(); } catch (e) {} }
-  function exitGame() { GAMEON = false; controls.enabled = true; document.body.classList.remove('ingame'); soldierMeshes().forEach(m => { m.visible = true; }); joy.hidden = true; flyTo(VIEW.over, 1.6); setCamBtn('over'); }
-  $('#playBtn').addEventListener('click', () => {
-    const go = () => GAME.pick();
-    if (GAME) return go();
-    import('./game.js?v=' + APPV).then(m => { GAME = m.createGame({ THREE, scene, camera, fx: { fxRing, fxBall, fxArrow, fxDome, fxArc, xCross, impact3, boom, fireBoom, slam, spr, dust, burst, bigHit, fxHit, scorch, debris, magicCircle, flashLight, addShake, hitStop, shockwave },
+  function exitGame() { GAMEON = false; controls.enabled = true; document.body.classList.remove('ingame'); soldierMeshes().forEach(m => { m.visible = true; }); joy.hidden = true; flyTo(VIEW.over, 1.6); setCamBtn('over'); setTimeout(openHome, 50); }
+  const HOMEAPI = { enter() { document.body.classList.add('home'); if (!touring && !GAMEON) { if (walking) setWalk(false); startTour(); } },
+    mapView() { document.body.classList.remove('home'); POST = null; stopTour(); flyTo(VIEW.over, 1.8); setCamBtn('over'); showCap('ชมแผนที่ · ปรับเวลา ฤดู อากาศ ได้ที่แถบล่าง · กด "กลับเมนูเกม" เพื่อกลับ', 4200); },
+    post: f => { POST = f; } };
+  const SETAPI = { get gfx() { return Q; }, set gfx(v) { setQ(v); }, QN,
+    get lbl() { return showL; }, set lbl(v) { if (!!v !== showL) $('#lbl').click(); try { localStorage.setItem('tv_lbl', v ? '1' : '0'); } catch (e) { } },
+    get rain() { return wxSnd; }, set rain(v) { setWxSnd(v); },
+    get vol() { return VOL; }, set vol(v) { VOL = Math.max(0, Math.min(100, Math.round(v))); try { localStorage.setItem('tv_vol', VOL); } catch (e) { } },
+    get pop() { return POPON; }, set pop(v) { POPON = !!v; try { localStorage.setItem('tv_pop', v ? '1' : '0'); } catch (e) { } },
+    checkUpdate: () => fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (j && j.v && j.v !== APPV) { location.href = location.pathname + '?v=' + j.v; return 'new'; } return 'latest'; }).catch(() => 'offline') };
+  try { if (localStorage.getItem('tv_lbl') === '0' && showL) $('#lbl').click(); } catch (e) { }
+  let GAMEP = null;
+  function ensureGame() { if (GAME) return Promise.resolve(GAME); if (GAMEP) return GAMEP;
+    GAMEP = import('./game.js?v=' + APPV).then(m => { GAME = m.createGame({ THREE, scene, camera, fx: { fxRing, fxBall, fxArrow, fxDome, fxArc, xCross, impact3, boom, fireBoom, slam, spr, dust, burst, bigHit, fxHit, scorch, debris, magicCircle, flashLight, addShake, hitStop, shockwave },
       gy, free, slide, angLerp, waterY: WY, lanes: laneArr, FOUNT, towers: TWR, nexi: NXS, HD, HPMAX, MPMAX, MPCOST, RIG, makeRigHero, setClip, doCarry, SG, neutralM, std, mkBar, removeBar, popText,
-      keys, jv, WK, camFollow, now: () => clock.elapsedTime, wx: { get: () => wxMode, set: setWx, snd: () => wxSnd, setSnd: setWxSnd }, shop: () => SHOP, enter: enterGame, exit: exitGame, fxCast, fxStep, ultCinema, jungle: jungleApi, overlay: { set: f => { OVR = f; }, get renderer() { return renderer; } }, setDumHook: f => { DUMHOOK = f; } }); go(); }).catch(e => { console.error(e); showCap('โหลดโหมดเล่นเกมไม่สำเร็จ', 3000); });
-  });
-  if (/[?&]room=/.test(location.search)) setTimeout(() => $('#playBtn').click(), 1200);
+      keys, jv, WK, camFollow, now: () => clock.elapsedTime, wx: { get: () => wxMode, set: setWx, snd: () => wxSnd, setSnd: setWxSnd }, shop: () => SHOP, enter: enterGame, exit: exitGame, fxCast, fxStep, ultCinema, jungle: jungleApi, overlay: { set: f => { OVR = f; }, get renderer() { return renderer; } }, appv: APPV, home: HOMEAPI, settings: SETAPI, setDumHook: f => { DUMHOOK = f; } });  return GAME; }); GAMEP.catch(() => { GAMEP = null; }); return GAMEP; }
+  function openHome() { ensureGame().then(G => G.pick()).catch(e => { console.error(e); showCap('เปิดเมนูเกมไม่สำเร็จ ลองรีเฟรชหน้า', 4000); }); }
+  $('#playBtn').addEventListener('click', openHome);
   /* ---------- real rigged characters: KayKit mannequin + motion clips (CC0) ---------- */
   const RIG = { ready: false, clips: {} };
   const LOOPS = new Set(['Idle_A', 'Idle_B', 'Running_A', 'Running_B', 'Running_HoldingBow', 'Sneaking', 'Melee_Blocking', 'Melee_2H_Idle', 'Ranged_Bow_Idle', 'Ranged_Bow_Aiming_Idle', 'Walking_Backwards', 'Walking_A', 'Melee_2H_Attack_Spinning', 'Ranged_Magic_Spellcasting', 'Ranged_Magic_Spellcasting_Long']);
@@ -2027,13 +2064,13 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
       gl.forEach(g => g.animations.forEach(c => { if (!RIG.clips[c.name]) RIG.clips[c.name] = c; }));
       const [ch, wp] = await Promise.all([import('./models/rig_chars.js'), import('./models/rig_weapons.js')]); RIG.chars = {}; RIG.w = {};
       await Promise.all([...Object.entries(ch.default).map(async ([k, v]) => { RIG.chars[k] = (await ld.parseAsync(fromB64(v), '')).scene; }), ...Object.entries(wp.default).map(async ([k, v]) => { RIG.w[k] = (await ld.parseAsync(fromB64(v), '')).scene; })]);
-      RIG.base = gl[0].scene; RIG.SkU = SkU; RIG.ready = true; upgradeHeroes();
-    } catch (e) { console.warn('rig load failed', e); }
+      RIG.base = gl[0].scene; RIG.SkU = SkU; RIG.ready = true; upgradeHeroes(); LDS.char = true; ldUpd();
+    } catch (e) { console.warn('rig load failed', e); LDS.char = true; ldUpd(); }
   })();
 
   /* ---------- loop ---------- */
   let fpsN = 0, fpsT = performance.now(); const fpsEl = $('#fps');
-  let OVR = null;
+  let OVR = null, POST = null;
   function loop() { if (OVR) { const d0 = Math.min(clock.getDelta(), .05); try { OVR(d0); } catch (e) { console.warn('overlay render', e); OVR = null; } return; }
     try { updEdge(clock.elapsedTime, .016); } catch (e) {}
     const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
@@ -2064,10 +2101,16 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
     const shk = SHK.a; SHK.a *= Math.exp(-7 * dt); if (shk > .01) { vP.copy(camera.position); camera.position.x += (R() - .5) * shk; camera.position.y += (R() - .5) * shk; camera.position.z += (R() - .5) * shk; }
     if (hiQ) { try { composer.render(); } catch (e) { if (gtao && gtao.enabled) { gtao.enabled = false; gtao = null; } else throw e; } } else renderer.render(scene, camera);
     if (shk > .01) camera.position.copy(vP);
+    if (POST) { try { POST(dt); } catch (e) { console.warn('post render', e); POST = null; } }
   }
-  setLoad('พร้อมแล้ว', 100);
+  LDS.t0 = performance.now(); LDS.snd = true; setLoad('กำลังโหลดตัวละคร…', 100);
   renderer.setAnimationLoop(loop);
-  setTimeout(() => { const ld = $('#ld'); ld.classList.add('done'); setTimeout(() => { ld.style.display = 'none'; }, 1000); }, 120);
+  $('#ldv').textContent = 'v' + APPV;
+  Promise.all(Object.keys(FXF).map(k => new Promise(res => { if (FXT[k]) return res(); const t = texL.load('fx/' + FXF[k][0] + '.webp', res, undefined, res); t.colorSpace = THREE.SRGBColorSpace; FXT[k] = t; }))).then(() => { LDS.fx = true; ldUpd(); });
+  setTimeout(() => { if (!LDS.fx) { LDS.fx = true; ldUpd(); } }, 15000);
+  ensureGame().then(() => import('./net.js?v=1208b')).catch(e => console.warn('preload', e)).then(() => { LDS.net = true; ldUpd(); });
+  const ldIv = setInterval(() => { if (LDS.ok) return clearInterval(ldIv); ldUpd(); }, 1000);
+  $('#ldok').addEventListener('click', () => { const ld = $('#ld'); ld.classList.add('done'); setTimeout(() => { ld.style.display = 'none'; }, 750); openHome(); });
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { controls.target.copy(VIEW.over.t); camera.position.setFromSphericalCoords(VIEW.over.r, VIEW.over.ph, VIEW.over.th).add(VIEW.over.t); }
   else flyTo(VIEW.over, 3.4);
 }
