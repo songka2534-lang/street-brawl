@@ -180,7 +180,7 @@ body.home .title,body.home .bar,body.home .boss,body.home .walkui,body.home #lab
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
   /* auto-update: when a newer version is deployed, reload once so the plain link always runs the latest build */
-  const APPV = '1209e';
+  const APPV = '1209f';
   try { if (/github\.io$/.test(location.hostname)) fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (!j || !j.v || j.v === APPV) return; const k = 'tv_rl_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); const u = new URL(location.href); u.searchParams.set('v', j.v); location.replace(u.toString()); }).catch(() => { }); } catch (e) { }
 
 {
@@ -1225,7 +1225,7 @@ void main(){ vec2 d = vUv - uC; vec2 da = vec2(d.x * uAsp, d.y); float r = lengt
     if (on) { WK.th = WK.thT = 0; hideHint(); showCap(matchMedia('(pointer:coarse)').matches ? 'จอยซ้ายเพื่อเดิน · บีบสองนิ้วเพื่อซูม' : 'WASD เดิน · ล้อเมาส์ซูม · Q / E หมุนกล้อง', 4200); }
   }
   function camFollow(x, y, z, dt, noLerp) { if (!noLerp) { WK.th = angLerp(WK.th, WK.thT, Math.min(1, dt * 6)); WK.zoom += (WK.zt - WK.zoom) * Math.min(1, dt * 6); }
-    controls.target.lerp(tmpV.set(x, y, z), Math.min(1, dt * 8)); camera.position.setFromSphericalCoords(lerp(32, 170, WK.zoom), lerp(.82, .42, WK.zoom), WK.th).add(controls.target); }
+    controls.target.lerp(tmpV.set(x, y, z), Math.min(1, dt * 8)); camera.position.setFromSphericalCoords(lerp(32, 170, WK.zoom), lerp(.82, .42, WK.zoom), WK.th).add(controls.target); camera.lookAt(controls.target); }
   function updWalk(dt) {
     let ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + jv.x, iz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + jv.y;
     const len = Math.hypot(ix, iz); let moving = false;
