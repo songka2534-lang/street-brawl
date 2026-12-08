@@ -154,7 +154,7 @@ body.ingame .joy{bottom:max(24px,calc(env(safe-area-inset-bottom) + 12px))!impor
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
   /* auto-update: when a newer version is deployed, reload once so the plain link always runs the latest build */
-  const APPV = '1208i';
+  const APPV = '1208j';
   try { if (/github\.io$/.test(location.hostname)) fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (!j || !j.v || j.v === APPV) return; const k = 'tv_rl_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); const u = new URL(location.href); u.searchParams.set('v', j.v); location.replace(u.toString()); }).catch(() => { }); } catch (e) { }
 
 {
@@ -1932,7 +1932,7 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
     if (GAME) return go();
     import('./game.js?v=' + APPV).then(m => { GAME = m.createGame({ THREE, scene, camera, fx: { fxRing, fxBall, fxArrow, fxDome, fxArc, xCross, impact3, boom, fireBoom, slam, spr, dust, burst, bigHit, fxHit, scorch, debris, magicCircle, flashLight, addShake, hitStop, shockwave },
       gy, free, slide, angLerp, waterY: WY, lanes: laneArr, FOUNT, towers: TWR, nexi: NXS, HD, HPMAX, MPMAX, MPCOST, RIG, makeRigHero, setClip, doCarry, SG, neutralM, std, mkBar, removeBar, popText,
-      keys, jv, WK, camFollow, now: () => clock.elapsedTime, wx: { get: () => wxMode, set: setWx, snd: () => wxSnd, setSnd: setWxSnd }, shop: () => SHOP, enter: enterGame, exit: exitGame, fxCast, fxStep, ultCinema, jungle: jungleApi, setDumHook: f => { DUMHOOK = f; } }); go(); }).catch(e => { console.error(e); showCap('โหลดโหมดเล่นเกมไม่สำเร็จ', 3000); });
+      keys, jv, WK, camFollow, now: () => clock.elapsedTime, wx: { get: () => wxMode, set: setWx, snd: () => wxSnd, setSnd: setWxSnd }, shop: () => SHOP, enter: enterGame, exit: exitGame, fxCast, fxStep, ultCinema, jungle: jungleApi, overlay: { set: f => { OVR = f; }, get renderer() { return renderer; } }, setDumHook: f => { DUMHOOK = f; } }); go(); }).catch(e => { console.error(e); showCap('โหลดโหมดเล่นเกมไม่สำเร็จ', 3000); });
   });
   if (/[?&]room=/.test(location.search)) setTimeout(() => $('#playBtn').click(), 1200);
   /* ---------- real rigged characters: KayKit mannequin + motion clips (CC0) ---------- */
@@ -2033,7 +2033,9 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
 
   /* ---------- loop ---------- */
   let fpsN = 0, fpsT = performance.now(); const fpsEl = $('#fps');
-  function loop() { try { updEdge(clock.elapsedTime, .016); } catch (e) {}
+  let OVR = null;
+  function loop() { if (OVR) { const d0 = Math.min(clock.getDelta(), .05); try { OVR(d0); } catch (e) { console.warn('overlay render', e); OVR = null; } return; }
+    try { updEdge(clock.elapsedTime, .016); } catch (e) {}
     const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
     TU.value = t; waterMat.uniforms.uTime.value = t;
     for (const s of spinners) { const u = s.userData; u.gem.rotation.y = t * .9 + u.ph; u.gem.position.y = 11.2 + Math.sin(t * 1.6 + u.ph) * .25; u.halo.position.y = u.gem.position.y; u.halo.rotation.z = t * .7; }
