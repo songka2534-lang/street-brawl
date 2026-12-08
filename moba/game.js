@@ -1,8 +1,8 @@
 import { ITEMS, SETS } from './shop.js';
 import { icon, SPELLS } from './icons.js?v=1208g';
 import { heroSelect } from './select.js?v=1209b';
-import { homeCSS, homeHTML, heroStage } from './home.js?v=1209h';
-import { createSfx } from './sfx.js?v=1209k';
+import { homeCSS, homeHTML, heroStage } from './home.js?v=1209l';
+import { createSfx } from './sfx.js?v=1209l';
 /* Thunder Valley MOBA — single-player combat slice: hero, minion waves, towers, nexus, gold, items */
 const CSS = `
 .gh{position:fixed;inset:0;pointer-events:none;z-index:7;font-family:inherit;color:#eef3ff}

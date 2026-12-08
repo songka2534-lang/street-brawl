@@ -4,6 +4,21 @@ export function createSfx(opts) {
   const getVol = opts.vol || (() => 80), getL = opts.listener || (() => null);
   let ctx = null, master = null, comp = null, verb = null, verbIn = null, nW = null, nP = null, nB = null, voices = 0, musicOn = false, musicG = null, musT = null, musStep = 0, musNext = 0;
   const last = {};
+  /* recorded samples (snd/*.mp3) used where they exist; the synth recipes stay as fallback and for whooshes */
+  const V = (b, n) => Array.from({ length: n }, (_, i) => b + '_' + (i + 1));
+  const SMP = {
+    explode: k => k >= 1.6 ? ['explode_1', 'boomBig_1'] : k >= .75 ? ['explode_3', 'explode_2', 'explode_1'] : V('fireHit', 3),
+    boom: k => SMP.explode(k), tower: () => ['boomBig_1'], thunder: k => k >= 1 ? ['thunder_1'] : V('zapHit', 3), zap: () => V('zapHit', 3),
+    quake: k => k >= 1.2 ? ['quake_1'] : ['quake_2', 'quake_3'], slam: () => ['quake_1', 'quake_2'], slash: () => V('slash', 4), stab: () => V('slash', 4),
+    clang: () => ['chop_1'], hitP: () => V('hit', 5), crit: () => V('heavyHit', 4), arrowHit: () => V('hit', 5), heal: () => V('heal', 3), shield: () => V('shield', 2),
+    magicHit: () => V('magicHit', 2), dash: () => V('dash', 2), charge: () => ['charge_1'], coin: () => V('coin', 2) };
+  const SGAIN = { explode: 1, boom: 1, tower: 1.1, thunder: .9, zap: .8, quake: 1, slam: 1, slash: .75, stab: .7, clang: .8, hitP: .7, crit: .9, arrowHit: .55, heal: .7, shield: .7, magicHit: .6, dash: .7, charge: .6, coin: .5 };
+  const LAYER = { clang: 1, tower: 1, explode: 1 };
+  const ALL = ['explode_1', 'explode_2', 'explode_3', 'boomBig_1', 'boomLow_1', ...V('fireHit', 3), 'thunder_1', ...V('zapHit', 3), 'quake_1', 'quake_2', 'quake_3', ...V('slash', 4), 'chop_1', ...V('hit', 5), ...V('heavyHit', 4), ...V('heal', 3), ...V('shield', 2), ...V('magicHit', 2), ...V('dash', 2), 'charge_1', ...V('coin', 2)];
+  const BUF = {}; let loading = false;
+  function loadSamples() { if (loading || !ctx) return; loading = true; const base = opts.base || new URL('./snd/', import.meta.url).href;
+    for (const n of ALL) fetch(base + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : null).then(ab => { if (!ab) return; return new Promise((res, rej) => { const pr = ctx.decodeAudioData(ab, res, rej); if (pr && pr.then) pr.then(res, rej); }); }).then(b => { if (b) BUF[n] = b; }).catch(() => { }); }
+  function playBuf(out, v, t, b, gain, rate) { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = gain; s.connect(g); g.connect(out); const gv = ctx.createGain(); gv.gain.value = gain * .5; g.connect(gv); gv.connect(v); s.start(t); }
   function mkNoise(kind) { const len = ctx.sampleRate * 2, b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0); let b0 = 0, b1 = 0, b2 = 0, lst = 0;
     for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1;
       if (kind === 'p') { b0 = .99765 * b0 + w * .099046; b1 = .963 * b1 + w * .2965164; b2 = .57 * b2 + w * 1.0526913; d[i] = (b0 + b1 + b2 + w * .1848) * .2; }
@@ -14,7 +29,7 @@ export function createSfx(opts) {
         comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 6; comp.attack.value = .003; comp.release.value = .2;
         master = ctx.createGain(); master.connect(comp); comp.connect(ctx.destination);
         verb = ctx.createConvolver(); verb.buffer = mkIR(2.2); verbIn = ctx.createGain(); verbIn.gain.value = .9; verbIn.connect(verb); const vo = ctx.createGain(); vo.gain.value = .55; verb.connect(vo); vo.connect(master);
-        nW = mkNoise('w'); nP = mkNoise('p'); nB = mkNoise('b'); }
+        nW = mkNoise('w'); nP = mkNoise('p'); nB = mkNoise('b'); loadSamples(); }
       if (ctx.state === 'suspended') ctx.resume(); applyVol(); if (musicOn && !musT) startMusic(); } catch (e) { } }
   ['pointerdown', 'touchend', 'keydown'].forEach(ev => addEventListener(ev, unlock, { passive: true }));
   function applyVol() { if (master) master.gain.value = Math.max(0, Math.min(1, getVol() / 100)) * .8; }
@@ -86,7 +101,12 @@ export function createSfx(opts) {
     const g = ctx.createGain(); g.gain.value = k;
     if (ctx.createStereoPanner && pan) { const pn = ctx.createStereoPanner(); pn.pan.value = pan; g.connect(pn); pn.connect(master); } else g.connect(master);
     const vs = ctx.createGain(); vs.gain.value = k * .8; vs.connect(verbIn);
-    try { R[name](g, vs, now + .005, size); } catch (e) { } setTimeout(() => { try { g.disconnect(); vs.disconnect(); } catch (e) { } }, 3200); }
+    let used = false; const route = SMP[name];
+    if (route) { const list = route(size).filter(n => BUF[n]); if (list.length) { const n = list[Math.floor(Math.random() * list.length)], big = name === 'explode' || name === 'boom' ? Math.min(1.25, .7 + size * .3) : 1;
+        try { playBuf(g, vs, now + .005, BUF[n], (SGAIN[name] || .8) * big, (name === 'explode' && size < .75 ? 1.05 : 1) * (.96 + Math.random() * .08)); used = true;
+          if (name === 'tower' && BUF.boomLow_1) playBuf(g, vs, now + .03, BUF.boomLow_1, .9, 1); } catch (e) { } } }
+    if (!used || LAYER[name]) try { if (used && name === 'explode') { hiss(g, now + .005, .6 + .4 * size, 'lowpass', 600, 90, .25, .5, .01, nB); tone(g, now + .005, 60, 28, .5, 'sine', .3, .005); }
+      else if (used && name === 'clang') ring(g, now + .005, [1850, 2930, 4410], .4, .03); else if (used && name === 'tower') R.rubble(g, vs, now + .2); else R[name](g, vs, now + .005, size); } catch (e) { } setTimeout(() => { try { g.disconnect(); vs.disconnect(); } catch (e) { } }, 3200); }
   /* menu music: soft pad + arpeggio, Am-F-C-G */
   const CH = [[220, 261.6, 329.6], [174.6, 220, 261.6], [130.8, 196, 261.6], [196, 246.9, 293.7]];
   function startMusic() { if (!ctx || musT) return; musicG = ctx.createGain(); musicG.gain.value = 0.0001; musicG.gain.exponentialRampToValueAtTime(.5, ctx.currentTime + 2.5);
@@ -97,5 +117,5 @@ export function createSfx(opts) {
         if (st === 0 || st === 4) tone(musicG, t, c[0] / 2, c[0] / 2, .9, 'sine', .12, .02);
         musStep++; musNext += .5; } }, 120); }
   function stopMusic() { if (!musT) return; clearInterval(musT); musT = null; const g = musicG; musicG = null; if (g && ctx) { try { g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setValueAtTime(Math.max(.0001, g.gain.value), ctx.currentTime); g.gain.exponentialRampToValueAtTime(.0001, ctx.currentTime + 1.2); } catch (e) { } setTimeout(() => { try { g.disconnect(); g._lp.disconnect(); g._ms.disconnect(); } catch (e) { } }, 1500); } }
-  return { play, unlock, applyVol, names: () => Object.keys(R), music(on) { musicOn = !!on; if (on) startMusic(); else stopMusic(); }, get ready() { return !!ctx; } };
+  return { play, unlock, applyVol, names: () => Object.keys(R), loaded: () => Object.keys(BUF).length, music(on) { musicOn = !!on; if (on) startMusic(); else stopMusic(); }, get ready() { return !!ctx; } };
 }

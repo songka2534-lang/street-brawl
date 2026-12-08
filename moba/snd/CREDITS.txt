@@ -1,0 +1,11 @@
+Asni Valley - sound credits
+
+CC0 1.0 (public domain), via "Combat Sound Effects Pack" (opengameart.org/node/195932):
+  Kenney - Impact Sounds, RPG Audio, Sci-fi Sounds (kenney.nl)
+  lentikula - Basic Spell Impacts (lentikula.itch.io)
+  and other CC0 creators listed in that pack
+Kenney - RPG Audio (kenney.nl/assets/rpg-audio), CC0 1.0
+
+CC-BY 4.0 (attribution required):
+  leohpaz - "8 Magic Attacks" free samples (opengameart.org/content/8-magic-attacks)
+  Files: explode_1, thunder_1, quake_1, dash_1, charge_1
