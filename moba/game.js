@@ -2,7 +2,7 @@ import { ITEMS, SETS } from './shop.js';
 import { icon, SPELLS } from './icons.js?v=1208g';
 import { heroSelect } from './select.js?v=1209b';
 import { homeCSS, homeHTML, heroStage } from './home.js?v=1209h';
-import { createSfx } from './sfx.js?v=1209i';
+import { createSfx } from './sfx.js?v=1209k';
 /* Thunder Valley MOBA — single-player combat slice: hero, minion waves, towers, nexus, gold, items */
 const CSS = `
 .gh{position:fixed;inset:0;pointer-events:none;z-index:7;font-family:inherit;color:#eef3ff}
@@ -83,6 +83,24 @@ export function createGame(A) {
   const { THREE, scene } = A;
   const safe = f => f && ((...a) => { if (!G.on || !P) return; try { f(...a); } catch (e) { console.warn('game fx', e); } });
   const fx = Object.assign({}, A.fx, { fxBall: (a, b, c, d, s, on) => A.fx.fxBall(a, b, c, d, s, safe(on)), fxArrow: (a, b, c, d, on, sc) => A.fx.fxArrow(a, b, c, d, safe(on), sc) });
+  /* sounds that follow the visual effects, so each skill sounds like what it shows */
+  { const warm = c => { if (typeof c !== 'string' || c[0] !== '#' || c.length < 7) return false; const r = parseInt(c.slice(1, 3), 16), g = parseInt(c.slice(3, 5), 16), b = parseInt(c.slice(5, 7), 16); return r > 200 && r - b > 90 && g < 200; };
+    const S = (name, p, vol, k) => { try { if (p && typeof p === 'object' && p.x !== undefined) SFX.play(name, p, vol, k); } catch (e) { } };
+    const wrap = (n, f) => { const o = fx[n]; if (typeof o !== 'function') return; fx[n] = (...a) => { f(...a); return o.apply(fx, a); }; };
+    wrap('fireBoom', (p, k) => S('explode', p, 1, 1 + (k || 1) * .7));
+    wrap('boom', (p, c, k) => S(warm(c) ? 'explode' : 'whoomp', p, warm(c) ? .9 : .7, Math.min(2, (k || 1) * .45)));
+    wrap('slam', (p, c, k) => S('quake', p, 1, Math.min(1.6, (k || 3) / 3)));
+    wrap('shockwave', p => S('whoomp', p, 1));
+    wrap('debris', p => S('rubble', p, .9));
+    wrap('bigHit', p => S('quake', p, .8, .7));
+    wrap('xCross', p => S('slash', p, .9));
+    wrap('impact3', (p, c, k) => S(c === '#ffffff' || c === '#9fe8ff' ? 'arrowHit' : 'magicHit', p, .8));
+    wrap('fxHit', (p, c, k) => S(warm(c) ? 'explode' : (k || 1) >= 1 ? 'clang' : 'stab', p, warm(c) ? .6 : .8, .4));
+    wrap('fxBall', (a, b, c) => S(warm(c) ? 'fireball' : 'magic', a, .8));
+    wrap('fxArrow', a => S('shot', a, .8));
+    wrap('fxDome', f => { try { S('shield', typeof f === 'function' ? f() : f, .9); } catch (e) { } });
+    wrap('spr', (n, p) => { if (/^explosion/.test(n)) S('explode', p, .7, .6); else if (/electric/.test(n)) S('thunder', p, .8, .8); else if (n === 'charge') S('charge', p, .8); else if (/magic_0/.test(n)) S('magicHit', p, .5); });
+    wrap('addShake', k => { if (k >= .6 && P) S('whoomp', P, Math.min(1, k)); }); }
   if (!document.getElementById('gameCss')) { const st = document.createElement('style'); st.id = 'gameCss'; st.textContent = CSS; document.head.appendChild(st); }
   const V3 = (x, y, z) => new THREE.Vector3(x, y, z), R = Math.random, rr = (a, b) => a + (b - a) * R();
   const G = { on: false, heroIdx: 0, T: 0 };
@@ -181,7 +199,7 @@ export function createGame(A) {
   const inFront = (C, r, ang) => units.filter(o => enemy(o, C.team) && hittable(o) && dist(C, o) < r + o.radius && Math.abs(((Math.atan2(o.x - C.x, o.z - C.z) - C.yaw) + Math.PI * 3) % (Math.PI * 2) - Math.PI) < ang);
   function behind(C, t) { if (t.yaw === undefined) return false; const a = Math.atan2(C.x - t.x, C.z - t.z); return Math.abs(((a - t.yaw) + Math.PI * 3) % (Math.PI * 2) - Math.PI) > 2.1; }
   function heroAttack(C, tgt) { bc({ t: 'a', u: C.id, tg: tgt && tgt.id ? tgt.id : 0, y: Math.round((C.yaw || 0) * 1000) / 1000 }); return heroAttack0(C, tgt); }
-  function heroAttack0(C, tgt) { SFX.play(C.kit === 'marksman' ? 'shot' : C.kit === 'mage' || C.kit === 'support' ? 'magic' : C.kit === 'tank' ? 'heavy' : 'swing', C); if (!tgt) { const rg = Math.max(C.range, 3); tgt = { x: C.x + Math.sin(C.yaw) * rg, z: C.z + Math.cos(C.yaw) * rg, y: C.y, radius: .3, alive: false, max: 1, hp: 0, bh: 3, kind: 'air' }; }
+  function heroAttack0(C, tgt) { if (!(BASE[C.kit] || {}).ranged) SFX.play(C.kit === 'tank' ? 'heavy' : C.kit === 'assassin' ? 'stab' : 'swing', C); if (!tgt) { const rg = Math.max(C.range, 3); tgt = { x: C.x + Math.sin(C.yaw) * rg, z: C.z + Math.cos(C.yaw) * rg, y: C.y, radius: .3, alive: false, max: 1, hp: 0, bh: 3, kind: 'air' }; }
     const per = 1 / C.as, kit = C.kit; C.cd = per; C.yaw = Math.atan2(tgt.x - C.x, tgt.z - C.z); C.atkN++; const yaw = C.yaw;
     if (COMBO[kit]) { const step = (C.combo = ((C.comboT || 0) > G.T - 2.2 ? (C.combo || 0) + 1 : 0) % 3); C.comboT = G.T; setAnim([COMBO[kit][step], Math.max(1, C.as * 1.15)], Math.min(.6, per * .9), C);
       const tp = () => pos(tgt, 1.6);
@@ -259,7 +277,7 @@ export function createGame(A) {
       C => { shieldU(C, 500 + .1 * C.max, 4); C.spdK = .25; C.spdEnd = G.T + 2; fx.fxDome(() => pos(C), '#ffe9a0', 3.2, 4); A.popText(C.x, C.y + 5.6, 'โล่ศักดิ์สิทธิ์', '#ffe9a0'); },
       C => { const c = pos(C); C.invulnUntil = G.T + 2; fx.magicCircle(() => c, { dur: 4, size: 14, col: '#ffd66a', i: 1.3, drawIn: .4, fadeOut: .4 }); fx.fxDome(() => c, '#ffe9a0', 7, 4);
         for (let n = 0; n < 8; n++) after(.5 + n * .5, () => { if (C.alive && dist(C, c) < 7) heal(C, C.max * .05); }); } ] };
-  const SKS = { tank: ['dash', 'shield', 'slam'], fighter: ['heavy', 'dash', 'slam'], assassin: ['dash', 'swing', 'zap'], mage: ['fire', 'fire', 'boom'], marksman: ['shot', 'dash', 'zap'], support: ['magic', 'shield', 'heal'] };
+  const SKS = { tank: ['dash', 'shield', 'charge'], fighter: ['heavy', 'dash', 'charge'], assassin: ['dash', 'slash', 'charge'], mage: ['fireCast', 'fireCast', 'meteor'], marksman: ['shot', 'dash', 'charge'], support: ['magic', 'shield', 'circle'] };
   for (const k in SK) SK[k] = SK[k].map((f, i) => C => { const r = f(C); if (r !== false) SFX.play((SKS[k] || [])[i] || 'magic', C); return r; });
   function burn(o, dps, src = P) { if (NC()) return; o.burn = { dps, end: G.T + 3, t: 0, src }; }
   function ray(C, yaw, len, f, col) { const dx = Math.sin(yaw), dz = Math.cos(yaw); let best = null, bt = len;
