@@ -22,7 +22,8 @@ body.hsel .title,body.hsel .bar,body.hsel .boss,body.hsel .walkui,body.hsel #lab
 .hs .hc span{position:absolute;left:6px;bottom:16px;font-weight:600;text-shadow:0 1px 3px #000}.hs .hc small{position:absolute;left:6px;bottom:3px;color:#b8c4e6;font-size:10px}
 .hs .hc.on{border:2px solid #ffd66a;box-shadow:0 0 14px rgba(255,190,80,.6)}
 .hs .nm{position:absolute;top:50px;text-align:center;pointer-events:none}
-.hs .nm div{font-size:24px;font-weight:700;color:#fff;letter-spacing:.02em}.hs .nm small{display:block;font-size:12px;color:#ffe6a0;text-shadow:0 1px 3px #000}
+.hs .nm div{font-size:24px;font-weight:700;color:#fff;letter-spacing:.02em}.hs .skn{display:flex;gap:6px;justify-content:center;margin-top:8px;pointer-events:auto}.skn button{display:flex;flex-direction:column;align-items:center;gap:2px;width:52px;padding:4px 0 3px;border-radius:10px;border:1.5px solid rgba(255,255,255,.18);background:rgba(10,16,40,.75);color:#dfe6f6;font:inherit;font-size:11px;cursor:pointer}.skn button.on{border-color:#f2c14e;box-shadow:0 0 0 1px #f2c14e;color:#ffe6a0}.skn i{width:18px;height:24px;border-radius:9px 9px 4px 4px;display:block}
+.nm small{display:block;font-size:12px;color:#ffe6a0;text-shadow:0 1px 3px #000}
 .hs .info{position:absolute;right:max(12px,env(safe-area-inset-right));top:54px;width:330px;max-height:calc(100% - 120px);overflow:auto;border-radius:13px;border:1px solid rgba(212,171,78,.6);background:linear-gradient(180deg,rgba(10,16,40,.9),rgba(10,16,40,.78));padding:10px 12px;box-sizing:border-box}
 .hs .st{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;margin-bottom:6px}
 .hs .st div{display:flex;align-items:center;gap:6px;font-size:10.5px;color:#cfd9f2}.hs .st span{width:46px}.hs .st i{flex:1;height:6px;border-radius:3px;background:#1a2550;overflow:hidden}.hs .st b{display:block;height:100%;background:linear-gradient(90deg,#ffd66a,#ff9a4a)}
@@ -111,7 +112,7 @@ export function heroSelect(A, o) {
   function setHero(i) { const chg = sel !== i || !setHero.done; sel = i; setHero.done = 1; const h = HD[i]; if (chg && o.onHero) try { o.onHero(i); } catch (e) { } if (!R3) return;
     if (H) { ped.remove(H.root); H = null; }
     if (!A.RIG.ready) { q('.ld').textContent = 'กำลังโหลดตัวละคร…'; return; } q('.ld').textContent = '';
-    try { H = A.makeRigHero(h.kit); H.cw = 0; H.idleS = A.RIG.clips && A.RIG.clips[SIDLE[h.kit]] ? SIDLE[h.kit] : H.idle; H.root.visible = true; H.root.position.set(0, 0, 0); ped.add(H.root); } catch (e) { console.warn(e); H = null; return; }
+    try { H = A.makeRigHero(h.kit); H.cw = 0; H.idleS = A.RIG.clips && A.RIG.clips[SIDLE[h.kit]] ? SIDLE[h.kit] : H.idle; H.root.visible = true; H.root.position.set(0, 0, 0); ped.add(H.root); if (A.applySkin) A.applySkin(H, o.skin ? o.skin(i) : 0); } catch (e) { console.warn(e); H = null; return; }
     rimL.color.set(h.c); intro = (INTRO[h.kit] || []).filter(n => A.RIG.clips && A.RIG.clips[n]); introI = 0; introT = 0; yaw = 0; flash = 1;
     if (intro.length) A.setClip(H, intro[0]); else A.setClip(H, H.idleS); }
   function tick(now, dtIn) { if (closed) return; if (!OV) raf = requestAnimationFrame(tick); const dt = dtIn !== undefined ? dtIn : Math.min(.05, (now - last) / 1000); last = now; if (!R3) return;
@@ -128,7 +129,8 @@ export function heroSelect(A, o) {
   const ic = n => `<i class="ic">${o.icon(n)}</i>`;
   function draw() { const h = HD[sel], sp = o.spells.find(s => s.id === spell) || o.spells[0];
     q('.list').innerHTML = HD.map((x, i) => `<button class="hc${i === sel ? ' on' : ''}" data-h="${i}"><div class="gl" style="background:radial-gradient(circle at 70% 30%,${x.c},transparent 70%)"></div><div class="em">${o.icon(x.sk[3][4] || x.kit + '3')}</div><span>${esc(x.n)}</span><small>${esc(x.r.split(' · ')[0])}</small></button>`).join('');
-    q('.nm').innerHTML = `<div style="text-shadow:0 0 16px ${h.c},0 2px 4px #000">${esc(h.n)}</div><small>${esc(h.r)}</small>`;
+    const skc = o.skin ? o.skin(sel) : 0, SKC = ['linear-gradient(#c8d4ea,#3f7fe0)', 'linear-gradient(#ffe08a,#c88a10)', 'linear-gradient(#7a5ab0,#7a2ee0)', 'linear-gradient(#ffffff,#8fd6ff)'];
+    q('.nm').innerHTML = `<div style="text-shadow:0 0 16px ${h.c},0 2px 4px #000">${esc(h.n)}</div><small>${esc(h.r)}</small>${A.SKINS && o.skin ? `<div class="skn">${A.SKINS.map((k, j) => `<button class="${j === skc ? 'on' : ''}" data-skn="${j}" title="${esc(k.n)}"><i style="background:${SKC[j]}"></i><span>${esc(k.n)}</span></button>`).join('')}</div>` : ''}`;
     q('.info').innerHTML = `<div class="st">${STATL.map((l, i) => `<div><span>${l}</span><i><b style="width:${Math.min(5, (h.st || [])[i] || 0) * 20}%"></b></i></div>`).join('')}</div>
       <div class="sk">${ic({ tank: 'tank2', fighter: 'fighter3', assassin: 'assa2', mage: 'mage1', marksman: 'atk:marksman', support: 'sup3' }[h.kit])}<div><b>พลังแฝง · ${esc(h.sk[0][1])}</b><p>${esc(h.sk[0][3])}</p></div></div>
       ${[1, 2, 3].map(k => `<div class="sk">${ic(h.sk[k][4] || h.kit + k)}<div><b>${k < 3 ? 'สกิล ' + k : 'อัลติ'} · ${esc(h.sk[k][1])}</b><em>${esc(h.sk[k][2])}</em><p>${esc(h.sk[k][3])}</p></div></div>`).join('')}
@@ -139,6 +141,7 @@ export function heroSelect(A, o) {
   function pop(html, bind) { const p = document.createElement('div'); p.className = 'pop'; p.innerHTML = `<div>${html}</div>`; el.appendChild(p); p.addEventListener('click', e => { if (e.target === p) p.remove(); else bind(e, p); }); }
   el.addEventListener('click', e => { const t = s => e.target.closest(s);
     const hb = t('[data-h]'); if (hb) { const i = +hb.dataset.h; if (i !== sel) { setHero(i); draw(); } else if (H) { introI = 0; introT = 0; flash = 1; if (intro.length) A.setClip(H, intro[0]); } return; }
+    const skb = t('[data-skn]'); if (skb) { const j = +skb.dataset.skn; o.onSkin && o.onSkin(sel, j); if (H && A.applySkin) { A.applySkin(H, j); flash = 1; } draw(); return; }
     if (t('[data-back]')) { close(); o.onBack && o.onBack(); return; }
     if (t('[data-go]')) { if (!A.RIG.ready) return; close(); o.onStart && o.onStart(sel, spell); return; }
     if (t('[data-spell]')) { pop(`<h3>สกิลชาเลนเจอร์</h3><div class="spg">${o.spells.map(s => `<button class="${s.id === spell ? 'on' : ''}" data-sp="${s.id}">${ic(s.id)}<span>${esc(s.n)} · ${s.cd} วิ<small>${esc(s.d)}</small></span></button>`).join('')}</div>`,

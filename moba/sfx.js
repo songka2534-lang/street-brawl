@@ -1,7 +1,8 @@
 /* Synthesized sound effects + menu music (WebAudio, no audio files).
    Layered noise/oscillator recipes with stereo panning, a shared reverb and a limiter. */
 export function createSfx(opts) {
-  const getVol = opts.vol || (() => 80), getL = opts.listener || (() => null);
+  const getVol = opts.vol || (() => 80), getL = opts.listener || (() => null), getLv = opts.lv || (() => ({ m: 100, s: 100, v: 100, a: 100 })); let busM = null, busA = null;
+  const lvOf = c => { const L = getLv() || {}; const v = L[c]; return v === undefined ? 1 : Math.max(0, Math.min(100, +v || 0)) / 100; };
   let ctx = null, master = null, comp = null, verb = null, verbIn = null, nW = null, nP = null, nB = null, voices = 0, musicOn = false, musicG = null, musT = null, musStep = 0, musNext = 0;
   const last = {}; let ambOn = false;
   /* recorded samples (snd/*.mp3) used where they exist; the synth recipes stay as fallback and for whooshes */
@@ -33,12 +34,12 @@ export function createSfx(opts) {
     for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); } return b; }
   function unlock() { try { if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ctx = new AC();
         comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 6; comp.attack.value = .003; comp.release.value = .2;
-        master = ctx.createGain(); master.connect(comp); comp.connect(ctx.destination);
+        master = ctx.createGain(); master.connect(comp); comp.connect(ctx.destination); busM = ctx.createGain(); busM.connect(master); busA = ctx.createGain(); busA.connect(master);
         verb = ctx.createConvolver(); verb.buffer = mkIR(2.2); verbIn = ctx.createGain(); verbIn.gain.value = .9; verbIn.connect(verb); const vo = ctx.createGain(); vo.gain.value = .55; verb.connect(vo); vo.connect(master);
         nW = mkNoise('w'); nP = mkNoise('p'); nB = mkNoise('b'); loadSamples(); }
       if (ctx.state === 'suspended') ctx.resume(); applyVol(); if (musicOn && !musT && !(mEl && !mEl.paused)) startMusic(); if (ambOn && !amb) ambient(true); } catch (e) { } }
   ['pointerdown', 'touchend', 'keydown'].forEach(ev => addEventListener(ev, unlock, { passive: true }));
-  function applyVol() { if (master) master.gain.value = Math.max(0, Math.min(1, getVol() / 100)) * .8; }
+  function applyVol() { if (master) master.gain.value = Math.max(0, Math.min(1, getVol() / 100)) * .8; if (busM) busM.gain.value = lvOf('m'); if (busA) busA.gain.value = lvOf('a'); }
   /* building blocks: out = destination node, t = start time */
   function env(g, t, a, peak, dur) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(.0002, peak), t + a); g.gain.exponentialRampToValueAtTime(.0001, t + dur); }
   function tone(out, t, f0, f1, dur, type = 'sine', peak = .3, a = .005) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); env(g, t, a, peak, dur); o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + .05); return o; }
@@ -95,13 +96,18 @@ export function createSfx(opts) {
     lvl: (o, v, t) => [523, 659, 784, 1046].forEach((f, i) => { tone(o, t + i * .08, f, f, .35, 'triangle', .12); tone(v, t + i * .08, f, f, .5, 'sine', .05); }),
     good: (o, v, t) => [523, 659, 784, 1046].forEach((f, i) => tone(o, t + i * .09, f, f, .4, 'square', .05)),
     bad: (o, v, t) => [440, 349, 294, 220].forEach((f, i) => tone(o, t + i * .11, f, f, .45, 'square', .05)),
+    ping: (o, v, t) => { tone(o, t, 1320, 1320, .12, 'sine', .16); tone(o, t + .11, 1760, 1760, .2, 'sine', .14); tone(v, t + .11, 1760, 1760, .3, 'sine', .06); },
+    emote: (o, v, t) => { tone(o, t, 520, 880, .12, 'sine', .14); tone(o, t + .06, 990, 1240, .1, 'triangle', .07); },
+    multi: (o, v, t, k = 1) => { const n = Math.max(2, Math.min(5, Math.round(k * 2))); tone(o, t, 70, 40, .6, 'sine', .32); hiss(o, t, .5, 'lowpass', 900, 120, .18, .6, .005, nB);
+      for (let i = 0; i < n; i++) { const f = [392, 494, 587, 698, 784][i]; tone(o, t + .08 + i * .09, f, f, .32, 'sawtooth', .05); tone(o, t + .08 + i * .09, f * 2, f * 2, .25, 'square', .02); }
+      const top = [784, 880, 988, 1175, 1319][n - 1]; tone(o, t + .1 + n * .09, top, top, .9, 'sawtooth', .06); tone(v, t + .1 + n * .09, top, top, 1.2, 'sine', .07); },
     first: (o, v, t) => { [392, 523, 659, 784].forEach((f, i) => tone(o, t + i * .07, f, f, .5, 'sawtooth', .045)); tone(o, t + .3, 1046, 1046, .8, 'square', .05); tone(v, t + .3, 1046, 1046, 1, 'sine', .05); },
     win: (o, v, t) => [523, 659, 784, 1046, 784, 1046, 1318].forEach((f, i) => { tone(o, t + i * .13, f, f, .5, 'square', .06); tone(v, t + i * .13, f, f, .6, 'sine', .03); }),
     lose: (o, v, t) => [392, 349, 311, 262, 196].forEach((f, i) => tone(o, t + i * .2, f, f, .6, 'triangle', .09)),
     click: (o, v, t) => tone(o, t, 900, 700, .04, 'triangle', .07) };
   const GAP = { vx: .22, farHit: .085, hitP: .045, hitM: .045, crit: .05, swing: .05, shot: .05, magic: .05, coin: .08, tick: .06, hurt: .12, explode: .07, boom: .07, clang: .05, slash: .05, stab: .04, arrowHit: .04, magicHit: .05, fireball: .06, burn: .3, rubble: .2, circle: .3, thunder: .08, quake: .1, whoomp: .08, charge: .3 };
   function play(name, p, vol = 1, size = 1, rate = 1) { if (!ctx || ctx.state !== 'running' || !(R[name] || SMP[name]) || getVol() <= 0) return; applyVol(); const now = ctx.currentTime;
-    if (last[name] && now - last[name] < (GAP[name] || (name.startsWith('vx_') ? .22 : .03))) return; let k = vol, pan = 0;
+    if (last[name] && now - last[name] < (GAP[name] || (name.startsWith('vx_') ? .22 : .03))) return; let k = vol * lvOf(name.startsWith('vx_') ? 'v' : name === 'farHit' ? 'a' : 's'), pan = 0; if (k <= .001) return;
     let lp = 0; if (p) { const L = getL(); if (L) { const dx = p.x - L.x, dz = p.z - L.z, d = Math.hypot(dx, dz), MX = 72; if (d > MX) return; k *= Math.max(.06, Math.pow(1 - d / MX, 1.6)); pan = Math.max(-.85, Math.min(.85, dx / 28)); if (d > 12) lp = 18000 * Math.pow(.08, (d - 12) / (MX - 12)); } }
     if (voices > 18) return; last[name] = now; voices++; setTimeout(() => voices--, 900);
     const g = ctx.createGain(); g.gain.value = k; let tail = g;
@@ -118,14 +124,14 @@ export function createSfx(opts) {
   const CH = [[220, 261.6, 329.6], [174.6, 220, 261.6], [130.8, 196, 261.6], [196, 246.9, 293.7]];
   let mEl = null, mSrc = null, mG = null, mFail = false, amb = null;
   function startFile() { if (mFail || !ctx) return false; try { if (!mEl) { mEl = new Audio(opts.music || new URL('./mus/lobby.mp3', import.meta.url).href); mEl.loop = true; mEl.preload = 'auto'; mEl.crossOrigin = 'anonymous'; mEl.addEventListener('error', () => { mFail = true; if (musicOn) { stopFile(); startMusic(); } });
-        mSrc = ctx.createMediaElementSource(mEl); mG = ctx.createGain(); mG.gain.value = .0001; mSrc.connect(mG); mG.connect(master); }
+        mSrc = ctx.createMediaElementSource(mEl); mG = ctx.createGain(); mG.gain.value = .0001; mSrc.connect(mG); mG.connect(busM || master); }
       const t = ctx.currentTime; mG.gain.cancelScheduledValues(t); mG.gain.setValueAtTime(Math.max(.0001, mG.gain.value), t); mG.gain.exponentialRampToValueAtTime(.55, t + 2); const pr = mEl.play(); if (pr && pr.catch) pr.catch(() => { }); return true; } catch (e) { mFail = true; return false; } }
   function stopFile() { if (!mEl || !mG || !ctx) return; const t = ctx.currentTime; mG.gain.cancelScheduledValues(t); mG.gain.setValueAtTime(Math.max(.0001, mG.gain.value), t); mG.gain.exponentialRampToValueAtTime(.0001, t + 1.4); setTimeout(() => { if (!musicOn && mEl) mEl.pause(); }, 1500); }
   function ambient(on) { if (!ctx) return; if (on && !amb) { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain(); s.buffer = nB; s.loop = true; f.type = 'lowpass'; f.frequency.value = 380; g.gain.value = .0001;
-      l.frequency.value = .07; lg.gain.value = .018; l.connect(lg); lg.connect(g.gain); s.connect(f); f.connect(g); g.connect(master); s.start(); l.start(); g.gain.setValueAtTime(.0001, ctx.currentTime); g.gain.linearRampToValueAtTime(.04, ctx.currentTime + 3); amb = { s, l, g }; }
+      l.frequency.value = .07; lg.gain.value = .018; l.connect(lg); lg.connect(g.gain); s.connect(f); f.connect(g); g.connect(busA || master); s.start(); l.start(); g.gain.setValueAtTime(.0001, ctx.currentTime); g.gain.linearRampToValueAtTime(.04, ctx.currentTime + 3); amb = { s, l, g }; }
     else if (!on && amb) { const a = amb; amb = null; try { a.g.gain.cancelScheduledValues(ctx.currentTime); a.g.gain.setValueAtTime(a.g.gain.value, ctx.currentTime); a.g.gain.linearRampToValueAtTime(0, ctx.currentTime + 1); setTimeout(() => { try { a.s.stop(); a.l.stop(); a.g.disconnect(); } catch (e) { } }, 1200); } catch (e) { } } }
   function startMusic() { if (!ctx || musT) return; if (startFile()) return; musicG = ctx.createGain(); musicG.gain.value = 0.0001; musicG.gain.exponentialRampToValueAtTime(.5, ctx.currentTime + 2.5);
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400; musicG.connect(lp); lp.connect(master); const ms = ctx.createGain(); ms.gain.value = .35; musicG.connect(ms); ms.connect(verbIn); musicG._lp = lp; musicG._ms = ms; musStep = 0; musNext = ctx.currentTime + .1;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400; musicG.connect(lp); lp.connect(busM || master); const ms = ctx.createGain(); ms.gain.value = .35; musicG.connect(ms); ms.connect(verbIn); musicG._lp = lp; musicG._ms = ms; musStep = 0; musNext = ctx.currentTime + .1;
     musT = setInterval(() => { if (!ctx) return; applyVol(); while (musNext < ctx.currentTime + .4) { const bar = Math.floor(musStep / 8) % 4, st = musStep % 8, c = CH[bar], t = musNext;
         if (st === 0) c.forEach(f => [-.6, .6].forEach(dt => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = dt * 10; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.022, t + .8); g.gain.setValueAtTime(.022, t + 3); g.gain.exponentialRampToValueAtTime(.0001, t + 4.2); o.connect(g); g.connect(musicG); o.start(t); o.stop(t + 4.3); }));
         const ar = [c[0] * 2, c[1] * 2, c[2] * 2, c[1] * 2, c[0] * 4, c[2] * 2, c[1] * 2, c[2] * 2][st]; tone(musicG, t, ar, ar, .45, 'triangle', .05, .01);

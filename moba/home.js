@@ -25,6 +25,7 @@ const CSS = `
 .hm .mode{display:flex;align-items:center;gap:12px;width:100%;margin-bottom:9px;padding:11px 12px;border-radius:12px;border:1px solid rgba(160,180,255,.35);background:linear-gradient(160deg,rgba(26,37,80,.95),rgba(12,21,48,.95));text-align:left;color:#eef3ff;font:inherit;cursor:pointer}
 .hm .mode .mi{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center}.hm .mode .mi svg{width:26px;height:26px}
 .hm .mode b{display:block;font-size:16px}.hm .mode small{color:#b8c4e6;font-size:12px}
+.gms{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 9px}.gms button{display:block;text-align:left;padding:7px 9px;border-radius:11px;border:1px solid rgba(160,180,255,.3);background:rgba(12,21,48,.85);color:#dfe6f6;font:inherit;cursor:pointer}.gms button.on{border:2px solid #f2c14e;background:linear-gradient(160deg,rgba(80,58,14,.95),rgba(40,28,8,.95));color:#fff3d1}.gms b{display:block;font-size:13px}.gms small{display:block;font-size:10.5px;color:#b8c4e6;margin-top:1px}.gms button.on small{color:#f3dcb0}
 .hm .mode.gold{border:2px solid #ffd66a;background:linear-gradient(160deg,#5a3d10,#2a1c08)}.hm .mode.gold b{color:#ffe6a0}
 .hm .jmi{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center}.hm .jmi svg{width:26px;height:26px}.hm .jn b{display:block;font-size:16px}.hm .jn small{color:#b8c4e6;font-size:12px}
 .hm .jn{padding:11px 12px;border-radius:12px;border:1px solid rgba(160,180,255,.35);background:linear-gradient(160deg,rgba(26,37,80,.95),rgba(12,21,48,.95))}
@@ -89,6 +90,7 @@ export function homeHTML(o) {
     pnl = `<div class="pnl gl"><h3>ตั้งค่า <span>บันทึกในเครื่องอัตโนมัติ</span></h3>
       <div class="grp"><span>กราฟิก</span>${S.QN.map((n, i) => seg('gfx', i, n, S.gfx === i)).join('')}<small style="color:#9fb0d6;font-size:12px">มือถือแนะนำ ประหยัด</small></div>
       <div class="grp"><span>เสียงรวม</span><input type="range" min="0" max="100" step="1" value="${S.vol}" data-vol><b data-volv style="min-width:30px">${S.vol}</b></div>
+      ${[['m', 'เพลงล็อบบี้'], ['s', 'เสียงเอฟเฟกต์'], ['v', 'เสียงร้องฮีโร่'], ['a', 'เสียงบรรยากาศ']].map(([k, t]) => `<div class="grp"><span>${t}</span><input type="range" min="0" max="100" step="1" value="${S.vols ? S.vols[k] : 100}" data-vk="${k}"><b data-vkv="${k}" style="min-width:30px">${S.vols ? S.vols[k] : 100}</b></div>`).join('')}
       <div class="grp"><span>เสียงฝน</span>${seg('rain', 1, 'เปิด', S.rain)}${seg('rain', 0, 'ปิด', !S.rain)}</div>
       <div class="grp"><span>ป้ายชื่อ</span>${seg('lbl', 1, 'เปิด', S.lbl)}${seg('lbl', 0, 'ปิด', !S.lbl)}</div>
       <div class="grp"><span>ตัวเลขดาเมจ</span>${seg('pop', 1, 'เปิด', S.pop)}${seg('pop', 0, 'ปิด', !S.pop)}</div>
@@ -118,8 +120,9 @@ export function homeHTML(o) {
   <div class="hinfo"><div class="hn">${esc(h.n)}<small>${esc(h.r)}</small></div>
     <div class="hsw"><button class="chip gl" data-pnl="heroes"><span class="dot" style="background:#2a3a7a">${ic('hero')}</span>เปลี่ยนฮีโร่</button><button class="chip gl" data-pnl="spell"><span class="dot">${o.icon(sp.id)}</span>${esc(sp.n)}</button></div></div>
   <div class="play gl"><h2>เริ่มเกม</h2>
-    <button class="mode gold" data-m="bot"><span class="mi" style="background:#8a5a1a">${ic('sw', '#fff3d1')}</span><span><b>เล่นกับบอท</b><small>5 ต่อ 5 · เลือกความยากบอท 3 ระดับ</small></span></button>
-    <button class="mode" data-m="host"><span class="mi" style="background:#1f3f7a">${ic('net', '#bfe0ff')}</span><span><b>${o.busy === 'host' ? 'กำลังสร้างห้อง…' : 'สร้างห้องออนไลน์'}</b><small>ได้รหัส 5 ตัว ส่งให้เพื่อน · สูงสุด 10 คน</small></span></button>
+    <div class="gms">${[[5, '5 ต่อ 5 · 3 เลน', 'เกมเต็ม 15–20 นาที'], [3, '3 ต่อ 3 · 1 เลน', 'เล่นสั้น 8–10 นาที · ทอง/XP ×1.5']].map(([v, t, d]) => `<button class="${(o.gm || 5) === v ? 'on' : ''}" data-gm="${v}"><b>${t}</b><small>${d}</small></button>`).join('')}</div>
+    <button class="mode gold" data-m="bot"><span class="mi" style="background:#8a5a1a">${ic('sw', '#fff3d1')}</span><span><b>เล่นกับบอท</b><small>${(o.gm || 5) === 3 ? '3 ต่อ 3' : '5 ต่อ 5'} · เลือกความยากบอท 3 ระดับ</small></span></button>
+    <button class="mode" data-m="host"><span class="mi" style="background:#1f3f7a">${ic('net', '#bfe0ff')}</span><span><b>${o.busy === 'host' ? 'กำลังสร้างห้อง…' : 'สร้างห้องออนไลน์'}</b><small>ได้รหัส 5 ตัว ส่งให้เพื่อน · สูงสุด ${(o.gm || 5) === 3 ? 6 : 10} คน</small></span></button>
     <div class="jn"><div style="display:flex;gap:12px;align-items:center"><span class="mi jmi" style="background:#2c5a3a">${ic('key', '#c8f5d2')}</span><span><b>เข้าห้องด้วยรหัส</b><small>กรอกรหัสที่เพื่อนส่งมา</small></span></div>
       <div class="jr"><input data-code maxlength="5" placeholder="รหัส 5 ตัว" value="${esc(o.code)}" autocapitalize="characters" autocomplete="off" spellcheck="false"><button data-join>${o.busy === 'join' ? '…' : 'เข้าห้อง'}</button></div></div>
     ${o.err ? `<p class="err">${esc(o.err)}</p>` : ''}</div>
@@ -142,9 +145,10 @@ export function heroStage(A) {
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(.7, 1.9, 14, 40, 1, true), add(new THREE.MeshBasicMaterial({ color: '#fff3d0', opacity: .07, side: THREE.DoubleSide }))); beam.position.y = 7; ped.add(beam);
   const INTRO = { tank: ['Spawn_Ground', 'Melee_2H_Attack_Slice'], fighter: ['Spawn_Ground', 'Melee_2H_Attack_Spinning'], assassin: ['Spawn_Ground', 'Melee_Dualwield_Attack_Slice'], mage: ['Spawn_Ground', 'Ranged_Magic_Summon'], marksman: ['Spawn_Ground', 'Ranged_Bow_Release'], support: ['Spawn_Ground', 'Ranged_Magic_Raise'] };
   const SIDLE = { tank: 'Melee_2H_Idle', fighter: 'Melee_2H_Idle', assassin: 'Idle_B', mage: 'Idle_A', marksman: 'Ranged_Bow_Idle', support: 'Idle_A' };
+  let skn = 0;
   function build() { if (H) { ped.remove(H.root); H = null; } if (!kit || !A.RIG.ready) return;
     try { H = A.makeRigHero(kit); H.root.visible = true; H.root.position.set(0, 0, 0); H.root.rotation.set(0, 0, 0); ped.add(H.root); } catch (e) { console.warn('home hero', e); H = null; return; }
-    rim.color.set(col); intro = (INTRO[kit] || []).filter(n => A.RIG.clips[n]); ii = 0; it = 0; flash = 1; H.idleS = A.RIG.clips[SIDLE[kit]] ? SIDLE[kit] : H.idle; A.setClip(H, intro.length ? intro[0] : H.idleS); }
+    rim.color.set(col); intro = (INTRO[kit] || []).filter(n => A.RIG.clips[n]); ii = 0; it = 0; flash = 1; H.idleS = A.RIG.clips[SIDLE[kit]] ? SIDLE[kit] : H.idle; A.setClip(H, intro.length ? intro[0] : H.idleS); if (A.applySkin) A.applySkin(H, skn); }
   function post(dt) { if (!el || !document.body.contains(el)) return; const r = el.getBoundingClientRect(); if (r.width < 20 || r.height < 20) return;
     t += dt; if (!H && kit && A.RIG.ready) build();
     if (H) { if (ii < intro.length) { it += dt; const c = A.RIG.clips[intro[ii]]; if (it >= (c ? c.duration : 1) - .05) { ii++; it = 0; A.setClip(H, ii < intro.length ? intro[ii] : H.idleS); } } H.mixer.update(dt); if (H.carry) try { A.doCarry(H, 0, dt); } catch (e) { } }
@@ -161,6 +165,6 @@ export function heroStage(A) {
   return {
     attach(node) { if (el === node) return; if (el) { el.removeEventListener('pointerdown', pd); el.removeEventListener('pointermove', pm); el.removeEventListener('pointerup', pu); el.removeEventListener('pointercancel', pu); }
       el = node; if (!el) return; el.addEventListener('pointerdown', pd); el.addEventListener('pointermove', pm); el.addEventListener('pointerup', pu); el.addEventListener('pointercancel', pu); A.home.post(post); },
-    hero(k, c) { if (k === kit && H) return; kit = k; col = c || col; build(); },
+    hero(k, c, sk = 0) { if (k === kit && H) { if (A.applySkin) A.applySkin(H, sk); skn = sk; return; } kit = k; col = c || col; skn = sk; build(); },
     close() { el = null; A.home.post(null); if (H) { ped.remove(H.root); H = null; } kit = null; } };
 }
