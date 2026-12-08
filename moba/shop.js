@@ -60,7 +60,14 @@ export const SETS = [
   ['รองเท้าเงา', 'ดาบล่าเงา', 'ดาบราชันย์', 'หอกทะลวงเกราะ', 'ดาบดูดเลือด', 'หมวกศักดิ์สิทธิ์'],
   ['รองเท้านักเวท', 'มงกุฎปราชญ์', 'หน้ากากเพลิงนรก', 'ลูกแก้วทะลวงจิต', 'คทาน้ำแข็ง', 'นาฬิกาทรายกาลเวลา'],
   ['รองเท้าลม', 'ธนูสายฟ้า', 'ดาบราชันย์', 'หอกทะลวงเกราะ', 'ดาบดูดเลือด', 'โล่ราชสีห์'],
-  ['รองเท้าผู้พิทักษ์', 'ระฆังผู้พิทักษ์', 'ม้วนคำอธิษฐาน', 'ลูกแก้วเยียวยา', 'ธงแห่งรุ่งอรุณ', 'หมวกศักดิ์สิทธิ์']];
+  ['รองเท้าผู้พิทักษ์', 'ระฆังผู้พิทักษ์', 'ม้วนคำอธิษฐาน', 'ลูกแก้วเยียวยา', 'ธงแห่งรุ่งอรุณ', 'หมวกศักดิ์สิทธิ์'],
+  ['รองเท้านักรบ', 'เกราะหนาม', 'โล่ราชสีห์', 'หัวใจยักษ์', 'เกราะน้ำแข็ง', 'หมวกศักดิ์สิทธิ์'],
+  ['รองเท้านักเวท', 'หน้ากากเพลิงนรก', 'มงกุฎปราชญ์', 'คทาน้ำแข็ง', 'ลูกแก้วทะลวงจิต', 'นาฬิกาทรายกาลเวลา'],
+  ['รองเท้าเงา', 'ดาบล่าเงา', 'หอกทะลวงเกราะ', 'ดาบราชันย์', 'ดาบดูดเลือด', 'หมวกศักดิ์สิทธิ์'],
+  ['รองเท้าลม', 'ธนูสายฟ้า', 'หอกทะลวงเกราะ', 'ดาบราชันย์', 'ดาบดูดเลือด', 'โล่ราชสีห์'],
+  ['รองเท้านักรบ', 'หัวใจยักษ์', 'เกราะน้ำแข็ง', 'เกราะหนาม', 'หมวกศักดิ์สิทธิ์', 'โล่ราชสีห์'],
+  ['รองเท้าเงา', 'ดาบดูดเลือด', 'ดาบล่าเงา', 'หอกทะลวงเกราะ', 'ดาบราชันย์', 'หมวกศักดิ์สิทธิ์'],
+  ['รองเท้านักรบ', 'ค้อนยักษ์ทลาย', 'ดาบดูดเลือด', 'เกราะน้ำแข็ง', 'หอกทะลวงเกราะ', 'หัวใจยักษ์']];
 
 /* ---------- icons: object with light and shadow, glow by line, frame by tier ---------- */
 const P = {
@@ -238,7 +245,7 @@ export function createShop(opt = {}) {
   function cell(it, rank) { const c = check(it), own = S.inv.filter(x => x.n === it.n).length;
     return `<button class="sit${S.sel === it ? ' on' : ''}${c.p.cost > S.gold ? ' poor' : ''}" data-it="${it.id}">${rank ? `<span class="rk">${rank}</span>` : ''}${own ? `<span class="own">มี${own > 1 ? ' ×' + own : ''}</span>` : ''}${iconSVG(it, 52)}<span class="nm">${esc(it.n)}</span><span class="pr"><i class="coin s"></i>${c.p.cost}</span></button>`; }
   function renderGrid() {
-    if (S.cat === 'rec') { gridE.innerHTML = `<h3>ชุดแนะนำของ ${esc(opt.heroNames ? opt.heroNames[S.hero] : 'ฮีโร่')} · ซื้อเรียงจาก 1 ถึง 6</h3>` + SETS[S.hero].map((n, i) => cell(BY[n], i + 1)).join(''); return; }
+    if (S.cat === 'rec') { gridE.innerHTML = `<h3>ชุดแนะนำของ ${esc(opt.heroNames ? opt.heroNames[S.hero] : 'ฮีโร่')} · ซื้อเรียงจาก 1 ถึง 6</h3>` + (SETS[S.hero] || SETS[0]).map((n, i) => cell(BY[n], i + 1)).join(''); return; }
     const list = ITEMS.filter(it => S.cat === 'all' || it.cat === S.cat);
     gridE.innerHTML = [0, 1, 2].map(t => { const l = list.filter(it => it.tier === t); return l.length ? `<h3>${TIER[t]}</h3>` + l.map(it => cell(it)).join('') : ''; }).join(''); }
   function renderDetail() { const it = S.sel; if (!it) { dtE.innerHTML = '<p class="sbp">แตะไอเทมเพื่อดูรายละเอียด</p>'; return; }
@@ -269,7 +276,7 @@ export function createShop(opt = {}) {
   qb.addEventListener('click', () => { const it = ITEMS[+qb.dataset.it]; if (it && !buy(it)) { renderQB(); qb.animate([{ transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'none' }], 200); } });
   let gShown = -1, qSig = '', aSig = '';
   const api = { el: root, qb, S, ITEMS, buy, sell,
-    open() { S.open = true; root.classList.add('on'); if (!S.sel) S.sel = BY[SETS[S.hero][0]]; render(); },
+    open() { S.open = true; root.classList.add('on'); if (!S.sel) S.sel = BY[(SETS[S.hero] || SETS[0])[0]]; render(); },
     close() { S.open = false; root.classList.remove('on'); dtE.classList.remove('mob'); opt.onClose && opt.onClose(); },
     toggle() { S.open ? api.close() : api.open(); },
     setHero(i) { S.hero = i; S.sel = null; render(); },

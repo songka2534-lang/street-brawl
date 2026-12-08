@@ -180,7 +180,7 @@ body.home .title,body.home .bar,body.home .boss,body.home .walkui,body.home #lab
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
   /* auto-update: when a newer version is deployed, reload once so the plain link always runs the latest build */
-  const APPV = '1209z';
+  const APPV = '1210a';
   try { if (/github\.io$/.test(location.hostname)) fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (!j || !j.v || j.v === APPV) return; const k = 'tv_rl_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); const u = new URL(location.href); u.searchParams.set('v', j.v); location.replace(u.toString()); }).catch(() => { }); } catch (e) { }
 
 {
@@ -1529,7 +1529,7 @@ void main(){ vec2 d = vUv - uC; vec2 da = vec2(d.x * uAsp, d.y); float r = lengt
   /* ---------- shop: 46 items, gold, quick buy (shop.js) ---------- */
   let SHOP = null; const shopHud = document.createElement('div'); shopHud.className = 'shud'; shopHud.hidden = true;
   shopHud.innerHTML = '<button class="sbtn" id="shopBtn" aria-label="เปิดร้านค้า"><i class="coin"></i><span>ร้านค้า</span><b id="shopG">300</b></button>'; document.body.appendChild(shopHud);
-  import('./shop.js').then(m => { SHOP = m.createShop({ heroNames: HD.map(h => h.n), gold: 300 }); shopHud.appendChild(SHOP.qb); $('#shopBtn').addEventListener('click', () => SHOP.toggle()); })
+  import('./shop.js?v=1210a').then(m => { SHOP = m.createShop({ heroNames: HD.map(h => h.n), gold: 300 }); shopHud.appendChild(SHOP.qb); $('#shopBtn').addEventListener('click', () => SHOP.toggle()); })
     .catch(e => console.warn('shop failed to load', e));
   function updShop(dt) { const want = walking || heroIdx >= 0 || GAMEON; shopHud.hidden = !want || !SHOP; if (!SHOP) return;
     if (!want && SHOP.S.open) SHOP.close(); const h = GAMEON && GAME ? GAME.heroIdx : walking ? 0 : Math.max(0, heroIdx); if (SHOP.S.hero !== h) SHOP.setHero(h);

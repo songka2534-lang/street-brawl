@@ -1,4 +1,4 @@
-import { ITEMS, SETS } from './shop.js';
+import { ITEMS, SETS } from './shop.js?v=1210a';
 import { icon, SPELLS } from './icons.js?v=1209x';
 import { heroSelect } from './select.js?v=1209y';
 import { homeCSS, homeHTML, heroStage } from './home.js?v=1209y';
