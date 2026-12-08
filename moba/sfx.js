@@ -1,7 +1,7 @@
 /* Synthesized sound effects + menu music (WebAudio, no audio files).
    Layered noise/oscillator recipes with stereo panning, a shared reverb and a limiter. */
 export function createSfx(opts) {
-  const getVol = opts.vol || (() => 80), getL = opts.listener || (() => null), getLv = opts.lv || (() => ({ m: 100, s: 100, v: 100, a: 100 })); let busM = null, busA = null;
+  const getVol = opts.vol || (() => 80), getL = opts.listener || (() => null), getLv = opts.lv || (() => ({ m: 100, s: 100, v: 100, a: 100 })); let busM = null, busA = null, verbB = null, verbBIn = null;
   const lvOf = c => { const L = getLv() || {}; const v = L[c]; return v === undefined ? 1 : Math.max(0, Math.min(100, +v || 0)) / 100; };
   let ctx = null, master = null, comp = null, verb = null, verbIn = null, nW = null, nP = null, nB = null, voices = 0, musicOn = false, musicG = null, musT = null, musStep = 0, musNext = 0;
   const last = {}; let ambOn = false;
@@ -15,6 +15,15 @@ export function createSfx(opts) {
     magicHit: () => V('magicHit', 2), dash: () => V('dash', 2), charge: () => ['charge_1'], coin: () => V('coin', 2), farHit: () => [...V('hit', 5), ...V('slash', 4), 'chop_1'] };
   const SGAIN = { explode: 1, boom: 1, tower: 1.1, thunder: .9, zap: .8, quake: 1, slam: 1, slash: .75, stab: .7, clang: .8, hitP: .7, crit: .9, arrowHit: .55, heal: .7, shield: .7, magicHit: .6, dash: .7, charge: .6, coin: .5, farHit: .4 };
   const LAYER = { clang: 1, tower: 1, explode: 1 };
+  /* film-style layers on top of every sample: sub-bass drop, body, transient crack and a long dark hall tail for big hits; air whooshes for swings */
+  const CINE = { explode: 2, boom: 2, tower: 2.4, quake: 2.2, slam: 2, meteor: 2.2, thunder: 2, charge: 1.2, heavy: 1, crit: 1.1, clang: .8, whoomp: 1.3, fireCast: .6, magicHit: .6, hitP: .45, arrowHit: .35, stab: .5, death: 1, shield: .5 };
+  const WHOOSH = { dash: 1, swing: .8, slash: .8, heavy: .9, whoomp: 1.2, shot: .5 };
+  function cine(g, t, lvl, size) { const L = lvl * Math.min(1.5, .7 + size * .3);
+    tone(g, t, 110, 30, .3 + .28 * L, 'sine', Math.min(.55, .3 * L), .004);
+    hiss(g, t, .25 + .3 * L, 'lowpass', 1400, 110, Math.min(.35, .16 * L), .7, .003, nB);
+    hiss(g, t, .035, 'highpass', 3200, 2600, .22 * Math.min(1.2, L), .8, .001);
+    if (L >= 1 && verbBIn) { const tg = ctx.createGain(); tg.gain.value = g.gain.value; tg.connect(verbBIn); hiss(tg, t + .02, .9 + .7 * L, 'lowpass', 320, 70, Math.min(.3, .1 * L), .6, .02, nB); tone(tg, t, 60, 34, 1 + .5 * L, 'sine', Math.min(.35, .14 * L), .01); setTimeout(() => { try { tg.disconnect(); } catch (e) { } }, 4000); } }
+  function whoosh(g, t, k) { const d = .18 + .14 * k; hiss(g, t, d, 'bandpass', 500, 2600, .16 * k, 2.2, .04); hiss(g, t + d * .35, d * .8, 'bandpass', 2200, 700, .1 * k, 2, .02); }
   const ALL = ['explode_1', 'explode_2', 'explode_3', 'boomBig_1', 'boomLow_1', ...V('fireHit', 3), 'thunder_1', ...V('zapHit', 3), 'quake_1', 'quake_2', 'quake_3', ...V('slash', 4), 'chop_1', ...V('hit', 5), ...V('heavyHit', 4), ...V('heal', 3), ...V('shield', 2), ...V('magicHit', 2), ...V('dash', 2), 'charge_1', ...V('coin', 2)];
   const VOXN = { tank: { eff: 6, hurt: 4, die: 3 }, fighter: { eff: 3, hurt: 5, die: 3 }, marksman: { eff: 5, hurt: 4, die: 3 }, f: { eff: 8, hurt: 8, die: 4 }, m: { hurt: 6 } };
   const VRATE = { tank: .9, fighter: .97, marksman: 1.04, assassin: 1, mage: 1.07, support: 1.13 }, FEMK = { assassin: 1, mage: 1, support: 1 };
@@ -34,7 +43,8 @@ export function createSfx(opts) {
     for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); } return b; }
   function unlock() { try { if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ctx = new AC();
         comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 6; comp.attack.value = .003; comp.release.value = .2;
-        master = ctx.createGain(); master.connect(comp); comp.connect(ctx.destination); busM = ctx.createGain(); busM.connect(master); busA = ctx.createGain(); busA.connect(master);
+        master = ctx.createGain(); const sat = ctx.createWaveShaper(), cv = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; cv[i] = Math.tanh(x * 1.6) / Math.tanh(1.6); } sat.curve = cv; sat.oversample = '2x'; master.connect(sat); sat.connect(comp); comp.connect(ctx.destination); busM = ctx.createGain(); busM.connect(master); busA = ctx.createGain(); busA.connect(master);
+        verbB = ctx.createConvolver(); verbB.buffer = mkIR(3.6); verbBIn = ctx.createGain(); verbBIn.gain.value = 1; const vbl = ctx.createBiquadFilter(); vbl.type = 'lowpass'; vbl.frequency.value = 900; verbBIn.connect(verbB); verbB.connect(vbl); const vbo = ctx.createGain(); vbo.gain.value = .7; vbl.connect(vbo); vbo.connect(master);
         verb = ctx.createConvolver(); verb.buffer = mkIR(2.2); verbIn = ctx.createGain(); verbIn.gain.value = .9; verbIn.connect(verb); const vo = ctx.createGain(); vo.gain.value = .55; verb.connect(vo); vo.connect(master);
         nW = mkNoise('w'); nP = mkNoise('p'); nB = mkNoise('b'); loadSamples(); }
       if (ctx.state === 'suspended') ctx.resume(); applyVol(); if (musicOn && !musT && !(mEl && !mEl.paused)) startMusic(); if (ambOn && !amb) ambient(true); } catch (e) { } }
@@ -119,7 +129,8 @@ export function createSfx(opts) {
         try { playBuf(g, vs, now + .005, BUF[n], (SGAIN[name] || .8) * big, (name === 'explode' && size < .75 ? 1.05 : 1) * rate * (.96 + Math.random() * .08)); used = true;
           if (name === 'tower' && BUF.boomLow_1) playBuf(g, vs, now + .03, BUF.boomLow_1, .9, 1); } catch (e) { } } }
     if (!used && !R[name]) return; if (!used || LAYER[name]) try { if (used && name === 'explode') { hiss(g, now + .005, .6 + .4 * size, 'lowpass', 600, 90, .25, .5, .01, nB); tone(g, now + .005, 60, 28, .5, 'sine', .3, .005); }
-      else if (used && name === 'clang') ring(g, now + .005, [1850, 2930, 4410], .4, .03); else if (used && name === 'tower') R.rubble(g, vs, now + .2); else R[name](g, vs, now + .005, size); } catch (e) { } setTimeout(() => { try { g.disconnect(); vs.disconnect(); } catch (e) { } }, 3200); }
+      else if (used && name === 'clang') ring(g, now + .005, [1850, 2930, 4410], .4, .03); else if (used && name === 'tower') R.rubble(g, vs, now + .2); else R[name](g, vs, now + .005, size); } catch (e) { }
+    try { if (CINE[name]) cine(g, now + .005, CINE[name], size); if (WHOOSH[name]) whoosh(g, now, WHOOSH[name]); } catch (e) { } setTimeout(() => { try { g.disconnect(); vs.disconnect(); } catch (e) { } }, 3200); }
   /* menu music: soft pad + arpeggio, Am-F-C-G */
   const CH = [[220, 261.6, 329.6], [174.6, 220, 261.6], [130.8, 196, 261.6], [196, 246.9, 293.7]];
   let mEl = null, mSrc = null, mG = null, mFail = false, amb = null;

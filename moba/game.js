@@ -2,7 +2,7 @@ import { ITEMS, SETS } from './shop.js';
 import { icon, SPELLS } from './icons.js?v=1209u';
 import { heroSelect } from './select.js?v=1209u';
 import { homeCSS, homeHTML, heroStage } from './home.js?v=1209s';
-import { createSfx } from './sfx.js?v=1209s';
+import { createSfx } from './sfx.js?v=1209v';
 /* Thunder Valley MOBA — single-player combat slice: hero, minion waves, towers, nexus, gold, items */
 const CSS = `
 .gh{position:fixed;inset:0;pointer-events:none;z-index:7;font-family:inherit;color:#eef3ff}
@@ -75,12 +75,12 @@ const CSS = `
 .gmk.foe{border-color:#c8433a;background:linear-gradient(90deg,rgba(52,10,16,.93),rgba(24,8,12,.86));box-shadow:0 0 24px rgba(255,60,60,.35)}.gmk.foe b{color:#ffd0c8;text-shadow:0 0 12px #ff3a3a,0 2px 0 #6a1010}
 .gsoc{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 184px);right:max(12px,env(safe-area-inset-right));display:flex;gap:10px}
 .gsb{width:44px;height:44px;border-radius:50%;border:2px solid #d4ab4e;background:rgba(12,21,48,.88);color:#ffe6a0;font-size:21px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0;box-shadow:0 2px 8px rgba(0,0,0,.5)}
-.gsm{position:absolute;top:52px;right:0;display:none;background:rgba(10,16,40,.93);border:1px solid rgba(212,171,78,.6);border-radius:12px;padding:6px;gap:6px}.gsm.on{display:grid;grid-template-columns:repeat(3,44px)}
-.gsm button{height:44px;border-radius:10px;border:1px solid #33447a;background:#101b3a;color:#fff;font:inherit;font-size:22px;cursor:pointer;padding:0}.gsl.on{grid-template-columns:1fr;min-width:136px}
-.gsl button{display:flex;align-items:center;gap:8px;font-size:15px;padding:0 12px;color:#eef3ff;white-space:nowrap}.gsl i{width:12px;height:12px;border-radius:50%;flex:none}
+.gsm{position:absolute;top:3px;right:104px;display:none;gap:6px}.gsm.on{display:flex}
+.gsm button{height:38px;min-width:38px;border-radius:19px;border:1px solid rgba(255,255,255,.3);background:rgba(10,16,40,.5);color:#fff;font:inherit;font-size:20px;line-height:1;cursor:pointer;padding:0 8px;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.gsl button{display:flex;align-items:center;gap:6px;font-size:13px;padding:0 11px 0 9px;color:#fff;white-space:nowrap}.gsl i{width:10px;height:10px;border-radius:50%;flex:none;box-shadow:0 0 6px currentColor}
 .gemo{position:absolute;left:0;top:0;min-width:40px;height:40px;padding:0 6px;border-radius:10px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.5);display:grid;place-items:center;font-size:24px;pointer-events:none;will-change:transform}.gemo.txt{font:800 18px/1 system-ui,sans-serif;color:#c8433a}
 .gpin{position:absolute;left:0;top:0;padding:3px 10px;border-radius:8px;background:var(--c);color:#fff;font-size:14px;font-weight:700;text-shadow:0 1px 2px rgba(0,0,0,.6);pointer-events:none;white-space:nowrap;will-change:transform}.gpin:after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:var(--c)}
-@media (max-height:500px){.gsoc{top:calc(max(10px,env(safe-area-inset-top)) + 130px)}.gsm{top:-4px;right:104px}.gsl.on{grid-template-columns:1fr 1fr;min-width:0}.gsm button{height:40px}.gsl button{font-size:14px;padding:0 10px}.gmk .hi{width:40px;height:40px}.gmk b{font-size:21px}.gmk small{font-size:11px}}
+@media (max-height:500px){.gsoc{top:calc(max(10px,env(safe-area-inset-top)) + 130px)}.gsm{gap:5px}.gsm button{height:34px;min-width:34px;font-size:18px}.gsl button{font-size:12px;padding:0 9px 0 8px}.gmk .hi{width:40px;height:40px}.gmk b{font-size:21px}.gmk small{font-size:11px}}
 .grcp{position:absolute;left:max(16px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 64px);width:330px;max-height:calc(100% - 90px);overflow:auto;padding:12px 14px;border-radius:16px;background:linear-gradient(180deg,rgba(40,10,14,.95),rgba(16,8,14,.93));border:1px solid #c8433a;pointer-events:auto;font-size:13px;z-index:3}
 .grcp .kh{display:flex;align-items:center;gap:10px}.grcp .hi{width:42px;height:42px;border-radius:50%;border:2px solid #ffe6a0;overflow:hidden;position:relative;flex:none}.grcp .hi svg{width:100%;height:100%}
 .grcp .kl{font-size:11.5px;color:#f3b6ae}.grcp .kn{font-size:17px;font-weight:600}.grcp .kn em{font-style:normal;font-size:11px;padding:1px 6px;border-radius:6px;background:#3a1010;color:#ffd0c8;margin-left:4px}.grcp .ka{font-size:11.5px;color:#c9b8c0}
