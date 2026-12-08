@@ -1,0 +1,282 @@
+/* Asni Wars — builds the 3D map: terrain + painted ground, river, forests, rocks,
+   gold mines, creep camps, bridges, watchtowers, boss island and the 4 base sites. */
+import {
+  WORLD, WHALF, RACES, BASES, BASE_R, MINES, CAMPS, BRIDGES, TOWERS, ISLAND_R, BOSS, GROVES,
+  heightAt, waterMask, roadDist, rimMask, forestDensity, treeBlocked, riverX, riverZ,
+  smooth, lerp, fbm, noise, rng
+} from './layout.js';
+
+const tick = () => new Promise(r => setTimeout(r, 0));
+
+export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, progress }) {
+  const rand = rng(20261208);
+  const std = (c, o = {}) => fow.patch(new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .88, flatShading: true }, o)));
+  const mk = (geo, mat, x = 0, y = 0, z = 0, parent = scene) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
+  const anim = [];
+
+  /* ---------- terrain mesh ---------- */
+  progress('กำลังปั้นภูมิประเทศ…', 12);
+  const SEG = mobile ? 170 : 300;
+  const tg = new THREE.PlaneGeometry(WORLD, WORLD, SEG, SEG); tg.rotateX(-Math.PI / 2);
+  const tp = tg.attributes.position;
+  for (let i = 0; i < tp.count; i++) tp.setY(i, heightAt(tp.getX(i), tp.getZ(i)));
+  tg.computeVertexNormals();
+  await tick();
+
+  /* ---------- painted ground texture ---------- */
+  const TEX = mobile ? 1024 : 2048;
+  const gc = document.createElement('canvas'); gc.width = gc.height = TEX;
+  const gx = gc.getContext('2d'), img = gx.createImageData(TEX, TEX), px = img.data;
+  const tints = BASES.map(b => ({ b, t: RACES[b.race].tint, p: RACES[b.race].plaza }));
+  const ROWS = 64;
+  for (let j0 = 0; j0 < TEX; j0 += ROWS) {
+    progress('กำลังวาดพื้นดิน…', 15 + 45 * j0 / TEX);
+    for (let j = j0; j < Math.min(TEX, j0 + ROWS); j++) {
+      const z = -WHALF + (j + .5) / TEX * WORLD;
+      for (let i = 0; i < TEX; i++) {
+        const x = -WHALF + (i + .5) / TEX * WORLD;
+        let r = 106, g = 152, b = 70;
+        // race land tint
+        let wDemon = 0, wElf = 0, wOrc = 0, wHum = 0;
+        for (const T of tints) {
+          const d = Math.hypot(x - T.b.x, z - T.b.z); if (d > 200) continue;
+          const w = smooth(200, 70, d) * .9;
+          r = lerp(r, T.t[0], w); g = lerp(g, T.t[1], w); b = lerp(b, T.t[2], w);
+          if (T.b.race === 'demon') wDemon = w; else if (T.b.race === 'elf') wElf = w; else if (T.b.race === 'orc') wOrc = w; else wHum = w;
+        }
+        const n1 = fbm(x * .045, z * .045, 2), n2 = noise(x * .7, z * .7);
+        const v = .8 + .34 * n1 + .1 * (n2 - .5);
+        r *= v; g *= v; b *= v;
+        if (wOrc > .2) { const dry = smooth(.45, .7, fbm(x * .03 + 5, z * .03, 2)) * wOrc; r = lerp(r, 176, dry * .6); g = lerp(g, 156, dry * .6); b = lerp(b, 92, dry * .6); }
+        if (wDemon > .2) { const c = Math.abs(fbm(x * .07 + 3, z * .07 + 9, 2) - .5); if (c < .014 * wDemon) { r = 196; g = 74; b = 34; } }
+        if (n2 > .955) { if (wElf > .3) { r = 214; g = 168; b = 236; } else if (wHum > .3) { r = 236; g = 214; b = 96; } }
+        // forest floor
+        const fd = forestDensity(x, z);
+        if (fd > .25) { const t = smooth(.25, .8, fd) * .55; r *= 1 - t * .45; g *= 1 - t * .3; b *= 1 - t * .5; }
+        // roads
+        const rd = roadDist(x, z);
+        if (rd < 7.5) { const t = smooth(7.5, 4.5, rd), q = .9 + .2 * n2; r = lerp(r, 140 * q, t); g = lerp(g, 116 * q, t); b = lerp(b, 80 * q, t); }
+        // base plazas
+        for (const T of tints) {
+          const d = Math.hypot(x - T.b.x, z - T.b.z); if (d > BASE_R + 3) continue;
+          const t = smooth(BASE_R + 3, BASE_R - 1, d);
+          const fx = ((x % 6) + 6) % 6, fz = ((z % 6) + 6) % 6;
+          let q = (fx < .35 || fz < .35) ? .8 : .95 + .1 * n2;
+          if (d > BASE_R - 4) q *= .78;
+          r = lerp(r, T.p[0] * q, t); g = lerp(g, T.p[1] * q, t); b = lerp(b, T.p[2] * q, t);
+        }
+        // mines & camps
+        for (const m of MINES) { const d = Math.hypot(x - m.x, z - m.z); if (d < 16) { const t = smooth(16, 10, d); r = lerp(r, 120, t); g = lerp(g, 104, t); b = lerp(b, 84, t); } }
+        for (const c of CAMPS) { const d = Math.hypot(x - c.x, z - c.z); if (d < 12) { const t = smooth(12, 8, d); r = lerp(r, 112, t); g = lerp(g, 96, t); b = lerp(b, 72, t); } }
+        // boss island stone circle
+        const rr = Math.hypot(x, z);
+        if (rr < ISLAND_R + 1) { const t = smooth(ISLAND_R + 1, ISLAND_R - 3, rr), q = (((rr % 7) + 7) % 7 < .5) ? .72 : .92 + .12 * n2; r = lerp(r, 128 * q, t); g = lerp(g, 122 * q, t); b = lerp(b, 112 * q, t); }
+        // river banks and bed
+        const w = waterMask(x, z);
+        if (w > 0) { const s = smooth(0, .3, w) * (1 - smooth(.55, .85, w)); r = lerp(r, 204, s); g = lerp(g, 188, s); b = lerp(b, 138, s); const bed = smooth(.5, .9, w); r = lerp(r, 62, bed); g = lerp(g, 92, bed); b = lerp(b, 84, bed); }
+        // mountain rim
+        const m = rimMask(x, z);
+        if (m > .1) { const t = smooth(.1, .45, m), q = .78 + .4 * n1; r = lerp(r, 124 * q, t); g = lerp(g, 118 * q, t); b = lerp(b, 104 * q, t); }
+        const k = (j * TEX + i) * 4;
+        px[k] = r; px[k + 1] = g; px[k + 2] = b; px[k + 3] = 255;
+      }
+    }
+    await tick();
+  }
+  gx.putImageData(img, 0, 0);
+  const gtex = new THREE.CanvasTexture(gc); gtex.colorSpace = THREE.SRGBColorSpace; gtex.anisotropy = 8;
+  const terrain = new THREE.Mesh(tg, fow.patch(new THREE.MeshStandardMaterial({ map: gtex, roughness: .95 })));
+  terrain.receiveShadow = true; scene.add(terrain);
+
+  /* ---------- river water ---------- */
+  progress('กำลังเติมน้ำในแม่น้ำ…', 62);
+  const waterMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { uTime: { value: 0 }, uLight: { value: 1 }, uFow: fow.uniforms.uFow, uFowOn: fow.uniforms.uFowOn },
+    vertexShader: `varying vec3 vW; void main(){ vW = (modelMatrix * vec4(position,1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW,1.0); }`,
+    fragmentShader: `varying vec3 vW; uniform float uTime, uLight, uFowOn; uniform sampler2D uFow;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+1.0), f.x), f.y); }
+      void main(){
+        vec2 p = vW.xz * .11;
+        float r = n(p + vec2(uTime*.32, uTime*.18)) * .6 + n(p*2.4 - vec2(uTime*.22, uTime*.38)) * .4;
+        vec3 c = mix(vec3(.07,.34,.46), vec3(.24,.62,.66), r);
+        c += smoothstep(.8, .97, r) * .32;
+        c *= uLight;
+        c *= mix(1.0, texture2D(uFow, (vW.xz + 300.0) / 600.0).r, uFowOn);
+        gl_FragColor = vec4(c, .8);
+      }`
+  });
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(WORLD, WORLD).rotateX(-Math.PI / 2), waterMat);
+  water.position.y = -.55; water.renderOrder = 1; scene.add(water);
+
+  /* ---------- trees (instanced) ---------- */
+  progress('กำลังปลูกป่า…', 68);
+  const PAL = {
+    neutral: ['#3f7a34', '#4b8a3a', '#2f6a32', '#5a9440'],
+    human: ['#4f8f3a', '#5fa046', '#3e7f35', '#78a848'],
+    demon: ['#5a2a26', '#3d2826', '#70352a', '#4a302a'],
+    elf: ['#9a7ad8', '#c28ad8', '#3f9a7a', '#58b08a', '#e0a0d0'],
+    orc: ['#7f8a3a', '#9a9440', '#6b7a35', '#a88a48']
+  };
+  const ROUND = { neutral: .35, human: .5, demon: .1, elf: .7, orc: .45 };
+  const trees = [];
+  const STEP = mobile ? 6.4 : 5.2;
+  for (let z = -300; z <= 300; z += STEP) for (let x = -300; x <= 300; x += STEP) {
+    const tx = x + (rand() - .5) * STEP * .9, tz = z + (rand() - .5) * STEP * .9;
+    let d = forestDensity(tx, tz); if (d < .05) d = .01;
+    if (rand() > d) continue;
+    if (treeBlocked(tx, tz)) continue;
+    let best = 'neutral', bw = .35;
+    for (const b of BASES) { const w = smooth(210, 80, Math.hypot(tx - b.x, tz - b.z)); if (w > bw) { bw = w; best = b.race; } }
+    if (best !== 'neutral' && rand() > bw + .25) best = 'neutral';
+    const pal = PAL[best];
+    trees.push({ x: tx, z: tz, s: .85 + rand() * .55, ry: rand() * 6.28, round: rand() < ROUND[best], col: pal[Math.floor(rand() * pal.length)], dead: best === 'demon' });
+  }
+  const trunkG = new THREE.CylinderGeometry(.28, .44, 2.4, 5).translate(0, 1.2, 0);
+  const coneG = mergeGeometries([new THREE.ConeGeometry(2.1, 3.6, 7).translate(0, 3.3, 0), new THREE.ConeGeometry(1.5, 2.8, 7).translate(0, 5.1, 0)]);
+  const roundG = mergeGeometries([new THREE.IcosahedronGeometry(2.2, 0).translate(0, 3.7, 0), new THREE.IcosahedronGeometry(1.5, 0).translate(.9, 4.7, .3)]);
+  const nRound = trees.filter(t => t.round).length;
+  const trunkIM = new THREE.InstancedMesh(trunkG, std('#6b4a2e'), trees.length);
+  const coneIM = new THREE.InstancedMesh(coneG, std('#ffffff'), trees.length - nRound);
+  const roundIM = new THREE.InstancedMesh(roundG, std('#ffffff'), nRound);
+  const M4 = new THREE.Matrix4(), Qt = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color(), Y = new THREE.Vector3(0, 1, 0);
+  let ic = 0, ir = 0;
+  trees.forEach((t, i) => {
+    t.y = heightAt(t.x, t.z);
+    M4.compose(V.set(t.x, t.y, t.z), Qt.setFromAxisAngle(Y, t.ry), S.setScalar(t.s));
+    trunkIM.setMatrixAt(i, M4); trunkIM.setColorAt(i, C.set(t.dead ? '#3a2a24' : '#8a6a48'));
+    C.set(t.col).offsetHSL(0, 0, (rand() - .5) * .06);
+    if (t.round) { roundIM.setMatrixAt(ir, M4); roundIM.setColorAt(ir++, C); } else { coneIM.setMatrixAt(ic, M4); coneIM.setColorAt(ic++, C); }
+  });
+  for (const im of [trunkIM, coneIM, roundIM]) { im.castShadow = true; im.receiveShadow = !mobile; scene.add(im); }
+  await tick();
+
+  /* ---------- rocks ---------- */
+  const rocks = [];
+  for (let i = 0; i < (mobile ? 160 : 320); i++) {
+    const x = (rand() - .5) * 640, z = (rand() - .5) * 640;
+    const edge = Math.max(Math.abs(x), Math.abs(z));
+    if (edge < 270 && rand() < .7) continue;
+    if (edge < 300 && (roadDist(x, z) < 9 || BASES.some(b => Math.hypot(x - b.x, z - b.z) < BASE_R + 6) || MINES.some(m => Math.hypot(x - m.x, z - m.z) < 16) || Math.hypot(x, z) < ISLAND_R + 12)) continue;
+    if (waterMask(x, z) > .3) continue;
+    rocks.push({ x, z });
+  }
+  const rockIM = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), std('#ffffff', { roughness: 1 }), rocks.length);
+  rocks.forEach((r, i) => {
+    const s = 1 + rand() * 2.6;
+    M4.compose(V.set(r.x, heightAt(r.x, r.z) + s * .2, r.z), Qt.setFromEuler(new THREE.Euler(rand() * 3, rand() * 3, rand() * 3)), S.set(s * (1 + rand() * .6), s * (.5 + rand() * .5), s * (1 + rand() * .6)));
+    rockIM.setMatrixAt(i, M4); rockIM.setColorAt(i, C.setHSL(.08 + rand() * .04, .08 + rand() * .08, .38 + rand() * .16));
+  });
+  rockIM.castShadow = rockIM.receiveShadow = true; scene.add(rockIM);
+
+  /* ---------- gold mines ---------- */
+  progress('กำลังขุดเหมืองทอง…', 76);
+  const rockMat = std('#7d7466'), goldMat = std('#f2c14e', { emissive: '#8a5a08', emissiveIntensity: .55, roughness: .35, metalness: .4 }), woodMat = std('#5a3f26'), darkMat = std('#120e0c', { roughness: 1 });
+  const moundG = new THREE.DodecahedronGeometry(7, 1), crystalG = new THREE.OctahedronGeometry(1.1, 0);
+  for (const m of MINES) {
+    const g = new THREE.Group(); g.position.set(m.x, heightAt(m.x, m.z), m.z); g.rotation.y = Math.atan2(-m.x, -m.z); scene.add(g);
+    const mound = mk(moundG, rockMat, 0, 1.2, 0, g); mound.scale.set(1.15, .62, 1);
+    for (let k = 0; k < 7; k++) { const a = rand() * 6.28, rr = 3 + rand() * 4; const c = mk(crystalG, goldMat, Math.cos(a) * rr, 3.2 + rand() * 1.6, Math.sin(a) * rr * .8, g); c.scale.set(.8, 1.4 + rand(), .8); c.rotation.set(rand(), rand() * 3, rand() * .6); }
+    mk(new THREE.BoxGeometry(.6, 4.4, .6), woodMat, -2.3, 2.2, 6.6, g); mk(new THREE.BoxGeometry(.6, 4.4, .6), woodMat, 2.3, 2.2, 6.6, g);
+    mk(new THREE.BoxGeometry(6, .7, .8), woodMat, 0, 4.5, 6.6, g); mk(new THREE.BoxGeometry(4, 3.8, 1), darkMat, 0, 1.9, 6.2, g);
+    if (m.kind === 'main') { const cart = mk(new THREE.BoxGeometry(2.4, 1.2, 1.6), woodMat, 4.6, .9, 9, g); mk(crystalG, goldMat, 0, .9, 0, cart).scale.set(.7, .6, .7); }
+  }
+
+  /* ---------- creep camps ---------- */
+  const stoneG = new THREE.DodecahedronGeometry(.9, 0), stoneMat = std('#8a8478');
+  const fireMat = new THREE.MeshBasicMaterial({ color: '#ffb347' }), fireG = new THREE.ConeGeometry(.9, 2.4, 6);
+  for (const c of CAMPS) {
+    const g = new THREE.Group(); g.position.set(c.x, heightAt(c.x, c.z), c.z); scene.add(g);
+    for (let k = 0; k < 9; k++) { const a = k / 9 * 6.28; mk(stoneG, stoneMat, Math.cos(a) * 7.5, .4, Math.sin(a) * 7.5, g).scale.setScalar(.8 + rand() * .6); }
+    mk(new THREE.CylinderGeometry(1.6, 1.8, .5, 8), darkMat, 0, .25, 0, g);
+    const f = new THREE.Mesh(fireG, fireMat); f.position.y = 1.6; g.add(f); anim.push(t => { f.scale.set(1 + Math.sin(t * 13 + c.x) * .12, 1 + Math.sin(t * 9 + c.z) * .22, 1); });
+    const tentCol = c.level === 3 ? '#7a3b2e' : '#6b5a3a';
+    const tent = mk(new THREE.ConeGeometry(3, 4, 4), std(tentCol), 4.2, 2, -3.4, g); tent.rotation.y = .6;
+    const bones = mk(new THREE.CylinderGeometry(.18, .18, 6, 5), std('#c8bea8'), -3.5, 3, 2.5, g); bones.rotation.z = .1;
+    mk(new THREE.BoxGeometry(2.6, 1.6, .1), std(c.level === 3 ? '#a33a2a' : '#8a7a3a', { side: THREE.DoubleSide }), -2.2, 5, 2.5, g);
+  }
+
+  /* ---------- bridges ---------- */
+  progress('กำลังสร้างสะพาน…', 82);
+  const plankMat = std('#8a6a44'), postMat = std('#4a3620');
+  for (const b of BRIDGES) {
+    let { x, z } = b;
+    if (!b.diag) { if (b.rot === 0) x = riverX(z); else z = riverZ(x); }
+    const W = b.diag ? 7 : 10;
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = b.rot; scene.add(g);
+    const deck = mk(new THREE.BoxGeometry(b.len, .7, W), plankMat, 0, .55, 0, g);
+    for (let s = -1; s <= 1; s += 2) {
+      mk(new THREE.BoxGeometry(b.len, .35, .35), postMat, 0, 2, s * (W / 2 - .2), g);
+      for (let p = -b.len / 2 + 1; p <= b.len / 2 - 1; p += 5) mk(new THREE.BoxGeometry(.45, 2, .45), postMat, p, 1.1, s * (W / 2 - .2), g);
+    }
+    for (let p = -b.len / 2 + 1.5; p < b.len / 2; p += 1.6) mk(new THREE.BoxGeometry(.12, .05, W - .4), postMat, p, .92, 0, g).castShadow = false;
+  }
+
+  /* ---------- watchtowers on river islets ---------- */
+  const towerStone = std('#9a948a'), roofMat = std('#5b6170');
+  for (const t of TOWERS) {
+    const g = new THREE.Group(); g.position.set(t.x, Math.max(heightAt(t.x, t.z), 0), t.z); scene.add(g);
+    mk(new THREE.CylinderGeometry(4.6, 5.2, 2, 8), towerStone, 0, 1, 0, g);
+    mk(new THREE.CylinderGeometry(2.6, 3.2, 12, 8), towerStone, 0, 8, 0, g);
+    mk(new THREE.CylinderGeometry(3.8, 3.4, .9, 8), postMat, 0, 14.4, 0, g);
+    mk(new THREE.ConeGeometry(4.2, 4.2, 8), roofMat, 0, 17, 0, g);
+    mk(new THREE.BoxGeometry(.2, 2.2, 1.6), std('#e8e4d8', { side: THREE.DoubleSide }), 2.8, 11, 0, g);
+  }
+
+  /* ---------- boss island ---------- */
+  progress('กำลังปลุกอสูรอัสนี…', 88);
+  const pillarMat = std('#a49c8c'), runeMat = new THREE.MeshBasicMaterial({ color: '#b48cff', transparent: true, opacity: .55 });
+  for (let k = 0; k < 8; k++) {
+    const a = k / 8 * 6.28 + .2, h = k % 3 === 1 ? 4 + rand() * 3 : 10 + rand() * 3;
+    const p = mk(new THREE.CylinderGeometry(1.3, 1.6, h, 7), pillarMat, Math.cos(a) * 33, h / 2, Math.sin(a) * 33); p.rotation.z = (rand() - .5) * .08;
+    if (h > 9) mk(new THREE.BoxGeometry(3.6, .9, 3.6), pillarMat, Math.cos(a) * 33, h + .4, Math.sin(a) * 33);
+  }
+  const rune = new THREE.Mesh(new THREE.RingGeometry(18, 19.4, 64).rotateX(-Math.PI / 2), runeMat); rune.position.y = 1.02; scene.add(rune);
+  mk(new THREE.CylinderGeometry(6, 7, 1.6, 8), pillarMat, 0, 1.4, 0);
+  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(2.6, 0), new THREE.MeshStandardMaterial({ color: '#c9a2ff', emissive: '#7a3cff', emissiveIntensity: 1.4, flatShading: true }));
+  crystal.position.y = 7; crystal.scale.set(1, 1.7, 1); scene.add(crystal);
+  anim.push(t => { crystal.rotation.y = t * .6; crystal.position.y = 7 + Math.sin(t * 1.4) * .6; runeMat.opacity = .35 + Math.sin(t * 2) * .2; });
+
+  /* ---------- base sites: plaza markers, banner, braziers ---------- */
+  const flags = [];
+  for (const b of BASES) {
+    const R = RACES[b.race], col = new THREE.Color(R.color);
+    const g = new THREE.Group(); g.position.set(b.x, .4, b.z); scene.add(g);
+    mk(new THREE.CylinderGeometry(.32, .4, 16, 6), postMat, 0, 8, 0, g);
+    const fg = new THREE.PlaneGeometry(7, 4.2, 10, 4).translate(3.5, 0, 0);
+    const flag = new THREE.Mesh(fg, fow.patch(new THREE.MeshStandardMaterial({ color: col, side: THREE.DoubleSide, roughness: .7 })));
+    flag.position.y = 13.4; flag.castShadow = true; g.add(flag); flags.push({ flag, base: fg.attributes.position.array.slice(), ph: b.x * .1 });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(15, 16.4, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .5 }));
+    ring.position.y = .12; g.add(ring);
+    const glow = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.2 });
+    for (let k = 0; k < 4; k++) {
+      const a = k / 4 * 6.28 + .785, x = Math.cos(a) * 38, z = Math.sin(a) * 38;
+      mk(new THREE.CylinderGeometry(.6, .9, 3.4, 6), towerStone, x, 1.7, z, g);
+      const s = new THREE.Mesh(new THREE.IcosahedronGeometry(.9, 0), glow); s.position.set(x, 4, z); g.add(s);
+    }
+  }
+  anim.push(t => {
+    for (const f of flags) {
+      const a = f.flag.geometry.attributes.position, src = f.base;
+      for (let i = 0; i < a.count; i++) { const x = src[i * 3]; a.array[i * 3 + 2] = Math.sin(x * .9 - t * 4 + f.ph) * .35 * (x / 7); }
+      a.needsUpdate = true;
+    }
+  });
+
+  /* ---------- landmarks (labels, info, minimap) ---------- */
+  const landmarks = [];
+  const MK = { main: 'เหมืองหลักในฐาน', near: 'เหมืองสำรองใกล้ฐาน', mid: 'เหมืองสำรองกลางเขต' };
+  for (const m of MINES) landmarks.push({ type: 'mine', x: m.x, z: m.z, r: 12, name: 'เหมืองทอง', sub: MK[m.kind], lines: [`ทองคงเหลือ ${m.gold.toLocaleString()}`, m.kind === 'main' ? 'อยู่ในฐานเริ่มต้น' : 'สร้างฐานย่อยข้างเหมืองเพื่อขยายเศรษฐกิจ'] });
+  for (const c of CAMPS) landmarks.push({ type: 'camp', x: c.x, z: c.z, r: 10, name: 'แคมป์มอนสเตอร์', sub: `ระดับ ${c.level} ${c.level === 3 ? '(ยาก)' : '(ปานกลาง)'}`, lines: ['ฆ่าแล้วได้ทอง + EXP ฮีโร่', 'มอนสเตอร์จะมาในขั้นที่ 3'] });
+  for (const t of TOWERS) landmarks.push({ type: 'tower', x: t.x, z: t.z, r: 9, name: 'หอสังเกตการณ์', sub: 'ยืนข้างหอเพื่อยึด', lines: ['ยึดแล้วเห็นพื้นที่รอบสะพาน', 'อยู่บนเกาะเล็กกลางแม่น้ำ'] });
+  landmarks.push({ type: 'boss', x: BOSS.x, z: BOSS.z, r: 30, name: 'บอสกลาง: ' + BOSS.name, sub: 'เกาะกลางแผนที่', lines: ['ฆ่าได้แล้วทั้งทีมได้บัฟ', 'บอสจะมาในขั้นที่ 3'] });
+  for (const b of BASES) landmarks.push({ type: 'base', race: b.race, x: b.x, z: b.z, r: 44, name: 'ฐาน' + RACES[b.race].name, sub: `ทีม ${RACES[b.race].team} · จุดเกิด`, lines: ['วงแหวนกลางลาน = ตำแหน่งศาลากลาง', 'อาคารจะมาในขั้นที่ 2'] });
+
+  progress('เกือบเสร็จแล้ว…', 94);
+  return {
+    terrain, groundCanvas: gc, landmarks, trees, waterMat,
+    tick(t) { waterMat.uniforms.uTime.value = t; for (const f of anim) f(t); }
+  };
+}
+

@@ -1,0 +1,138 @@
+/* Asni Wars — map layout (world units). x = east, z = south. Map is 600 x 600, centre (0,0).
+   Built from the approved 4-corner plan: cross-shaped river, ring road + diagonal roads,
+   a base in each corner, 8 expansion mines, 8 creep camps, 4 bridges with watchtowers, boss island. */
+
+export const SIZE = 600, HALF = 300;      // playable area
+export const WORLD = 680, WHALF = 340;    // terrain incl. mountain rim
+
+export const RACES = {
+  human: { name: 'มนุษย์', color: '#4f8fe6', plaza: [141, 138, 128], tint: [94, 143, 62], team: 1 },
+  demon: { name: 'ปีศาจ', color: '#e0533f', plaza: [70, 48, 46], tint: [112, 78, 58], team: 2 },
+  elf: { name: 'เอลฟ์', color: '#b08cf0', plaza: [96, 128, 108], tint: [62, 138, 98], team: 1 },
+  orc: { name: 'ออร์ค', color: '#8bc34a', plaza: [140, 92, 62], tint: [150, 140, 76], team: 2 }
+};
+
+/* mirror a top-left point into the 4 quadrants: TL (human), TR (demon), BL (elf), BR (orc) */
+const Q = [['human', 1, 1], ['demon', -1, 1], ['elf', 1, -1], ['orc', -1, -1]];
+const quad = (x, z) => Q.map(([race, sx, sz]) => ({ race, x: x * sx, z: z * sz }));
+
+export const BASE_R = 52;
+export const BASES = quad(-222, -222);
+export const PLAYER_RACE = 'human';
+
+export const MINES = [
+  ...quad(-212, -270).map(p => ({ ...p, kind: 'main', gold: 15000 })),
+  ...quad(-125, -258).map(p => ({ ...p, kind: 'near', gold: 12500 })),
+  ...quad(-69, -147).map(p => ({ ...p, kind: 'mid', gold: 20000 }))
+];
+
+export const CAMPS = [
+  ...quad(-164, -70).map(p => ({ ...p, level: 2 })),
+  ...quad(-42, -187).map(p => ({ ...p, level: 3 }))
+];
+
+/* bridges where the ring road crosses the river, and 4 short bridges onto the boss island */
+export const BRIDGES = [
+  { x: 0, z: -222, rot: 0, len: 40 }, { x: 0, z: 222, rot: 0, len: 40 },
+  { x: -222, z: 0, rot: Math.PI / 2, len: 40 }, { x: 222, z: 0, rot: Math.PI / 2, len: 40 },
+  ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => ({ x: sx * 39, z: sz * 39, rot: Math.atan2(sz, sx) * -1 + 0, len: 24, diag: true }))
+];
+
+export const TOWERS = [{ x: 0, z: -186 }, { x: 0, z: 186 }, { x: -186, z: 0 }, { x: 186, z: 0 }];
+export const ISLAND_R = 44;
+export const BOSS = { x: 0, z: 0, name: 'อสูรอัสนี' };
+
+/* roads as segments [x1,z1,x2,z2] */
+const B = 222;
+export const ROADS = [
+  [-B, -B, B, -B], [B, -B, B, B], [B, B, -B, B], [-B, B, -B, -B],
+  [-B, -B, -36, -36], [B, -B, 36, -36], [-B, B, -36, 36], [B, B, 36, 36]
+];
+
+/* forest clumps between bases and centre (ellipses) */
+export const GROVES = quad(-92, -86).map(p => ({ ...p, rx: 44, rz: 32 }));
+
+/* ---------- shared maths ---------- */
+export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+export const lerp = (a, b, t) => a + (b - a) * t;
+
+function hash(i, j) { let h = (Math.imul(i, 374761393) + Math.imul(j, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+export function noise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+export function fbm(x, y, o = 4) { let s = 0, a = .5, f = 1, n = 0; for (let i = 0; i < o; i++) { s += a * noise(x * f, y * f); n += a; a *= .5; f *= 2.03; } return s / n; }
+export function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* river centre-lines wiggle a little so it looks natural */
+export const riverX = z => -2.5 * Math.sin(z * .024) - 1.2 * Math.sin(z * .061 + 2);
+export const riverZ = x => -2.5 * Math.sin(x * .026 + 1) - 1.2 * Math.sin(x * .057);
+
+/* 0 = dry land, 1 = river channel */
+export function waterMask(x, z) {
+  const r = Math.hypot(x, z);
+  const keep = smooth(ISLAND_R - 2, ISLAND_R + 6, r);
+  const a = smooth(15, 9, Math.abs(x - riverX(z)));
+  const b = smooth(15, 9, Math.abs(z - riverZ(x)));
+  const c = smooth(9, 4, Math.abs(r - (ISLAND_R + 10)));
+  let w = Math.max(Math.max(a, b) * keep, c);
+  for (const t of TOWERS) { const d = Math.hypot(x - t.x, z - t.z); if (d < 12) w *= smooth(6, 10, d); }
+  return w;
+}
+
+export function segDist(x, z, s) {
+  const [x1, z1, x2, z2] = s, dx = x2 - x1, dz = z2 - z1;
+  const t = clamp(((x - x1) * dx + (z - z1) * dz) / (dx * dx + dz * dz), 0, 1);
+  return Math.hypot(x - x1 - dx * t, z - z1 - dz * t);
+}
+export const roadDist = (x, z) => { let m = 1e9; for (const s of ROADS) { const d = segDist(x, z, s); if (d < m) m = d; } return m; };
+
+/* mountain rim outside the playable square */
+export const rimMask = (x, z) => smooth(282, 318, Math.max(Math.abs(x), Math.abs(z)));
+
+export function heightAt(x, z) {
+  let h = Math.max(-.2, (fbm(x * .018 + 11, z * .018 + 5, 3) - .5) * 1.8 + .15);
+  const m = rimMask(x, z);
+  if (m > 0) h += m * (9 + 26 * fbm(x * .03 + 7, z * .03 + 3, 3));
+  for (const b of BASES) { const d = Math.hypot(x - b.x, z - b.z); if (d < 72) h = lerp(h, .35, smooth(72, BASE_R, d)); }
+  const r = Math.hypot(x, z);
+  if (r < ISLAND_R + 4) h = lerp(h, .9, smooth(ISLAND_R + 4, ISLAND_R - 4, r));
+  const w = waterMask(x, z);
+  if (w > 0) h = lerp(h, -2.4, w);
+  return h;
+}
+
+/* 0..1 how much forest grows here (before exclusions) */
+export function forestDensity(x, z) {
+  const e = Math.max(Math.abs(x), Math.abs(z));
+  let d = smooth(250, 272, e) * .95;
+  for (const g of GROVES) { const q = ((x - g.x) / g.rx) ** 2 + ((z - g.z) / g.rz) ** 2; if (q < 1) d = Math.max(d, .85 * smooth(1, .55, q)); }
+  for (const b of BASES) { // woods behind each base (towards its corner)
+    const cx = b.x * 1.22, cz = b.z * 1.22, q = Math.hypot(x - cx, z - cz);
+    if (q < 70) d = Math.max(d, .9 * smooth(70, 40, q));
+  }
+  const n = fbm(x * .016 + 40, z * .016 - 20, 3);
+  if (n > .6) d = Math.max(d, smooth(.6, .7, n) * .7);
+  return d;
+}
+
+/* places a tree may not grow */
+export function treeBlocked(x, z) {
+  if (waterMask(x, z) > .02) return true;
+  if (roadDist(x, z) < 8) return true;
+  for (const b of BASES) if (Math.hypot(x - b.x, z - b.z) < BASE_R + 10) return true;
+  for (const m of MINES) if (Math.hypot(x - m.x, z - m.z) < 17) return true;
+  for (const c of CAMPS) if (Math.hypot(x - c.x, z - c.z) < 14) return true;
+  for (const t of TOWERS) if (Math.hypot(x - t.x, z - t.z) < 14) return true;
+  if (Math.hypot(x, z) < ISLAND_R + 18) return true;
+  if (Math.max(Math.abs(x), Math.abs(z)) > 300) return true;
+  return false;
+}
+
+/* which base's "land" a point belongs to (for colours) — weights sum to <= 1 */
+export function raceWeights(x, z) {
+  return BASES.map(b => ({ race: b.race, w: smooth(200, 70, Math.hypot(x - b.x, z - b.z)) }));
+}
