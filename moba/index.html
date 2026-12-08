@@ -3,7 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>แผนที่ 3D หุบเขาอัสนี</title>
+<title>Asni Valley</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Asni Valley">
+<meta name="application-name" content="Asni Valley">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#141c44">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -43,7 +52,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 </style>
 <header class="title">
   <svg class="crest" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3 42 9v13c0 11-8 19-18 23C14 41 6 33 6 22V9z" fill="#17264a" stroke="#f2c14e" stroke-width="2.5"/><path d="M15 33 33 15M33 33 15 15" stroke="#f2c14e" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="24" r="4.5" fill="#4fb3ff"/></svg>
-  <div><h1>หุบเขาอัสนี</h1><p>แผนที่ 3D · เลือกเวลาและฤดูได้ · ฉากตัวอย่าง ยังไม่มีระบบเกม</p></div>
+  <div><h1>Asni Valley</h1><p>ชมแผนที่ 3D หุบเขาอัสนี · ปรับเวลา ฤดู อากาศได้</p></div>
 </header>
 <p id="cap" class="cap" role="status"></p>
 
@@ -148,7 +157,7 @@ body.ingame .joy{bottom:max(24px,calc(env(safe-area-inset-bottom) + 12px))!impor
 .ld .lcl{position:absolute;left:-10%;right:-10%;border-radius:50%;background:radial-gradient(ellipse at center,rgba(255,255,255,.85),rgba(255,255,255,0) 68%);animation:ldDrift 18s ease-in-out infinite alternate}
 @keyframes ldDrift{from{transform:translateX(-3%)}to{transform:translateX(3%)}}
 .ld .lttl{position:absolute;left:0;right:0;top:20%;text-align:center}
-.ld h2{margin:0;font-size:clamp(38px,8vw,66px);line-height:1.15;letter-spacing:.04em;color:#fff3d1;text-shadow:0 0 24px #ffb84a,0 3px 0 #8a5a1a;font-weight:700}
+.ld h2{margin:0;font-family:Georgia,'Times New Roman',serif;font-size:clamp(38px,8vw,72px);line-height:1.15;letter-spacing:.08em;color:#fff3d1;text-shadow:0 0 24px #ffb84a,0 3px 0 #8a5a1a;font-weight:700}
 .ld .lsub{margin:6px 0 0;color:#ffe6a0;font-size:15px;letter-spacing:.3em;text-shadow:0 1px 4px #000}
 .ld .lbox{position:absolute;left:50%;bottom:max(7%,calc(env(safe-area-inset-bottom) + 14px));transform:translateX(-50%);width:min(660px,90vw);text-align:center;padding:14px 18px;border-radius:16px;background:rgba(10,16,40,.74);border:1px solid rgba(212,171,78,.55);box-sizing:border-box}
 .ld .lrow{display:flex;justify-content:space-between;font-size:14px;margin:0 2px 7px}.ld .lrow b{color:#ffe6a0}
@@ -166,12 +175,12 @@ body.ingame .joy{bottom:max(24px,calc(env(safe-area-inset-bottom) + 12px))!impor
 @media (max-height:500px){.ld .lttl{top:10%}.ld h2{font-size:40px}.ld .lsub{font-size:12px}.ld .lbox{padding:9px 14px}.ld .lok{height:42px;font-size:18px;margin-top:8px}.ld .ltip{font-size:11px;margin-top:6px}}
 body.home .title,body.home .bar,body.home .boss,body.home .walkui,body.home #labels,body.home .hint,body.home .cap,body.home .shud,body.home #joy,body.home #gfxWarn,body.home .warn,body.home .gfx{display:none!important}
 </style>
-<div id="ld" class="ld"><div class="lsun"></div><div class="lcl" style="top:12%;height:22%;opacity:.35"></div><div class="lcl" style="top:38%;height:26%;opacity:.55;animation-duration:24s"></div><div class="lcl" style="top:66%;height:30%;opacity:.9;animation-duration:14s"></div><div class="lcl" style="top:82%;height:30%;opacity:1"></div><div class="lttl"><h2>หุบเขาอัสนี</h2><p class="lsub">MOBA 5 ต่อ 5</p></div><div class="lbox"><div class="lrow"><span id="ldt">กำลังเริ่ม…</span><b id="ldp">0%</b></div><div class="ldbar" id="ldbar"><i id="ldb"></i></div><div class="lst" id="ldst"></div><p class="ltip" id="ldtip"></p><button id="ldok" class="lok" hidden>OK · เข้าเกม</button></div><small class="lver" id="ldv"></small></div>
+<div id="ld" class="ld"><div class="lsun"></div><div class="lcl" style="top:12%;height:22%;opacity:.35"></div><div class="lcl" style="top:38%;height:26%;opacity:.55;animation-duration:24s"></div><div class="lcl" style="top:66%;height:30%;opacity:.9;animation-duration:14s"></div><div class="lcl" style="top:82%;height:30%;opacity:1"></div><div class="lttl"><h2>ASNI VALLEY</h2><p class="lsub">หุบเขาอัสนี · MOBA 5 ต่อ 5</p></div><div class="lbox"><div class="lrow"><span id="ldt">กำลังเริ่ม…</span><b id="ldp">0%</b></div><div class="ldbar" id="ldbar"><i id="ldb"></i></div><div class="lst" id="ldst"></div><p class="ltip" id="ldtip"></p><button id="ldok" class="lok" hidden>OK · เข้าเกม</button></div><small class="lver" id="ldv"></small></div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
   /* auto-update: when a newer version is deployed, reload once so the plain link always runs the latest build */
-  const APPV = '1209b';
+  const APPV = '1209c';
   try { if (/github\.io$/.test(location.hostname)) fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (!j || !j.v || j.v === APPV) return; const k = 'tv_rl_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); const u = new URL(location.href); u.searchParams.set('v', j.v); location.replace(u.toString()); }).catch(() => { }); } catch (e) { }
 
 {
@@ -1115,7 +1124,7 @@ void main(){ vec2 d = vUv - uC; vec2 da = vec2(d.x * uAsp, d.y); float r = lengt
   const STOPS = [['ฐานทีมฟ้า · คริสตัลหลัก ป้อมเฝ้าฐาน และน้ำพุเกิดใหม่', V([-86, 86], 58, .95, .45)], ['ป้อมเลนบน · แต่ละเลนมีป้อมทีมละ 2 ป้อม', V([topT.x, topT.z], 34, 1, -.5)],
     ['รังมังกร · ล้มได้แล้วทั้งทีมได้บัฟ', V(PIT_D, 40, .92, .35)], ['กลางแมพ · เลนกลางตัดผ่านแม่น้ำ', V([0, 0], 60, .9, .85)], ['บัฟน้ำเงิน · ฟื้นมานาและลดคูลดาวน์', V(CB.blue, 30, .98, -.6)],
     ['พุ่มหญ้า · เดินเข้าไปซ่อนตัวได้', V(bushP, 28, 1.05, .4)], ['บัฟแดง · ตีแรงขึ้นและทำให้ศัตรูช้าลง', V(CB.red, 30, .98, .5)], ['รังยักษ์หิน · บอสอีกตัว ให้พลังครีปฝั่งเรา', V(PIT_G, 42, .92, -.4)],
-    ['ฐานทีมแดง', V([86, -86], 60, .95, 2.5)], ['ภาพรวมหุบเขาอัสนี', VIEW.over]];
+    ['ฐานทีมแดง', V([86, -86], 60, .95, 2.5)], ['ภาพรวมทั้งหุบเขา', VIEW.over]];
   const cap = $('#cap'); let capTimer = 0;
   const showCap = (t, ms) => { cap.textContent = t; cap.classList.add('show'); clearTimeout(capTimer); if (ms) capTimer = setTimeout(() => cap.classList.remove('show'), ms); };
   let tw = null, touring = false, tourTimer = 0, tourI = 0;

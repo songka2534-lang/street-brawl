@@ -1,7 +1,7 @@
 import { ITEMS, SETS } from './shop.js';
 import { icon, SPELLS } from './icons.js?v=1208g';
 import { heroSelect } from './select.js?v=1209b';
-import { homeCSS, homeHTML, heroStage } from './home.js?v=1209a';
+import { homeCSS, homeHTML, heroStage } from './home.js?v=1209c';
 /* Thunder Valley MOBA — single-player combat slice: hero, minion waves, towers, nexus, gold, items */
 const CSS = `
 .gh{position:fixed;inset:0;pointer-events:none;z-index:7;font-family:inherit;color:#eef3ff}
@@ -788,9 +788,9 @@ export function createGame(A) {
       catch (e) { err = netErr(e); conn = null; } busy = false; draw(); };
     const startNet = () => { if (!A.RIG.ready || !conn) return; live = true; const players = L.players.map(p => ({ ...p })); conn.bcast({ t: 'go', players, diff: L.diff }); route = (pid, m) => netHostMsg(pid, m); kill();
       G.net = { host: true, api: conn, me: 'host', players }; start(players[0].hi, players.filter(p => p.id !== 'host'), L.diff, nm); };
-    const share = () => { const url = 'https://songka2534-lang.github.io/street-brawl/moba/?room=' + L.code, text = 'มาเล่นหุบเขาอัสนีด้วยกัน รหัสห้อง ' + L.code;
+    const share = () => { const url = 'https://songka2534-lang.github.io/street-brawl/moba/?room=' + L.code, text = 'มาเล่น Asni Valley ด้วยกัน รหัสห้อง ' + L.code;
       const ok = () => { flash = 'คัดลอกแล้ว'; draw(); setTimeout(() => { flash = ''; if (document.body.contains(ov)) draw(); }, 1600); };
-      if (navigator.share) navigator.share({ title: 'หุบเขาอัสนี', text, url }).catch(() => { }); else if (navigator.clipboard) navigator.clipboard.writeText(text + ' ' + url).then(ok, () => { flash = 'รหัส ' + L.code; draw(); }); else { flash = 'รหัส ' + L.code; draw(); } };
+      if (navigator.share) navigator.share({ title: 'Asni Valley', text, url }).catch(() => { }); else if (navigator.clipboard) navigator.clipboard.writeText(text + ' ' + url).then(ok, () => { flash = 'รหัส ' + L.code; draw(); }); else { flash = 'รหัส ' + L.code; draw(); } };
     draw(); document.body.appendChild(ov);
     ov.addEventListener('input', e => { const t = e.target; if (t.matches('[data-name]')) { nm = t.value.trim().slice(0, 12) || 'ผู้เล่น'; try { localStorage.setItem('tv_name', nm); } catch (er) { } } if (t.matches('[data-vol]')) { A.settings.vol = +t.value; const b = ov.querySelector('[data-volv]'); if (b) b.textContent = t.value; } if (t.matches('[data-name]')) { const av = ov.querySelector('.av'); if (av) av.textContent = (nm.charAt(0) || 'P').toUpperCase(); } if (t.matches('[data-code]')) { const v = t.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); if (v !== t.value) t.value = v; code0 = v; } });
     ov.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-code]')) doJoin(e.target.value); });

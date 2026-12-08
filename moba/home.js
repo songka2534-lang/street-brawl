@@ -13,7 +13,7 @@ const CSS = `
 .hm .tb{display:flex;gap:8px}
 .hm .ib{height:40px;padding:0 13px;display:flex;align-items:center;gap:7px;font:inherit;font-size:13px;color:#eef3ff;cursor:pointer}
 .hm svg.i{width:20px;height:20px;flex:none}
-.hm .logo{position:absolute;left:50%;top:12px;transform:translateX(-50%);font-size:24px;color:#fff3d1;text-shadow:0 0 14px #ffb84a;letter-spacing:.05em;pointer-events:none;white-space:nowrap}
+.hm .logo{position:absolute;left:50%;top:12px;transform:translateX(-50%);font-family:Georgia,'Times New Roman',serif;font-weight:700;font-size:24px;color:#fff3d1;text-shadow:0 0 14px #ffb84a;letter-spacing:.05em;pointer-events:none;white-space:nowrap}
 .hm .stage{position:absolute;left:12%;width:36%;top:70px;bottom:210px;touch-action:none;cursor:grab}
 .hm .hinfo{position:absolute;left:30%;bottom:118px;transform:translateX(-50%);text-align:center;white-space:nowrap}
 .hm .hn{font-size:26px;font-weight:700;text-shadow:0 2px 6px #000}.hm .hn small{display:block;font-size:13px;color:#ffe6a0;font-weight:400}
@@ -109,7 +109,7 @@ export function homeHTML(o) {
       <div class="foot"><button class="btn" data-pclose>เข้าใจแล้ว</button></div></div>`;
   return `<div class="top"><div class="prof gl"><div class="av">${esc((o.nm || 'P').trim().charAt(0).toUpperCase() || 'P')}</div><div><input data-name maxlength="12" value="${esc(o.nm)}" autocomplete="off" aria-label="ชื่อในเกม"><small>แตะเพื่อเปลี่ยนชื่อในเกม</small></div></div>
     <div class="tb"><button class="ib gl" data-pnl="howto">${ic('q', '#ffe6a0', 'i')}วิธีเล่น</button><button class="ib gl" data-pnl="set">${ic('gear', '#ffe6a0', 'i')}ตั้งค่า</button></div></div>
-  <div class="logo">หุบเขาอัสนี</div>
+  <div class="logo">ASNI VALLEY</div>
   <div class="stage" data-stage></div>
   <div class="hinfo"><div class="hn">${esc(h.n)}<small>${esc(h.r)}</small></div>
     <div class="hsw"><button class="chip gl" data-pnl="heroes"><span class="dot" style="background:#2a3a7a">${ic('hero')}</span>เปลี่ยนฮีโร่</button><button class="chip gl" data-pnl="spell"><span class="dot">${o.icon(sp.id)}</span>${esc(sp.n)}</button></div></div>

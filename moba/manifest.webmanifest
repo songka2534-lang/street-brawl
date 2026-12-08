@@ -1,0 +1,16 @@
+{
+  "name": "Asni Valley",
+  "short_name": "Asni Valley",
+  "description": "MOBA 5 ต่อ 5 · หุบเขาอัสนี",
+  "lang": "th",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#141c44",
+  "theme_color": "#141c44",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
