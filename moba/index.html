@@ -180,7 +180,7 @@ body.home .title,body.home .bar,body.home .boss,body.home .walkui,body.home #lab
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
   /* auto-update: when a newer version is deployed, reload once so the plain link always runs the latest build */
-  const APPV = '1209w';
+  const APPV = '1209x';
   try { if (/github\.io$/.test(location.hostname)) fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (!j || !j.v || j.v === APPV) return; const k = 'tv_rl_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); const u = new URL(location.href); u.searchParams.set('v', j.v); location.replace(u.toString()); }).catch(() => { }); } catch (e) { }
 
 {
@@ -1389,7 +1389,35 @@ void main(){ vec2 d = vUv - uC; vec2 da = vec2(d.x * uAsp, d.y); float r = lengt
       ['2', 'กระโดดถอย', '4.5 วิ', 'ตีลังกาถอยหลังพร้อมยิง แล้ววิ่งเร็วขึ้น 2 วิ', 'mark2'], ['อัลติ', 'ศรอสนี', '25 วิ', 'ชาร์จแล้วยิงศรสายฟ้าทะลุทั้งแมพ', 'mark3'], ['3', 'กับดักสายฟ้า', '9 วิ', 'วางกับดักบนพื้น ศัตรูเหยียบติดตรึง 1.2 วิ โดนช็อตต่อเนื่อง', 'mark4'], ['อัลติ 2', 'ห่าฝนศรอสนี', '40 วิ', 'กระโดดขึ้นฟ้ายิงศรฝนลงพื้นที่กว้าง 2.5 วิ มีฟ้าผ่าแทรก', 'mark5']] },
     { n: 'แสงอรุณ', ab: 'อรุณ', r: 'ซัพพอร์ตฮีล · นักบวช', c: '#d9c9a0', kit: 'support', st: [3, 1, 4, 2], sk: [
       ['ติดตัว', 'พรแห่งแสง', '', 'ฮีลเพื่อนที่เลือดน้อยที่สุดใกล้ๆ ทุก 5 วิ'], ['1', 'คลื่นแสง', '3 วิ', 'ฮีลเพื่อนในวงด้านหน้า และทำดาเมจศัตรูนิดหน่อย', 'sup1'],
-      ['2', 'โล่ศักดิ์สิทธิ์', '5 วิ', 'ใส่โล่ให้เพื่อน 1 คน และเพิ่มความเร็วช่วงสั้น', 'sup2'], ['อัลติ', 'วิหารแสง', '30 วิ', 'วงแสงใหญ่ เพื่อนในวงฮีลต่อเนื่องและไม่ตาย 2 วิ', 'sup3'], ['3', 'โซ่แสงผูกใจ', '8 วิ', 'โยงแสงกับเพื่อน 4 วิ ฮีลทั้งคู่ เพื่อนวิ่งเร็ว ศัตรูที่ตัดผ่านเส้นโดนช้า', 'sup4'], ['อัลติ 2', 'ดาบพิพากษา', '45 วิ', 'ดาบแสงยักษ์ตกจากฟ้า สตั้นศัตรู 1.25 วิ ฮีลเพื่อนรอบ ๆ 25%', 'sup5']] }];
+      ['2', 'โล่ศักดิ์สิทธิ์', '5 วิ', 'ใส่โล่ให้เพื่อน 1 คน และเพิ่มความเร็วช่วงสั้น', 'sup2'], ['อัลติ', 'วิหารแสง', '30 วิ', 'วงแสงใหญ่ เพื่อนในวงฮีลต่อเนื่องและไม่ตาย 2 วิ', 'sup3'], ['3', 'โซ่แสงผูกใจ', '8 วิ', 'โยงแสงกับเพื่อน 4 วิ ฮีลทั้งคู่ เพื่อนวิ่งเร็ว ศัตรูที่ตัดผ่านเส้นโดนช้า', 'sup4'], ['อัลติ 2', 'ดาบพิพากษา', '45 วิ', 'ดาบแสงยักษ์ตกจากฟ้า สตั้นศัตรู 1.25 วิ ฮีลเพื่อนรอบ ๆ 25%', 'sup5']] },
+    { n: 'ขุนศึกกระดูก', ab: 'ขุนศึก', r: 'แทงค์ · โครงกระดูกนักรบ', c: '#7a8aa8', kit: 'skwar', arch: 'tank', st: [5, 3, 2, 2], sk: [
+      ['ติดตัว', 'ไม่ยอมตาย', '', 'เลือดหมดครั้งแรกทุก 90 วิ ล้มลงแล้วฟื้นขึ้นมาพร้อมเลือด 25%'], ['1', 'โล่กระแทก', '6 วิ', 'พุ่งชนด้วยโล่ ศัตรูที่โดนสตั้น 0.8 วิ', 'skw1'],
+      ['2', 'เสียงคำรามสยอง', '9 วิ', 'ศัตรูรอบตัวช้า 40% และตีเบาลง 30% นาน 3 วิ', 'skw2'], ['อัลติ', 'ขวานพิฆาตวิญญาณ', '22 วิ', 'กระโดดฟันพื้น ศัตรูรอบจุดตกลอยขึ้น 1 วิ', 'skw3'],
+      ['3', 'โซ่วิญญาณ', '9 วิ', 'เหวี่ยงโซ่วิญญาณ เกี่ยวศัตรูตัวแรกดึงเข้ามา แล้วสตั้นสั้น ๆ', 'skw4'], ['อัลติ 2', 'ราชันย์อมตะ', '45 วิ', 'ล้าง CC ไม่ตาย 3 วิ และดูดเลือด 40% จากดาเมจที่ทำ', 'skw5']] },
+    { n: 'จอมเวทกระดูก', ab: 'เนโคร', r: 'เวทย์ · คำสาปและพิษ', c: '#7a3a9a', kit: 'skmage', arch: 'mage', st: [2, 5, 5, 3], sk: [
+      ['ติดตัว', 'คำสาป', '', 'สกิลทุกท่าทำให้ศัตรูติดพิษสะสม'], ['1', 'กะโหลกพิษ', '5 วิ', 'ยิงกะโหลกพิษ ระเบิดเป็นแอ่งพิษบนพื้น 3 วิ', 'skm1'],
+      ['2', 'วงคำสาป', '10 วิ', 'วงเวทคำสาป ศัตรูข้างในใบ้ ใช้สกิลไม่ได้ 1.5 วิ', 'skm2'], ['อัลติ', 'มือคนตาย', '25 วิ', 'มือผีโผล่จากดินทั้งพื้นที่ ศัตรูถูกตรึง 1.5 วิ', 'skm3'],
+      ['3', 'ดูดชีวา', '8 วิ', 'ลำแสงดูดเลือดเป้าหมาย 2 วิ ฮีลตัวเองตามดาเมจ', 'skm4'], ['อัลติ 2', 'พายุวิญญาณ', '40 วิ', 'วิญญาณ 6 ดวงวนรอบตัวแล้วพุ่งไล่ศัตรูใกล้ ๆ', 'skm5']] },
+    { n: 'เงามรณะ', ab: 'มรณะ', r: 'นักฆ่า · ลอบกัด', c: '#6a2a5a', kit: 'skrogue', arch: 'assassin', st: [2, 5, 3, 4], sk: [
+      ['ติดตัว', 'ลอบกัด', '', 'ตีจากด้านหลังแรงขึ้น 25%'], ['1', 'แทงทะลวง', '5 วิ', 'พุ่งแทงทะลุแนว ศัตรูทุกตัวในแนวโดน', 'skr1'],
+      ['2', 'ม่านควัน', '12 วิ', 'ล่องหน 2 วิ วิ่งเร็วขึ้น 40%', 'skr2'], ['อัลติ', 'ตราประหาร', '20 วิ', 'ประทับตราศัตรู 2.5 วิ แล้วระเบิด แรงตามเลือดที่หายไป', 'skr3'],
+      ['3', 'มีดพิษสามเล่ม', '7 วิ', 'ปามีด 3 เล่มเป็นพัด ติดพิษและช้า 30%', 'skr4'], ['อัลติ 2', 'ร้อยเงา', '40 วิ', 'วาปฟันต่อเนื่อง 4 เป้าใกล้ ๆ ทีละตัว', 'skr5']] },
+    { n: 'พลหน้าไม้กระดูก', ab: 'หน้าไม้', r: 'ยิงไกล · หน้าไม้', c: '#3a8f7a', kit: 'skxbow', arch: 'marksman', st: [2, 5, 3, 3], sk: [
+      ['ติดตัว', 'กระดูกแข็ง', '', 'ทุกนัดที่ 4 ยิงทะลุแนว'], ['1', 'ลูกดอกทะลวง', '6 วิ', 'ยิงทะลุแนว ลดเกราะศัตรู 25% นาน 4 วิ', 'skx1'],
+      ['2', 'กลิ้งหลบ', '9 วิ', 'กลิ้งถอยหลัง ทิ้งระเบิดกระดูกไว้ที่เดิม', 'skx2'], ['อัลติ', 'ห่าฝนลูกดอกพิษ', '25 วิ', 'ยิงฝนลูกดอกลงพื้นที่ 2 วิ ติดพิษ', 'skx3'],
+      ['3', 'ลูกดอกตรึง', '9 วิ', 'ยิงลูกดอกปักพื้น ศัตรูตัวแรกถูกตรึง 1.2 วิ', 'skx4'], ['อัลติ 2', 'หน้าไม้เพลิง', '40 วิ', 'ยิงรัวเร็ว 3 วิ ลูกดอกติดไฟ', 'skx5']] },
+    { n: 'สไลม์ยักษ์', ab: 'สไลม์', r: 'แทงค์ · ตัวเด้งดึ๋ง', c: '#4aa84a', kit: 'slime', arch: 'tank', st: [5, 2, 2, 3], sk: [
+      ['ติดตัว', 'ยืดหยุ่น', '', 'รับดาเมจกายภาพลดลง 20%'], ['1', 'กระเด้งทับ', '7 วิ', 'กระโดดทับจุดเป้าหมาย ศัตรูสตั้น 1 วิ', 'sl1'],
+      ['2', 'เมือกเหนียว', '9 วิ', 'พ่นเมือกเป็นพื้นที่ ศัตรูช้า 50% นาน 3 วิ', 'sl2'], ['อัลติ', 'กลืนกิน', '25 วิ', 'กลืนศัตรูไว้ในตัว 1.5 วิ ขยับไม่ได้ แล้วถ่มออก', 'sl3'],
+      ['3', 'เมือกพิษ', '10 วิ', 'ทิ้งทางเมือกพิษตามหลัง 4 วิ', 'sl4'], ['อัลติ 2', 'สไลม์มหึมา', '45 วิ', 'ตัวโตขึ้น เลือดเพิ่ม 30% และฮีลต่อเนื่อง 6 วิ', 'sl5']] },
+    { n: 'ค้างคาวรัตติกาล', ab: 'ค้างคาว', r: 'นักฆ่า · ดูดเลือด', c: '#5a3a9a', kit: 'bat', arch: 'assassin', st: [2, 5, 3, 5], sk: [
+      ['ติดตัว', 'ดูดเลือด', '', 'ตีปกติดูดเลือด 15%'], ['1', 'โฉบดูดเลือด', '5 วิ', 'พุ่งกัดเป้าหมาย ดูดเลือดตามดาเมจ', 'bat1'],
+      ['2', 'คลื่นเสียงสะท้อน', '10 วิ', 'คลื่นเสียงรูปพัด ศัตรูใบ้ 1 วิ', 'bat2'], ['อัลติ', 'ราตรีนิรันดร์', '25 วิ', 'ศัตรูรอบตัวตาบอด ตีปกติพลาด 3 วิ', 'bat3'],
+      ['3', 'ฝูงค้างคาว', '8 วิ', 'ฝูงค้างคาวรุมเป้าหมาย 2 วิ ทำให้ช้า', 'bat4'], ['อัลติ 2', 'เขี้ยวแวมไพร์', '40 วิ', 'กัดดูดเลือดก้อนใหญ่ ฮีลตามดาเมจทั้งหมด', 'bat5']] },
+    { n: 'มังกรน้อยเพลิงกาฬ', ab: 'มังกร', r: 'นักสู้ · พ่นไฟ', c: '#b83a2a', kit: 'dragon', arch: 'fighter', st: [4, 4, 4, 3], sk: [
+      ['ติดตัว', 'เกล็ดมังกร', '', 'ทุก 10 วิ ได้โล่ 8% ของเลือดสูงสุด'], ['1', 'พ่นไฟ', '5 วิ', 'พ่นไฟรูปพัดข้างหน้า ศัตรูไหม้', 'dr1'],
+      ['2', 'บินโฉบ', '9 วิ', 'บินพุ่งไปข้างหน้า ศัตรูในแนวลอยขึ้น', 'dr2'], ['อัลติ', 'ลมหายใจมังกร', '22 วิ', 'พ่นไฟยาวเป็นเส้นใหญ่ 2 วิ', 'dr3'],
+      ['3', 'หางฟาด', '8 วิ', 'ฟาดหางรอบตัว ศัตรูสตั้น 0.75 วิ', 'dr4'], ['อัลติ 2', 'อุกกาบาตมังกร', '45 วิ', 'บินขึ้นฟ้าแล้วดิ่งลงระเบิด ศัตรูลอย', 'dr5']] }];
   function makeHero(kit, color) {
     const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
     const cm = std(color, { roughness: .45, metalness: .15 }), nm = neutralM.clone(), steel = std('#c9d1d8', { roughness: .3, metalness: .6 }), wood = std('#6b4a2e'), gold = std('#e2bd62', { metalness: .7, roughness: .3 }), dark = std('#2a2238');
@@ -1479,7 +1507,7 @@ void main(){ vec2 d = vUv - uC; vec2 da = vec2(d.x * uAsp, d.y); float r = lengt
       const tot = barTicks(B), hw = (B.hp / tot * 100).toFixed(1), tw = (B.trail / tot * 100).toFixed(1), sw = (B.sh / tot * 100).toFixed(1), mw = B.mpE ? (B.mp / B.mpMax * 100).toFixed(1) : '';
       if (B._hw !== hw) { B.hpE.style.width = hw + '%'; B.shE.style.left = hw + '%'; B._hw = hw; } if (B._tw !== tw) { B.trE.style.width = tw + '%'; B._tw = tw; } if (B._sw !== sw) { B.shE.style.width = sw + '%'; B._sw = sw; } if (B.mpE && B._mw !== mw) { B.mpE.style.width = mw + '%'; B._mw = mw; }
       const tf = `translate(${((bv.x * .5 + .5) * VW).toFixed(1)}px,${((-bv.y * .5 + .5) * VH).toFixed(1)}px) translate(-50%,-100%)`; if (B._tf !== tf) { B.el.style.transform = tf; B._tf = tf; } } }
-  const HPMAX = h => 2000 + h.st[0] * 400, MPMAX = { tank: 400, fighter: 400, assassin: 400, mage: 600, marksman: 400, support: 500 }, MPCOST = { '1': 40, '2': 60, 'อัลติ': 100, '3': 50, 'อัลติ 2': 120 };
+  const HPMAX = h => 2000 + h.st[0] * 400, MPMAX = { tank: 400, fighter: 400, assassin: 400, mage: 600, marksman: 400, support: 500, skwar: 400, skmage: 600, skrogue: 400, skxbow: 400, slime: 450, bat: 400, dragon: 500 }, MPCOST = { '1': 40, '2': 60, 'อัลติ': 100, '3': 50, 'อัลติ 2': 120 };
   const heroBar = mkBar({ name: ' ', lv: 15, w: 104, col: '#5fd36a', max: 3000, mp: 400, mpRegen: 14 });
   const walkBar = mkBar({ name: 'ราชสีห์เหล็ก', lv: 15, w: 104, col: '#5fd36a', max: HPMAX(HD[0]), mp: 400 });
   DUM.forEach(d => { d.bar = mkBar({ w: 84, col: '#e24b4a', max: 3000, refill: true, tick: 1000 }); });
@@ -2001,8 +2029,8 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
   $('#playBtn').addEventListener('click', openHome);
   /* ---------- real rigged characters: KayKit mannequin + motion clips (CC0) ---------- */
   const RIG = { ready: false, clips: {} };
-  const LOOPS = new Set(['Idle_A', 'Idle_B', 'Running_A', 'Running_B', 'Running_HoldingBow', 'Sneaking', 'Melee_Blocking', 'Melee_2H_Idle', 'Ranged_Bow_Idle', 'Ranged_Bow_Aiming_Idle', 'Walking_Backwards', 'Walking_A', 'Melee_2H_Attack_Spinning', 'Ranged_Magic_Spellcasting', 'Ranged_Magic_Spellcasting_Long']);
-  const IDLE = { tank: 'Idle_A', fighter: 'Melee_2H_Idle', assassin: 'Idle_B', mage: 'Idle_A', marksman: 'Ranged_Bow_Idle', support: 'Idle_A' };
+  const LOOPS = new Set(['Skeletons_Idle', 'Skeletons_Walking', 'Idle_A', 'Idle_B', 'Running_A', 'Running_B', 'Running_HoldingBow', 'Sneaking', 'Melee_Blocking', 'Melee_2H_Idle', 'Ranged_Bow_Idle', 'Ranged_Bow_Aiming_Idle', 'Walking_Backwards', 'Walking_A', 'Melee_2H_Attack_Spinning', 'Ranged_Magic_Spellcasting', 'Ranged_Magic_Spellcasting_Long']);
+  const IDLE = { tank: 'Idle_A', fighter: 'Melee_2H_Idle', assassin: 'Idle_B', mage: 'Idle_A', marksman: 'Ranged_Bow_Idle', support: 'Idle_A', skwar: 'Idle_A', skmage: 'Idle_A', skrogue: 'Idle_B', skxbow: 'Idle_A', slime: 'Idle_A', bat: 'Idle_A', dragon: 'Idle_A' };
   const BACK = ['Walking_Backwards', 1.8];
   const ANIM = {
     tank1: k => k < .08 ? 'Idle_A' : k < .42 ? ['Running_A', 1.3] : k < .86 ? ['Melee_2H_Attack_Chop', 1.8] : BACK,
@@ -2028,12 +2056,19 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
   function setClip(H, w) {
     const [name, ts] = Array.isArray(w) ? w : [w, 1];
     if (H.cur === name) { if (H.curA) H.curA.timeScale = ts; return; }
-    const c = RIG.clips[name]; if (!c) return;
+    const c = H.xs ? H.xc[xClip(H.xs, name, H)] : RIG.clips[name]; if (!c) return;
     const a = H.mixer.clipAction(c); a.reset(); a.timeScale = ts; a.setLoop(LOOPS.has(name) ? THREE.LoopRepeat : THREE.LoopOnce, Infinity); a.clampWhenFinished = true; a.enabled = true; a.setEffectiveWeight(1); a.play();
     if (H.curA) H.curA.crossFadeTo(a, .15, false); H.cur = name; H.curA = a;
   }
   const CHAR = { tank: ['Knight', 'sword_2handed_color', null], fighter: ['Barbarian', 'axe_2handed', null], assassin: ['Rogue', 'dagger', 'dagger'],
-    mage: ['Mage', 'staff', null], marksman: ['Ranger', null, 'bow_withString'], support: ['Mage', 'staff', null] };
+    mage: ['Mage', 'staff', null], marksman: ['Ranger', null, 'bow_withString'], support: ['Mage', 'staff', null],
+    skwar: ['Skeleton_Warrior', 'Skeleton_Axe', 'Skeleton_Shield_Large_A'], skmage: ['Skeleton_Mage', 'Skeleton_Staff', null], skrogue: ['Skeleton_Rogue', 'Skeleton_Blade', 'Skeleton_Blade'], skxbow: ['Skeleton_Minion', 'Skeleton_Crossbow', null] };
+  /* non-KayKit models (Quaternius, converted from FBX): own clips, mapped from the KayKit clip names the game asks for */
+  const XCHAR = { bat: { f: 'M_Bat', h: 3.1, y: .9, yaw: 0, set: { idle: 'Bat_Flying', run: 'Bat_Flying', atk: ['Bat_Attack', 'Bat_Attack2'], spell: 'Bat_Attack2', hit: 'Bat_Hit', death: 'Bat_Death' } },
+    dragon: { f: 'M_Dragon', h: 3.6, y: .7, yaw: 0, set: { idle: 'Dragon_Flying', run: 'Dragon_Flying', atk: ['Dragon_Attack', 'Dragon_Attack2'], spell: 'Dragon_Attack2', hit: 'Dragon_Hit', death: 'Dragon_Death' } },
+    slime: { f: 'M_Slime', h: 2.5, w: 3.4, y: 0, yaw: Math.PI / 2, set: { idle: 'Slime_Idle', run: 'Slime_Walk', atk: ['Slime_Attack'], spell: 'Slime_Attack', hit: 'Slime_Idle', death: 'Slime_Death' } } };
+  function xClip(set, name, H) { if (/Death/.test(name)) return set.death; if (/Hit/.test(name)) return set.hit; if (/Running|Walking|Sneaking|Dodge|Jump|Crawl/.test(name)) return set.run;
+    if (/Magic|Spell|Summon|Raise|Throw|Use_Item|Interact|Taunt/.test(name)) return set.spell; if (/Attack|Shoot|Release|Stab|Slice|Chop|Spin|Kick|Punch|Draw/.test(name)) { H.atkN = (H.atkN || 0) + 1; return set.atk[H.atkN % set.atk.length]; } return set.idle; }
   /* greatsword resting on the shoulder: aim the blade from the hand over the right shoulder, blend back to the swing when attacking */
   const CARRY = { tank1: k => k < .4 || k > .86 ? 1 : 0, tank2: () => 1, tank3: k => k < .05 || k > .8 ? 1 : 0 };
   const cqP = new THREE.Quaternion(), cqD = new THREE.Quaternion(), cq3 = new THREE.Quaternion(), cq4 = new THREE.Quaternion(), cqU = new THREE.Quaternion(), cqL = new THREE.Quaternion();
@@ -2055,6 +2090,7 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
     H.wR.parent.getWorldQuaternion(cqP); H.wR.getWorldPosition(cvC); H.m.localToWorld(cvT.copy(CAR_AIM)).sub(cvC).normalize(); cqD.setFromUnitVectors(Y1, cvT);
     cq4.copy(cqP).slerp(cqD, H.cw); H.wR.quaternion.copy(cqP.invert()).multiply(cq4); H.wR.updateMatrixWorld(true); }
   function makeRigHero(kit) {
+    if (XCHAR[kit]) return makeXHero(kit);
     const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
     const [cn, wr, wl] = CHAR[kit], m = RIG.SkU.clone(RIG.chars[cn]); body.add(m);
     const bb = new THREE.Box3().setFromObject(m), s = 3.5 / Math.max(.01, bb.max.y - bb.min.y); m.scale.setScalar(s); m.position.y = -bb.min.y * s;
@@ -2066,7 +2102,7 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
       w.traverse(o => { if (o.isMesh) { o.castShadow = true; o.material = o.material.clone(); if (recolor) o.material.color.set(recolor); } }); if (wn.startsWith('bow')) w.rotation.z = Math.PI; slot.add(w); return w; };
     const wR = attachW('handslot.r', wr, kit === 'support' ? '#ffe7a0' : null); attachW('handslot.l', wl, null);
     let tip = null, hand = null; if (wR) { hand = wR.parent; const wv2 = new THREE.Vector3(); hand.getWorldScale(wv2); const wb3 = new THREE.Box3().setFromObject(wR); tip = new THREE.Object3D(); tip.position.set(0, (wb3.max.y - wb3.min.y) / Math.max(.001, wv2.x) * .95, 0); wR.add(tip); }
-    if (wR && (kit === 'mage' || kit === 'support')) { const wb = new THREE.Box3().setFromObject(wR), mk2 = new THREE.Object3D(); wR.add(mk2); mk2.position.set(0, (wb.max.y - wb.min.y) / (s || 1) * .92, 0); orb = mk2; }
+    if (wR && (kit === 'mage' || kit === 'support' || kit === 'skmage')) { const wb = new THREE.Box3().setFromObject(wR), mk2 = new THREE.Object3D(); wR.add(mk2); mk2.position.set(0, (wb.max.y - wb.min.y) / (s || 1) * .92, 0); orb = mk2; }
     if (kit === 'support') { const headB = m.getObjectByName('head'); if (headB) { const hp = new THREE.Vector3(); headB.getWorldPosition(hp);
       const halo = new THREE.Mesh(new THREE.TorusGeometry(.42, .05, 6, 28), glowMat('#fff3c4', '#ffcf4a', 2.5)); halo.rotation.x = Math.PI / 2; halo.position.set(hp.x, 3.5 + .3, hp.z); body.add(halo); halo.updateMatrixWorld(true); headB.attach(halo); } }
     root.visible = false; scene.add(root);
@@ -2076,6 +2112,15 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
     setClip(H, H.idle); return H;
   }
   /* hero skins: 0 ปกติ · 1 ทองคำ · 2 เงามืด · 3 หิมะ — recolour the cloned materials + an aura at the feet */
+  function makeXHero(kit) { const X = XCHAR[kit], G0 = RIG.x[X.f], root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+    const m = RIG.SkU.clone(G0.scene), piv = new THREE.Group(); piv.add(m); piv.rotation.y = X.yaw || 0; body.add(piv); piv.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(m), s = Math.min(X.h / Math.max(.01, bb.max.y - bb.min.y), X.w ? X.w / Math.max(.01, Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z)) : 99); m.scale.setScalar(s);
+    piv.updateMatrixWorld(true); const b2 = new THREE.Box3().setFromObject(m); piv.position.set(-(b2.min.x + b2.max.x) / 2, -b2.min.y + (X.y || 0), -(b2.min.z + b2.max.z) / 2);
+    m.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; o.material = o.material.clone(); });
+    root.visible = false; scene.add(root); const mats = new Set(); root.traverse(o => { if (o.isMesh) mats.add(o.material); }); mats.forEach(x => { x.transparent = true; });
+    const xc = {}; for (const c of G0.animations) xc[c.name] = c;
+    const mixer = new THREE.AnimationMixer(m), H = { root, body, mats: [...mats], orb: null, tip: null, hand: null, rig: true, mixer, idle: IDLE[kit] || 'Idle_A', cur: null, curA: null, xs: X.set, xc, fly: X.y || 0 };
+    setClip(H, H.idle); return H; }
   const SKINS = [{ n: 'ปกติ', a: null }, { n: 'ทองคำ', c: '#ffd36a', k: .72, e: '#7a4c00', ei: .5, met: .55, rough: .32, a: '#ffc23a' },
     { n: 'เงามืด', c: '#6c4fa0', k: .62, mul: 1, e: '#3a0f6a', ei: .55, a: '#a35bff' }, { n: 'หิมะ', c: '#eaf6ff', k: .6, e: '#2a5a86', ei: .35, rough: .5, a: '#9fe3ff' }];
   const auraTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 8, 64, 64, 62); r.addColorStop(0, 'rgba(255,255,255,.9)'); r.addColorStop(.45, 'rgba(255,255,255,.35)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); return t; })();
@@ -2106,6 +2151,10 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
       gl.forEach(g => g.animations.forEach(c => { if (!RIG.clips[c.name]) RIG.clips[c.name] = c; }));
       const [ch, wp] = await Promise.all([import('./models/rig_chars.js'), import('./models/rig_weapons.js')]); RIG.chars = {}; RIG.w = {};
       await Promise.all([...Object.entries(ch.default).map(async ([k, v]) => { RIG.chars[k] = (await ld.parseAsync(fromB64(v), '')).scene; }), ...Object.entries(wp.default).map(async ([k, v]) => { RIG.w[k] = (await ld.parseAsync(fromB64(v), '')).scene; })]);
+      try { const xp = (await import('./models/rig_x1.js')).default; RIG.x = {};
+        await Promise.all([...Object.entries(xp.chars).map(async ([k, v]) => { RIG.chars[k] = (await ld.parseAsync(fromB64(v), '')).scene; }), ...Object.entries(xp.weapons).map(async ([k, v]) => { RIG.w[k] = (await ld.parseAsync(fromB64(v), '')).scene; }),
+          ...Object.entries(xp.clips).map(async ([k, v]) => { (await ld.parseAsync(fromB64(v), '')).animations.forEach(c => { if (!RIG.clips[c.name]) RIG.clips[c.name] = c; }); }), ...Object.entries(xp.x).map(async ([k, v]) => { RIG.x[k] = await ld.parseAsync(fromB64(v), ''); })]);
+      } catch (e) { console.warn('extra heroes failed', e); }
       RIG.base = gl[0].scene; RIG.SkU = SkU; RIG.ready = true; upgradeHeroes(); LDS.char = true; ldUpd();
     } catch (e) { console.warn('rig load failed', e); LDS.char = true; ldUpd(); }
   })();

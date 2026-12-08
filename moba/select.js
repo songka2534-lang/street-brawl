@@ -15,7 +15,7 @@ body.hsel .title,body.hsel .bar,body.hsel .boss,body.hsel .walkui,body.hsel #lab
 .hs .top{position:absolute;left:0;right:0;top:0;height:46px;display:flex;align-items:center;justify-content:space-between;padding:0 max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left));background:linear-gradient(rgba(8,12,32,.7),rgba(8,12,32,0))}
 .hs .top b{font-size:19px;letter-spacing:.05em;color:#ffe6a0;text-shadow:0 0 14px #ffb84a}
 .hs .tbtn{min-height:34px;border-radius:9px;border:1px solid rgba(255,255,255,.3);background:rgba(8,14,32,.6);color:#eef3ff;font:inherit;font-size:13px;padding:0 12px;cursor:pointer}
-.hs .list{position:absolute;left:max(12px,env(safe-area-inset-left));top:54px;width:156px;display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.hs .list{position:absolute;left:max(12px,env(safe-area-inset-left));top:54px;width:156px;display:grid;grid-template-columns:1fr 1fr;gap:7px;max-height:calc(100% - 112px);overflow-y:auto;align-content:start;padding:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.hs .list::-webkit-scrollbar{display:none}
 .hs .hc{position:relative;height:70px;border-radius:11px;border:1px solid rgba(160,180,255,.35);background:linear-gradient(160deg,rgba(26,37,80,.92),rgba(12,21,48,.92));overflow:hidden;font:inherit;font-size:11px;color:#eef3ff;text-align:left;padding:0;cursor:pointer}
 .hs .hc .em{position:absolute;right:-8px;top:-6px;width:52px;height:52px;opacity:.9}
 .hs .hc .gl{position:absolute;inset:0;opacity:.55}
@@ -43,7 +43,8 @@ body.hsel .title,body.hsel .bar,body.hsel .boss,body.hsel .walkui,body.hsel #lab
 .hs .dfr{display:flex;align-items:center;gap:6px;margin:6px 0}.hs .dfr span{width:80px;font-size:13px}.hs .dfr button{min-height:38px;min-width:66px;border-radius:9px;border:1px solid #33447a;background:#101b3a;color:#e6ecfa;font:inherit;cursor:pointer}.hs .dfr button.on{border-color:#ffd66a;color:#ffe6a0}
 .hs .ld{position:absolute;color:#fff;font-size:13px;text-shadow:0 1px 3px #000;pointer-events:none}
 @media (max-width:760px){.hs .info{width:262px}.hs .list{width:132px}.hs .hc{height:60px}.hs .go{width:170px}}
-@media (max-aspect-ratio:1/1){.hs .list{top:52px;width:auto;right:12px;grid-template-columns:repeat(6,1fr)}.hs .hc{height:54px}.hs .info{left:12px;right:12px;width:auto;top:auto;bottom:64px;max-height:34%}.hs .nm{top:112px}}
+@media (max-height:520px) and (min-aspect-ratio:1/1){.hs .list{width:232px;grid-template-columns:repeat(3,1fr);gap:5px}.hs .hc{height:54px}.hs .hc .em{width:38px;height:38px;right:-6px;top:-4px}.hs .hc span{font-size:10px}}
+@media (max-aspect-ratio:1/1){.hs .list{top:52px;width:auto;right:12px;grid-template-columns:repeat(7,1fr);max-height:none}.hs .hc{height:48px}.hs .info{left:12px;right:12px;width:auto;top:auto;bottom:64px;max-height:34%}.hs .nm{top:112px}}
 .gico{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}`;
 
 let cloudCv = null;
