@@ -180,7 +180,7 @@ body.home .title,body.home .bar,body.home .boss,body.home .walkui,body.home #lab
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
   /* auto-update: when a newer version is deployed, reload once so the plain link always runs the latest build */
-  const APPV = '1209p';
+  const APPV = '1209q';
   try { if (/github\.io$/.test(location.hostname)) fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (!j || !j.v || j.v === APPV) return; const k = 'tv_rl_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); const u = new URL(location.href); u.searchParams.set('v', j.v); location.replace(u.toString()); }).catch(() => { }); } catch (e) { }
 
 {
@@ -1192,11 +1192,16 @@ void main(){ vec2 d = vUv - uC; vec2 da = vec2(d.x * uAsp, d.y); float r = lengt
   const obst = [...spinners.map(g => [g.position.x, g.position.z, 2.8 * g.scale.x]), ...nexi.map(g => [g.position.x, g.position.z, 7.8]),
     ...trees.filter(t => Math.max(Math.abs(t.x), Math.abs(t.z)) < 108).map(t => [t.x, t.z, (t.type === 1 ? 1.2 : 1.5) * t.s])];
   const free = (x, z) => { if (Math.max(Math.abs(x), Math.abs(z)) > 104 || groundAt(x, z) > 2.4) return false; for (const o of obst) { const dx = x - o[0], dz = z - o[1]; if (dx * dx + dz * dz < o[2] * o[2]) return false; } return true; };
-  /* slide around pillars, trees and towers instead of sticking; big blockers (nexus, cliffs, map edge) still stop you */
+  /* slide around every round blocker (trees, pillars, towers, the nexus) and glance off cliffs instead of sticking */
   function hitObst(x, z) { for (const o of obst) { const dx = x - o[0], dz = z - o[1]; if (dx * dx + dz * dz < o[2] * o[2]) return o; } return null; }
-  function slide(x, z, nx, nz) { if (free(nx, nz)) return [nx, nz]; const mx = nx - x, mz = nz - z, len = Math.hypot(mx, mz), o = hitObst(nx, nz);
-    if (o && o[2] < 4.5 && len > 1e-6) { const ex = x - o[0], ez = z - o[1], el = Math.hypot(ex, ez) || 1, n0 = ex / el, n1 = ez / el; let tx = -n1, tz = n0; if (tx * mx + tz * mz < 0) { tx = -tx; tz = -tz; }
-      for (const k of [1, .6]) { const sx = x + (tx * k + n0 * .2) * len, sz = z + (tz * k + n1 * .2) * len; if (free(sx, sz)) return [sx, sz]; } }
+  function slide(x, z, nx, nz) { if (free(nx, nz)) return [nx, nz]; const mx = nx - x, mz = nz - z, len = Math.hypot(mx, mz); if (len < 1e-6) return [x, z];
+    const o = hitObst(nx, nz) || hitObst(x, z);
+    if (o) { const ex = x - o[0], ez = z - o[1], el = Math.hypot(ex, ez) || 1, n0 = ex / el, n1 = ez / el;
+      if (el < o[2]) { const px = o[0] + n0 * (o[2] + .05), pz = o[1] + n1 * (o[2] + .05); if (free(px, pz)) return [px, pz]; }
+      let tx = -n1, tz = n0, d = tx * mx + tz * mz; if (Math.abs(d) < len * .08) d = -(tx * o[0] + tz * o[1]); if (d < 0) { tx = -tx; tz = -tz; }
+      for (const k of [1, .7, .4]) { const sx = x + (tx * k + n0 * .15) * len, sz = z + (tz * k + n1 * .15) * len; if (free(sx, sz)) return [sx, sz]; } }
+    const a0 = Math.atan2(mx, mz);
+    for (const da of [.4, -.4, .8, -.8, 1.2, -1.2]) { const a = a0 + da, l = len * Math.max(.35, Math.cos(da)), sx = x + Math.sin(a) * l, sz = z + Math.cos(a) * l; if (free(sx, sz)) return [sx, sz]; }
     if (free(nx, z)) return [nx, z]; if (free(x, nz)) return [x, nz]; return [x, z]; }
   const WK = { x: -84, z: 70, yaw: Math.PI * .75, th: 0, thT: 0, zoom: .3, zt: .3, gait: 0, hid: false }, keys = {}, jv = { x: 0, y: 0 };
   let walking = false, GAMEON = false, GAME = null;
