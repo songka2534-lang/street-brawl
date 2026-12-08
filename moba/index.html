@@ -138,7 +138,7 @@ body.ingame .joy{bottom:max(24px,calc(env(safe-area-inset-bottom) + 12px))!impor
 .shud{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 84px);display:flex;flex-direction:column;align-items:flex-end;gap:8px;z-index:6}.shud[hidden]{display:none}
 .sbtn{display:flex;align-items:center;gap:8px;min-height:46px;padding:0 14px 0 8px;border-radius:12px;border:2px solid #d4ab4e;background:rgba(12,21,48,.92);color:#ffe6a0;font:inherit;font-size:15px;font-weight:600;cursor:pointer}.sbtn b{color:#ffd66a;font-variant-numeric:tabular-nums}
 @media (max-width:600px){.shud{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 120px)}}
-.ob{position:absolute;left:0;top:0;display:none;flex-direction:column;align-items:center;gap:2px;will-change:transform;pointer-events:none}.obn{display:flex;align-items:center;gap:4px;margin-bottom:1px}.obn b{width:19px;height:19px;border-radius:50%;background:#173404;border:1.5px solid #c0dd97;color:#eaf3de;font-size:11px;font-weight:600;display:grid;place-items:center}.obn span{font-size:12px;color:#fff;font-weight:500;text-shadow:0 1px 2px #000,0 0 4px #000}.obh,.obm{position:relative;background:#141414;border:1px solid #050505;border-radius:2px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.5)}.obh{height:9px}.obm{height:4px}.obh i,.obm i{position:absolute;top:0;bottom:0;left:0;display:block}.obh .tr{background:#f6c560}.obh .sh{background:#f4f4f4}.obm i{background:#3a8fe6}.obh .tk{width:1px;background:rgba(0,0,0,.55);z-index:2}.obh .tk.k{background:rgba(0,0,0,.95)}
+.ob{position:absolute;left:0;top:0;display:none;align-items:center;gap:3px;will-change:transform;pointer-events:none;transition:opacity .35s}.obn{display:none}.ob>b{width:13px;height:13px;flex:none;border-radius:50%;background:#173404;border:1px solid #c0dd97;color:#eaf3de;font-size:9px;font-weight:600;display:grid;place-items:center;line-height:1}.obc{display:flex;flex-direction:column;gap:1px}.obh,.obm{position:relative;background:rgba(0,0,0,.45);border-radius:2px;overflow:hidden}.obh{height:4px}.obm{height:2px}.obh i,.obm i{position:absolute;top:0;bottom:0;left:0;display:block}.obh .tr{background:#f6c560}.obh .sh{background:#f4f4f4}.obm i{background:#3a8fe6}.obh .tk{width:1px;background:rgba(0,0,0,.45);z-index:2}.obh .tk.k{background:rgba(0,0,0,.7)}
 .bart{min-height:36px;font-size:13px;padding:0 12px}.bar.min .grp{display:none}
 </style>
 <style>
@@ -180,7 +180,7 @@ body.home .title,body.home .bar,body.home .boss,body.home .walkui,body.home #lab
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
   /* auto-update: when a newer version is deployed, reload once so the plain link always runs the latest build */
-  const APPV = '1209o';
+  const APPV = '1209p';
   try { if (/github\.io$/.test(location.hostname)) fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (!j || !j.v || j.v === APPV) return; const k = 'tv_rl_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); const u = new URL(location.href); u.searchParams.set('v', j.v); location.replace(u.toString()); }).catch(() => { }); } catch (e) { }
 
 {
@@ -1442,9 +1442,10 @@ void main(){ vec2 d = vUv - uC; vec2 da = vec2(d.x * uAsp, d.y); float r = lengt
   /* ---------- overhead HP / MP bars (HOK style) ---------- */
   const BARS = [], bv = new THREE.Vector3(), NOW = () => clock.elapsedTime;
   function mkBar(o) { const el = document.createElement('div'); el.className = 'ob';
-    el.innerHTML = (o.name ? `<div class="obn">${o.lv ? '<b></b>' : ''}<span></span></div>` : '') + `<div class="obh" style="width:${o.w}px"><i class="tr"></i><i class="hp" style="background:${o.col}"></i><i class="sh"></i></div>` + (o.mp ? `<div class="obm" style="width:${o.w}px"><i></i></div>` : '');
+    const w = Math.round(Math.max(22, o.w * .44)); o.pw = w;
+    el.innerHTML = (o.lv ? '<b></b>' : '') + (o.name ? '<div class="obn"><span></span></div>' : '') + `<div class="obc"><div class="obh" style="width:${w}px"><i class="tr"></i><i class="hp" style="background:${o.col}"></i><i class="sh"></i></div>` + (o.mp ? `<div class="obm" style="width:${w}px"><i></i></div>` : '') + '</div>';
     popBox.appendChild(el); const q = c => el.querySelector(c);
-    const B = { el, o, hW: q('.obh'), hpE: q('.hp'), trE: q('.tr'), shE: q('.sh'), mpE: o.mp ? q('.obm i') : null, nmE: q('.obn span'), lvE: q('.obn b'), max: o.max, hp: o.max, trail: o.max, sh: 0, shEnd: 0, mpMax: o.mp || 0, mp: o.mp || 0, last: -99, tot: -1, p: new THREE.Vector3(), on: false, op: 1 };
+    const B = { el, o, hW: q('.obh'), hpE: q('.hp'), trE: q('.tr'), shE: q('.sh'), mpE: o.mp ? q('.obm i') : null, nmE: q('.obn span'), lvE: q('.ob>b'), max: o.max, hp: o.max, trail: o.max, sh: 0, shEnd: 0, mpMax: o.mp || 0, mp: o.mp || 0, last: -99, tot: -1, p: new THREE.Vector3(), on: false, op: 1 };
     BARS.push(B); barMeta(B, o.name, o.lv); return B; }
   function removeBar(B) { if (!B) return; B.el.remove(); const i = BARS.indexOf(B); if (i >= 0) BARS.splice(i, 1); }
   function barMeta(B, name, lv) { if (B.nmE) B.nmE.textContent = name || ''; if (B.lvE) B.lvE.textContent = lv || ''; }
@@ -1453,7 +1454,7 @@ void main(){ vec2 d = vUv - uC; vec2 da = vec2(d.x * uAsp, d.y); float r = lengt
   function barHeal(B, v) { const a = Math.min(v, B.max - B.hp); B.hp += a; B.trail = Math.max(B.trail, B.hp); return a; }
   function barShield(B, v, dur) { B.sh = v; B.shEnd = NOW() + dur; }
   function barTicks(B) { const tot = Math.max(B.max, B.hp + B.sh), key = Math.round(tot / 50); if (key === B.tot) return tot; B.tot = key;
-    B.hW.querySelectorAll('.tk').forEach(t => t.remove()); const step = B.o.tick || 500;
+    B.hW.querySelectorAll('.tk').forEach(t => t.remove()); let step = B.o.tick || 500; while ((B.o.pw || 40) * step / tot < 5) step *= 2;
     for (let v = step; v < tot - 1; v += step) { const t = document.createElement('i'); t.className = 'tk' + (v % (step * 2) === 0 ? ' k' : ''); t.style.left = (v / tot * 100).toFixed(2) + '%'; B.hW.appendChild(t); } return tot; }
   function updBars(dt) { const now = NOW();
     for (const B of BARS) { if (!B.on) { if (B._d !== 0) { B.el.style.display = 'none'; B._d = 0; } continue; }
@@ -1462,7 +1463,7 @@ void main(){ vec2 d = vUv - uC; vec2 da = vec2(d.x * uAsp, d.y); float r = lengt
       if (B.mpMax && B.mp < B.mpMax) B.mp = Math.min(B.mpMax, B.mp + (B.o.mpRegen || 12) * dt);
       if (B.o.refill && now - B.last > 3 && B.hp < B.max) { B.hp = Math.min(B.max, B.hp + B.max * .5 * dt); B.trail = B.hp; }
       bv.copy(B.p).project(camera); if (bv.z > 1 || Math.abs(bv.x) > 1.2 || Math.abs(bv.y) > 1.2) { if (B._d !== 0) { B.el.style.display = 'none'; B._d = 0; } continue; }
-      if (B._d !== 1) { B.el.style.display = 'flex'; B._d = 1; } if (B._op !== B.op) { B.el.style.opacity = String(B.op); B._op = B.op; }
+      if (B._d !== 1) { B.el.style.display = 'flex'; B._d = 1; } const op = B.op * (now - B.last < 2 ? 1 : .65); if (B._op !== op) { B.el.style.opacity = String(op); B._op = op; }
       const tot = barTicks(B), hw = (B.hp / tot * 100).toFixed(1), tw = (B.trail / tot * 100).toFixed(1), sw = (B.sh / tot * 100).toFixed(1), mw = B.mpE ? (B.mp / B.mpMax * 100).toFixed(1) : '';
       if (B._hw !== hw) { B.hpE.style.width = hw + '%'; B.shE.style.left = hw + '%'; B._hw = hw; } if (B._tw !== tw) { B.trE.style.width = tw + '%'; B._tw = tw; } if (B._sw !== sw) { B.shE.style.width = sw + '%'; B._sw = sw; } if (B.mpE && B._mw !== mw) { B.mpE.style.width = mw + '%'; B._mw = mw; }
       const tf = `translate(${((bv.x * .5 + .5) * VW).toFixed(1)}px,${((-bv.y * .5 + .5) * VH).toFixed(1)}px) translate(-50%,-100%)`; if (B._tf !== tf) { B.el.style.transform = tf; B._tf = tf; } } }
