@@ -57,7 +57,8 @@ function cloudTex() {
   g.putImageData(img, 0, 0); cloudURL = c.toDataURL('image/png'); return cloudURL;
 }
 
-const INTRO = { tank: ['Spawn_Ground', 'Melee_Blocking'], fighter: ['Spawn_Ground', 'Melee_2H_Attack_Spinning'], assassin: ['Spawn_Ground', 'Melee_Dualwield_Attack_Slice', 'Dodge_Backward'],
+const SIDLE = { tank: 'Melee_2H_Idle', fighter: 'Melee_2H_Idle', assassin: 'Idle_B', mage: 'Idle_A', marksman: 'Ranged_Bow_Idle', support: 'Idle_A' };
+const INTRO = { tank: ['Spawn_Ground', 'Melee_2H_Attack_Slice'], fighter: ['Spawn_Ground', 'Melee_2H_Attack_Spinning'], assassin: ['Spawn_Ground', 'Melee_Dualwield_Attack_Slice', 'Dodge_Backward'],
   mage: ['Spawn_Ground', 'Ranged_Magic_Summon'], marksman: ['Spawn_Ground', 'Ranged_Bow_Draw', 'Ranged_Bow_Release'], support: ['Spawn_Ground', 'Ranged_Magic_Raise'] };
 const STATL = ['ความทน', 'โจมตี', 'สกิล', 'ความยาก'];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -78,7 +79,7 @@ export function heroSelect(A, o) {
   let R3 = null, scene, cam, ped, ring2, beam, rimL, H = null, intro = [], introI = 0, introT = 0, yaw = 0, yawV = 0, drag = null, raf = 0, last = performance.now(), flash = 0;
   try {
     R3 = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true }); R3.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R3.outputColorSpace = THREE.SRGBColorSpace; R3.toneMapping = THREE.ACESFilmicToneMapping; R3.toneMappingExposure = 1.15;
-    scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(28, 1, .1, 100); cam.position.set(0, 2.7, 10.5); cam.lookAt(0, 1.75, 0);
+    scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(26, 1, .1, 120); cam.position.set(0, 3.1, 16); cam.lookAt(0, 1.95, 0);
     scene.add(new THREE.HemisphereLight('#dfe6ff', '#4a3a5a', 1.35)); const key = new THREE.DirectionalLight('#fff1dc', 2.4); key.position.set(3, 6, 5); scene.add(key);
     rimL = new THREE.DirectionalLight('#7fb2ff', 2.2); rimL.position.set(-4, 4, -5); scene.add(rimL);
     const add = m => { m.blending = THREE.AdditiveBlending; m.transparent = true; m.depthWrite = false; return m; };
@@ -94,17 +95,17 @@ export function heroSelect(A, o) {
     cv.style.left = x0 + 'px'; cv.style.top = y0 + 'px'; cv.style.width = w + 'px'; cv.style.height = h + 'px';
     const nm = q('.nm'); nm.style.left = x0 + 'px'; nm.style.width = w + 'px'; if (port) nm.style.top = (y0 - 26) + 'px';
     const ld = q('.ld'); ld.style.left = (x0 + w / 2 - 60) + 'px'; ld.style.top = (y0 + h / 2) + 'px';
-    if (R3) { R3.setSize(w, h, false); cam.aspect = w / h; cam.position.z = cam.aspect < .8 ? 13.5 : 10.5; cam.updateProjectionMatrix(); } }
+    if (R3) { R3.setSize(w, h, false); cam.aspect = w / h; cam.position.z = cam.aspect < .8 ? 20 : 16; cam.updateProjectionMatrix(); } }
   function setHero(i) { sel = i; const h = HD[i]; if (!R3) return;
     if (H) { ped.remove(H.root); H = null; }
     if (!A.RIG.ready) { q('.ld').textContent = 'กำลังโหลดตัวละคร…'; return; } q('.ld').textContent = '';
-    try { H = A.makeRigHero(h.kit); H.root.visible = true; H.root.position.set(0, 0, 0); ped.add(H.root); } catch (e) { console.warn(e); H = null; return; }
+    try { H = A.makeRigHero(h.kit); H.cw = 0; H.idleS = A.RIG.clips && A.RIG.clips[SIDLE[h.kit]] ? SIDLE[h.kit] : H.idle; H.root.visible = true; H.root.position.set(0, 0, 0); ped.add(H.root); } catch (e) { console.warn(e); H = null; return; }
     rimL.color.set(h.c); intro = (INTRO[h.kit] || []).filter(n => A.RIG.clips && A.RIG.clips[n]); introI = 0; introT = 0; yaw = 0; flash = 1;
-    if (intro.length) A.setClip(H, intro[0]); else A.setClip(H, H.idle); }
+    if (intro.length) A.setClip(H, intro[0]); else A.setClip(H, H.idleS); }
   function tick(now) { if (closed) return; raf = requestAnimationFrame(tick); const dt = Math.min(.05, (now - last) / 1000); last = now; if (!R3) return;
     if (!H && A.RIG.ready) setHero(sel);
-    if (H) { if (introI < intro.length) { introT += dt; const c = A.RIG.clips[intro[introI]], dur = c ? c.duration : 1; if (introT >= dur - .05) { introI++; introT = 0; A.setClip(H, introI < intro.length ? intro[introI] : H.idle); } }
-      H.mixer.update(dt); if (H.carry) try { A.doCarry(H, introI < intro.length ? 0 : 1, dt); } catch (e) { } }
+    if (H) { if (introI < intro.length) { introT += dt; const c = A.RIG.clips[intro[introI]], dur = c ? c.duration : 1; if (introT >= dur - .05) { introI++; introT = 0; A.setClip(H, introI < intro.length ? intro[introI] : H.idleS); } }
+      H.mixer.update(dt); if (H.carry) try { A.doCarry(H, 0, dt); } catch (e) { } }
     if (!drag) { yaw += yawV * dt; yawV *= Math.pow(.04, dt); if (Math.abs(yawV) < .05) yaw += (0 - yaw) * Math.min(1, dt * 1.2) * (introI >= intro.length ? .25 : 1); }
     ped.rotation.y = yaw; flash = Math.max(0, flash - dt * .9); ring2.material.opacity = .4 + .25 * Math.sin(now / 500) + flash * .6; ring2.scale.setScalar(1 + flash * .35); beam.material.opacity = .06 + flash * .14;
     R3.render(scene, cam); }
