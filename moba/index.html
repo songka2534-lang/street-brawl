@@ -180,7 +180,7 @@ body.home .title,body.home .bar,body.home .boss,body.home .walkui,body.home #lab
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
   /* auto-update: when a newer version is deployed, reload once so the plain link always runs the latest build */
-  const APPV = '1209f';
+  const APPV = '1209g';
   try { if (/github\.io$/.test(location.hostname)) fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (!j || !j.v || j.v === APPV) return; const k = 'tv_rl_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); const u = new URL(location.href); u.searchParams.set('v', j.v); location.replace(u.toString()); }).catch(() => { }); } catch (e) { }
 
 {
@@ -219,10 +219,11 @@ async function main() {
   let VW = innerWidth, VH = innerHeight;
   const isMobile = matchMedia('(pointer:coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
   let Q = (() => { try { const v = localStorage.getItem('tv_q'); if (v !== null && [0, 1, 2].includes(+v)) return +v; } catch (e) { } return isMobile ? 0 : 1; })(), hiQ = Q >= 1;
-  const pr = () => Math.min(devicePixelRatio || 1, Q === 2 ? 3 : hiQ ? 2 : 1.25);
+  let DRS = 1, drsLow = 0, drsHi = 0, drsCap = 1, drsT = 0, slowQ = 0;
+  const pr = () => Math.max(.7, Math.min(devicePixelRatio || 1, Q === 2 ? 3 : hiQ ? 2 : 1.25) * DRS);
 
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); }
+  try { renderer = new THREE.WebGLRenderer({ antialias: !isMobile, powerPreference: 'high-performance' }); }
   catch (e) { setLoad('เครื่องนี้เปิดกราฟิก 3D (WebGL) ไม่ได้', 100); return; }
   renderer.setPixelRatio(pr()); renderer.setSize(innerWidth, innerHeight, false);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -2109,7 +2110,12 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
     updLabels(); updHeroBars(dt); updShop(dt);
     updShafts(t);
     fpsN++; const now = performance.now(); if (now - fpsT > 500) { { const st = $('#stage'); if (st && (st.clientWidth !== VW || st.clientHeight !== VH)) resize(); } const fps = fpsN * 1000 / (now - fpsT); fpsN = 0; fpsT = now; fpsEl.textContent = 'FPS ' + Math.round(fps);
-      if (Q === 2 && fps < 30) { slowT += .5; if (slowT >= 3) $('#gfxWarn').hidden = false; } else slowT = 0; }
+      if (Q === 2 && fps < 30 && !GAMEON) { slowT += .5; if (slowT >= 3) $('#gfxWarn').hidden = false; } else slowT = 0;
+      if (GAMEON || document.body.classList.contains('home')) { const tNow = now / 1000;
+        if (fps < 50) { drsHi = 0; if (++drsLow >= 2 && DRS > .5) { drsCap = DRS; DRS = Math.max(.5, DRS * .85); drsLow = 0; drsT = tNow; resize(); } }
+        else if (fps > 58) { drsLow = 0; if (++drsHi >= 10 && DRS < 1 && (DRS * 1.08 < drsCap * .98 || tNow - drsT > 30)) { DRS = Math.min(1, DRS * 1.08); drsHi = 0; resize(); } }
+        else { drsLow = 0; drsHi = 0; }
+        if (isMobile && Q > 0 && GAMEON && fps < 40) { if (++slowQ >= 6) { slowQ = 0; setQ(0); showCap('ลดกราฟิกเป็น "ประหยัด" อัตโนมัติ เพื่อให้เล่นลื่นขึ้น', 3000); } } else slowQ = 0; } }
     const shk = SHK.a; SHK.a *= Math.exp(-7 * dt); if (shk > .01) { vP.copy(camera.position); camera.position.x += (R() - .5) * shk; camera.position.y += (R() - .5) * shk; camera.position.z += (R() - .5) * shk; }
     if (hiQ) { try { composer.render(); } catch (e) { if (gtao && gtao.enabled) { gtao.enabled = false; gtao = null; } else throw e; } } else renderer.render(scene, camera);
     if (shk > .01) camera.position.copy(vP);

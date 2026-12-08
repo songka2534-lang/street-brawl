@@ -14,8 +14,8 @@ const CSS = `
 .hm .ib{height:40px;padding:0 13px;display:flex;align-items:center;gap:7px;font:inherit;font-size:13px;color:#eef3ff;cursor:pointer}
 .hm svg.i{width:20px;height:20px;flex:none}
 .hm .logo{position:absolute;left:50%;top:12px;transform:translateX(-50%);font-family:Georgia,'Times New Roman',serif;font-weight:700;font-size:24px;color:#fff3d1;text-shadow:0 0 14px #ffb84a;letter-spacing:.05em;pointer-events:none;white-space:nowrap}
-.hm .stage{position:absolute;left:12%;width:36%;top:70px;bottom:210px;touch-action:none;cursor:grab}
-.hm .hinfo{position:absolute;left:30%;bottom:118px;transform:translateX(-50%);text-align:center;white-space:nowrap}
+.hm .stage{position:absolute;left:12%;width:36%;top:70px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 196px);touch-action:none;cursor:grab}
+.hm .hinfo{position:absolute;left:30%;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 104px);transform:translateX(-50%);text-align:center;white-space:nowrap}
 .hm .hn{font-size:26px;font-weight:700;text-shadow:0 2px 6px #000}.hm .hn small{display:block;font-size:13px;color:#ffe6a0;font-weight:400}
 .hm .hsw{margin-top:7px;display:inline-flex;gap:8px}
 .hm .chip{display:flex;align-items:center;gap:7px;height:38px;padding:0 12px 0 5px;font:inherit;font-size:12px;color:#eef3ff;cursor:pointer}
@@ -62,7 +62,7 @@ const CSS = `
  .hm .play{top:50px;right:max(10px,env(safe-area-inset-right));width:272px;padding:9px}.hm .play h2{font-size:12px;margin-bottom:6px}.hm .mode{padding:6px 8px;margin-bottom:6px;gap:9px}.hm .mode .mi{width:32px;height:32px;border-radius:9px}.hm .mode .mi svg{width:19px;height:19px}.hm .mode b{font-size:13px}.hm .mode small{font-size:10.5px}
  .hm .jn{padding:6px 8px}.hm .jmi{width:32px;height:32px;border-radius:9px}.hm .jmi svg{width:19px;height:19px}.hm .jn b{font-size:13px}.hm .jn small{font-size:10.5px}.hm .jr{margin-top:6px}.hm .jr input,.hm .jr button{height:32px}.hm .jr input{font-size:15px}
  .hm .dock{left:max(10px,env(safe-area-inset-left));transform:none;bottom:max(6px,env(safe-area-inset-bottom));padding:4px;gap:4px}.hm .dk{width:66px;height:50px;font-size:10px;gap:2px}.hm .dk svg{width:19px;height:19px}.hm .dk small{display:none}
- .hm .stage{left:8%;width:40%;top:46px;bottom:134px}.hm .hinfo{bottom:62px}.hm .hn{font-size:17px}.hm .hn small{font-size:10px}.hm .hsw{margin-top:4px;gap:5px}.hm .chip{height:28px;font-size:10px;padding:0 8px 0 3px}.hm .dot{width:22px;height:22px}.hm .dot svg{width:13px;height:13px}.hm .ver{display:none}
+ .hm .stage{left:8%;width:40%;top:44px;bottom:calc(max(6px,env(safe-area-inset-bottom)) + 136px)}.hm .hinfo{bottom:calc(max(6px,env(safe-area-inset-bottom)) + 64px)}.hm .hn{font-size:17px}.hm .hn small{font-size:10px}.hm .hsw{margin-top:4px;gap:5px}.hm .chip{height:28px;font-size:10px;padding:0 8px 0 3px}.hm .dot{width:22px;height:22px}.hm .dot svg{width:13px;height:13px}.hm .ver{display:none}
  .hm .pnl{padding:10px 14px}.hm .grp{margin-top:7px}.hm .seg{min-height:30px}}
 @media (max-width:640px) and (min-height:501px){.hm .play{left:12px;right:12px;width:auto;top:auto;bottom:96px}.hm .stage{left:0;width:100%;top:56px;bottom:560px}.hm .hinfo{left:50%;bottom:auto;top:calc(100% - 556px)}.hm .hn{font-size:20px}.hm .dock{width:calc(100vw - 16px);justify-content:space-between}.hm .dk{flex:1;width:auto;height:64px;font-size:10px}.hm .dk small,.hm .ver,.hm .logo{display:none}.hm .ib{font-size:0;gap:0;padding:0 10px}.hm .prof small{display:none}}
 `;
