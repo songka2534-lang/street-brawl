@@ -1,7 +1,7 @@
 import { ITEMS, SETS } from './shop.js';
 import { icon, SPELLS } from './icons.js?v=1209x';
-import { heroSelect } from './select.js?v=1209x';
-import { homeCSS, homeHTML, heroStage } from './home.js?v=1209s';
+import { heroSelect } from './select.js?v=1209y';
+import { homeCSS, homeHTML, heroStage } from './home.js?v=1209y';
 import { createSfx } from './sfx.js?v=1209v';
 /* Thunder Valley MOBA — single-player combat slice: hero, minion waves, towers, nexus, gold, items */
 const CSS = `
@@ -1289,7 +1289,7 @@ export function createGame(A) {
       if (mode === 'menu') h = `<h2>เล่นเกม</h2>${nameBox()}<div class="gmode"><button data-m="bot"><b>เล่นกับบอท</b><span>เล่นคนเดียว 5 ต่อ 5</span></button><button class="gold" data-m="host"><b>${busy ? 'กำลังสร้างห้อง…' : 'สร้างห้องออนไลน์'}</b><span>ได้รหัส 5 ตัว ส่งให้เพื่อน</span></button><button data-m="join"><b>เข้าห้องด้วยรหัส</b><span>กรอกรหัสที่เพื่อนส่งมา</span></button></div>${errP()}<button class="ggo2" data-x>ยกเลิก</button>`;
       else if (mode === 'bot') h = `<h2>เลือกฮีโร่</h2><p>5 ต่อ 5 · คุณ + บอททีมฟ้า 4 ตัว ปะทะบอททีมแดง 5 ตัว · บอทแบ่งเลนตามสายเอง</p>${grid()}${spRow()}
         ${[['b', 'บอททีมเรา'], ['r', 'บอทศัตรู']].map(([tm, lb]) => `<div class="gdf"><span>${lb}</span>${Object.keys(DIFF).map(k => `<button class="${BOTCFG[tm] === k ? 'on' : ''}" data-df="${tm}:${k}">${DIFF[k].n}</button>`).join('')}</div>`).join('')}
-        <button class="ggo" data-go>${A.RIG.ready ? 'เริ่มเกม' : 'กำลังโหลดตัวละคร…'}</button><button class="ggo2" data-back>กลับ</button>
+        <button class="ggo" data-go>${A.RIG.all ? 'เริ่มเกม' : 'กำลังโหลดตัวละคร…'}</button><button class="ggo2" data-back>กลับ</button>
         <p class="gkeys">คอม: WASD เดิน · Space ตี (กดค้าง) · 1 2 3 สกิล · B วาป · ล้อเมาส์ซูม — มือถือ: จอยซ้าย ปุ่มขวา</p>`;
       else if (mode === 'join') h = `<h2>เข้าห้องด้วยรหัส</h2>${nameBox()}<input class="gcodein" data-code maxlength="5" placeholder="รหัส 5 ตัว" value="${esc(code0)}" autocapitalize="characters" autocomplete="off" spellcheck="false"><button class="ggo" data-join>${busy ? 'กำลังเชื่อมต่อ…' : 'เข้าห้อง'}</button>${errP()}<button class="ggo2" data-back>กลับ</button>`;
       else if (mode === 'lobby') { const host = me === 'host';
@@ -1300,7 +1300,7 @@ export function createGame(A) {
             <div class="gteams"><div class="gtb"><b>ทีมฟ้า</b>${team('b')}</div><div class="gtr"><b>ทีมแดง</b>${team('r')}</div></div>
             <div class="grow2"><button data-pickh style="border-color:#d4ab4e;min-height:46px"><b style="color:#ffe6a0">${esc(A.HD[sel].n)}</b> · ${esc(SPD[mySpell].n)} · แตะเพื่อเลือกฮีโร่</button></div>
             ${host ? `<div class="gdf"><span>บอทเติมช่องว่าง</span>${Object.keys(DIFF).map(k => `<button class="${L.diff === k ? 'on' : ''}" data-ld="${k}">${DIFF[k].n}</button>`).join('')}</div>` : `<p>บอทเติมช่องว่าง: ${DIFF[L.diff] ? DIFF[L.diff].n : 'ปกติ'}</p>`}
-            ${host ? `<button class="ggo" data-start>${A.RIG.ready ? 'เริ่มเกม' : 'กำลังโหลดตัวละคร…'}</button>` : `<p class="gwait">รอหัวห้องกดเริ่มเกม…</p>`}
+            ${host ? `<button class="ggo" data-start>${A.RIG.all ? 'เริ่มเกม' : 'กำลังโหลดตัวละคร…'}</button>` : `<p class="gwait">รอหัวห้องกดเริ่มเกม…</p>`}
             ${errP()}<button class="ggo2" data-leave>ออกจากห้อง</button>`; } }
       ov.innerHTML = `<div class="gov"><div class="gcard">${h}</div></div>`; };
     const pushL = () => { if (conn && me === 'host') conn.bcast({ t: 'L', L }); draw(); };
@@ -1326,7 +1326,7 @@ export function createGame(A) {
     const doJoin = async code => { if (busy) return; busyK = 'join'; code0 = code; if (!/^[A-Z0-9]{5}$/.test(code)) { err = 'รหัสห้องต้องมี 5 ตัว'; draw(); return; } busy = true; err = ''; draw();
       try { const N = await loadNet(); conn = await N.join(code, { onData: m => route && route(null, m), onClose: () => lostC() }); me = conn.id; L = null; mode = 'lobby'; route = lobbyC; G.lastRoom = code; conn.send({ t: 'hi', name: nm, hi: sel, sp: mySpell, cid: CID, sk: skinOf(sel) }); }
       catch (e) { err = netErr(e); conn = null; } busy = false; draw(); };
-    const startNet = () => { if (!A.RIG.ready || !conn) return; live = true; const players = L.players.map(p => ({ ...p })); conn.bcast({ t: 'go', players, diff: L.diff, mode: L.mode || 5 }); G.nextMode = L.mode || 5; route = (pid, m) => netHostMsg(pid, m); kill();
+    const startNet = () => { if (!A.RIG.all || !conn) return; live = true; const players = L.players.map(p => ({ ...p })); conn.bcast({ t: 'go', players, diff: L.diff, mode: L.mode || 5 }); G.nextMode = L.mode || 5; route = (pid, m) => netHostMsg(pid, m); kill();
       G.net = { host: true, api: conn, me: 'host', players }; start(players[0].hi, players.filter(p => p.id !== 'host'), L.diff, nm); };
     const share = () => { const url = 'https://songka2534-lang.github.io/street-brawl/moba/?room=' + L.code, text = 'มาเล่น Asni Valley ด้วยกัน รหัสห้อง ' + L.code;
       const ok = () => { flash = 'คัดลอกแล้ว'; draw(); setTimeout(() => { flash = ''; if (document.body.contains(ov)) draw(); }, 1600); };
@@ -1356,8 +1356,8 @@ export function createGame(A) {
       if (q('[data-share]')) { share(); return; }
       if (q('[data-start]')) { startNet(); return; }
       if (q('[data-leave]')) { close(); L = null; me = null; route = null; mode = 'menu'; draw(); return; }
-      if (q('[data-go]')) { if (!A.RIG.ready) return; kill(); start(sel); } });
-    const wait = setInterval(() => { if (!document.body.contains(ov)) return clearInterval(wait); if (A.RIG.ready) { if (mode === 'bot' || (mode === 'lobby' && me === 'host')) draw(); clearInterval(wait); } }, 500); }
+      if (q('[data-go]')) { if (!A.RIG.all) return; kill(); start(sel); } });
+    const wait = setInterval(() => { if (!document.body.contains(ov)) return clearInterval(wait); if (A.RIG.all) { if (mode === 'bot' || (mode === 'lobby' && me === 'host')) draw(); clearInterval(wait); } }, 500); }
   /* ---------- lifecycle ---------- */
   function start(i, remotes = [], diff = null, myName = null) { G.mode = G.nextMode || MODE; G.nextMode = null; SFX.music(false); SFX.ambient(true); firstBlood = false; RUNCFG = diff ? { b: diff, r: diff } : BOTCFG; uid = 0; byId = new Map(); G.netT = 0; G.heroIdx = i; G.T = 0; units = []; timers = []; zones = []; over = false; kills = 0; wave = 0; nextWave = 8; lastStats = '#'; recall = null; atkHeld = false;
     A.enter(); const sh = A.shop(); sh.S.inv.length = 0; sh.S.gold = 300; sh.setHero(i);

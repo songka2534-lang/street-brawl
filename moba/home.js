@@ -146,11 +146,11 @@ export function heroStage(A) {
   const INTRO = { tank: ['Spawn_Ground', 'Melee_2H_Attack_Slice'], fighter: ['Spawn_Ground', 'Melee_2H_Attack_Spinning'], assassin: ['Spawn_Ground', 'Melee_Dualwield_Attack_Slice'], mage: ['Spawn_Ground', 'Ranged_Magic_Summon'], marksman: ['Spawn_Ground', 'Ranged_Bow_Release'], support: ['Spawn_Ground', 'Ranged_Magic_Raise'] };
   const SIDLE = { tank: 'Melee_2H_Idle', fighter: 'Melee_2H_Idle', assassin: 'Idle_B', mage: 'Idle_A', marksman: 'Ranged_Bow_Idle', support: 'Idle_A' };
   let skn = 0;
-  function build() { if (H) { ped.remove(H.root); H = null; } if (!kit || !A.RIG.ready) return;
+  function build() { if (H) { ped.remove(H.root); H = null; } if (!kit || !A.RIG.has(kit)) return;
     try { H = A.makeRigHero(kit); H.root.visible = true; H.root.position.set(0, 0, 0); H.root.rotation.set(0, 0, 0); ped.add(H.root); } catch (e) { console.warn('home hero', e); H = null; return; }
     rim.color.set(col); intro = (INTRO[kit] || []).filter(n => A.RIG.clips[n]); ii = 0; it = 0; flash = 1; H.idleS = A.RIG.clips[SIDLE[kit]] ? SIDLE[kit] : H.idle; A.setClip(H, intro.length ? intro[0] : H.idleS); if (A.applySkin) A.applySkin(H, skn); }
   function post(dt) { if (!el || !document.body.contains(el)) return; const r = el.getBoundingClientRect(); if (r.width < 20 || r.height < 20) return;
-    t += dt; if (!H && kit && A.RIG.ready) build();
+    t += dt; if (!H && kit && A.RIG.has(kit)) build();
     if (H) { if (ii < intro.length) { it += dt; const c = A.RIG.clips[intro[ii]]; if (it >= (c ? c.duration : 1) - .05) { ii++; it = 0; A.setClip(H, ii < intro.length ? intro[ii] : H.idleS); } } H.mixer.update(dt); if (H.carry) try { A.doCarry(H, 0, dt); } catch (e) { } }
     if (!drag) { yaw += yawV * dt; yawV *= Math.pow(.04, dt); if (Math.abs(yawV) < .05) yaw += (0 - yaw) * Math.min(1, dt * .8); }
     ped.rotation.y = yaw; flash = Math.max(0, flash - dt * .9); ring.material.opacity = .4 + .25 * Math.sin(t * 2) + flash * .6; ring.scale.setScalar(1 + flash * .35); beam.material.opacity = .06 + flash * .14;

@@ -180,7 +180,7 @@ body.home .title,body.home .bar,body.home .boss,body.home .walkui,body.home #lab
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
   /* auto-update: when a newer version is deployed, reload once so the plain link always runs the latest build */
-  const APPV = '1209x';
+  const APPV = '1209y';
   try { if (/github\.io$/.test(location.hostname)) fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (!j || !j.v || j.v === APPV) return; const k = 'tv_rl_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); const u = new URL(location.href); u.searchParams.set('v', j.v); location.replace(u.toString()); }).catch(() => { }); } catch (e) { }
 
 {
@@ -2028,7 +2028,7 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
   function openHome() { ensureGame().then(G => G.pick()).catch(e => { console.error(e); showCap('เปิดเมนูเกมไม่สำเร็จ ลองรีเฟรชหน้า', 4000); }); }
   $('#playBtn').addEventListener('click', openHome);
   /* ---------- real rigged characters: KayKit mannequin + motion clips (CC0) ---------- */
-  const RIG = { ready: false, clips: {} };
+  const RIG = { ready: false, clips: {} }; RIG.XK = new Set(HD.filter(h => h.arch).map(h => h.kit)); RIG.has = k => !!RIG.ready && (!RIG.XK.has(k) || !!RIG.xReady);
   const LOOPS = new Set(['Skeletons_Idle', 'Skeletons_Walking', 'Idle_A', 'Idle_B', 'Running_A', 'Running_B', 'Running_HoldingBow', 'Sneaking', 'Melee_Blocking', 'Melee_2H_Idle', 'Ranged_Bow_Idle', 'Ranged_Bow_Aiming_Idle', 'Walking_Backwards', 'Walking_A', 'Melee_2H_Attack_Spinning', 'Ranged_Magic_Spellcasting', 'Ranged_Magic_Spellcasting_Long']);
   const IDLE = { tank: 'Idle_A', fighter: 'Melee_2H_Idle', assassin: 'Idle_B', mage: 'Idle_A', marksman: 'Ranged_Bow_Idle', support: 'Idle_A', skwar: 'Idle_A', skmage: 'Idle_A', skrogue: 'Idle_B', skxbow: 'Idle_A', slime: 'Idle_A', bat: 'Idle_A', dragon: 'Idle_A' };
   const BACK = ['Walking_Backwards', 1.8];
@@ -2056,7 +2056,7 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
   function setClip(H, w) {
     const [name, ts] = Array.isArray(w) ? w : [w, 1];
     if (H.cur === name) { if (H.curA) H.curA.timeScale = ts; return; }
-    const c = H.xs ? H.xc[xClip(H.xs, name, H)] : RIG.clips[name]; if (!c) return;
+    const c = H.xs ? H.xc[name] || H.xc[xClip(H.xs, name, H)] : RIG.clips[name]; if (!c) return;
     const a = H.mixer.clipAction(c); a.reset(); a.timeScale = ts; a.setLoop(LOOPS.has(name) ? THREE.LoopRepeat : THREE.LoopOnce, Infinity); a.clampWhenFinished = true; a.enabled = true; a.setEffectiveWeight(1); a.play();
     if (H.curA) H.curA.crossFadeTo(a, .15, false); H.cur = name; H.curA = a;
   }
@@ -2066,7 +2066,7 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
   /* non-KayKit models (Quaternius, converted from FBX): own clips, mapped from the KayKit clip names the game asks for */
   const XCHAR = { bat: { f: 'M_Bat', h: 3.1, y: .9, yaw: 0, set: { idle: 'Bat_Flying', run: 'Bat_Flying', atk: ['Bat_Attack', 'Bat_Attack2'], spell: 'Bat_Attack2', hit: 'Bat_Hit', death: 'Bat_Death' } },
     dragon: { f: 'M_Dragon', h: 3.6, y: .7, yaw: 0, set: { idle: 'Dragon_Flying', run: 'Dragon_Flying', atk: ['Dragon_Attack', 'Dragon_Attack2'], spell: 'Dragon_Attack2', hit: 'Dragon_Hit', death: 'Dragon_Death' } },
-    slime: { f: 'M_Slime', h: 2.5, w: 3.4, y: 0, yaw: Math.PI / 2, set: { idle: 'Slime_Idle', run: 'Slime_Walk', atk: ['Slime_Attack'], spell: 'Slime_Attack', hit: 'Slime_Idle', death: 'Slime_Death' } } };
+    slime: { f: 'M_Slime', h: 2.5, w: 3.4, y: 0, yaw: -Math.PI / 2, set: { idle: 'Slime_Idle', run: 'Slime_Walk', atk: ['Slime_Attack'], spell: 'Slime_Attack', hit: 'Slime_Idle', death: 'Slime_Death' } } };
   function xClip(set, name, H) { if (/Death/.test(name)) return set.death; if (/Hit/.test(name)) return set.hit; if (/Running|Walking|Sneaking|Dodge|Jump|Crawl/.test(name)) return set.run;
     if (/Magic|Spell|Summon|Raise|Throw|Use_Item|Interact|Taunt/.test(name)) return set.spell; if (/Attack|Shoot|Release|Stab|Slice|Chop|Spin|Kick|Punch|Draw/.test(name)) { H.atkN = (H.atkN || 0) + 1; return set.atk[H.atkN % set.atk.length]; } return set.idle; }
   /* greatsword resting on the shoulder: aim the blade from the hand over the right shoulder, blend back to the swing when attacking */
@@ -2137,8 +2137,8 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
     H.root.add(g); H.aura = g; }
   let walkRig = null;
   function upgradeHeroes() {
-    HD.forEach((h, i) => { const old = HEROS[i], nh = makeRigHero(h.kit); nh.root.visible = old.root.visible; scene.remove(old.root); HEROS[i] = nh; });
-    walkRig = makeRigHero('tank'); walkRig.root.visible = true; walkRig.root.scale.setScalar(1 / 1.6); scene.remove(walkRig.root);
+    HD.forEach((h, i) => { if (!RIG.has(h.kit) || HEROS[i].rig) return; const old = HEROS[i], nh = makeRigHero(h.kit); nh.root.visible = old.root.visible; scene.remove(old.root); HEROS[i] = nh; });
+    if (walkRig) return; walkRig = makeRigHero('tank'); walkRig.root.visible = true; walkRig.root.scale.setScalar(1 / 1.6); scene.remove(walkRig.root);
     hero.children.forEach(c => { c.visible = false; }); hero.add(walkRig.root);
     $('#hnote').textContent = 'ตัวละครและท่าทางจริงจากชุด KayKit · กด ▶ ดูสกิล แล้วดูที่ฮีโร่หน้าฐานทีมฟ้า';
   }
@@ -2151,11 +2151,15 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float rim =
       gl.forEach(g => g.animations.forEach(c => { if (!RIG.clips[c.name]) RIG.clips[c.name] = c; }));
       const [ch, wp] = await Promise.all([import('./models/rig_chars.js'), import('./models/rig_weapons.js')]); RIG.chars = {}; RIG.w = {};
       await Promise.all([...Object.entries(ch.default).map(async ([k, v]) => { RIG.chars[k] = (await ld.parseAsync(fromB64(v), '')).scene; }), ...Object.entries(wp.default).map(async ([k, v]) => { RIG.w[k] = (await ld.parseAsync(fromB64(v), '')).scene; })]);
-      try { const xp = (await import('./models/rig_x1.js')).default; RIG.x = {};
-        await Promise.all([...Object.entries(xp.chars).map(async ([k, v]) => { RIG.chars[k] = (await ld.parseAsync(fromB64(v), '')).scene; }), ...Object.entries(xp.weapons).map(async ([k, v]) => { RIG.w[k] = (await ld.parseAsync(fromB64(v), '')).scene; }),
-          ...Object.entries(xp.clips).map(async ([k, v]) => { (await ld.parseAsync(fromB64(v), '')).animations.forEach(c => { if (!RIG.clips[c.name]) RIG.clips[c.name] = c; }); }), ...Object.entries(xp.x).map(async ([k, v]) => { RIG.x[k] = await ld.parseAsync(fromB64(v), ''); })]);
-      } catch (e) { console.warn('extra heroes failed', e); }
+
       RIG.base = gl[0].scene; RIG.SkU = SkU; RIG.ready = true; upgradeHeroes(); LDS.char = true; ldUpd();
+      /* the 7 extra heroes (≈4 MB) load after the home screen is up, so the first load is as fast as before */
+      RIG.xP = (async () => {
+        try { const xp = (await import('./models/rig_x1.js')).default; RIG.x = {};
+          await Promise.all([...Object.entries(xp.chars).map(async ([k, v]) => { RIG.chars[k] = (await ld.parseAsync(fromB64(v), '')).scene; }), ...Object.entries(xp.weapons).map(async ([k, v]) => { RIG.w[k] = (await ld.parseAsync(fromB64(v), '')).scene; }),
+            ...Object.entries(xp.clips).map(async ([k, v]) => { (await ld.parseAsync(fromB64(v), '')).animations.forEach(c => { if (!RIG.clips[c.name]) RIG.clips[c.name] = c; }); }), ...Object.entries(xp.x).map(async ([k, v]) => { RIG.x[k] = await ld.parseAsync(fromB64(v), ''); })]);
+        } catch (e) { console.warn('extra heroes failed', e); }
+        RIG.xReady = true; RIG.all = true; try { upgradeHeroes(); } catch (e) { } })();
     } catch (e) { console.warn('rig load failed', e); LDS.char = true; ldUpd(); }
   })();
 
