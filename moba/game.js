@@ -18,6 +18,24 @@ const CSS = `
 .gbtn.lowmp{border-color:#3f6fd8;color:#8cb4ff}
 .gbtn.atk{width:96px;height:96px;right:0;bottom:0;font-size:15px;font-weight:700;background:radial-gradient(circle at 40% 35%,#3a4a7a,#141f44)}
 .gbtn.s{width:64px;height:64px;font-size:12px}
+.gbtn.s.lock{filter:grayscale(.85) brightness(.6)}.gbtn.s.lock .cn{font-size:12px!important;color:#ffe6a0}
+.gxp{position:absolute;inset:-5px;width:52px;height:52px;pointer-events:none;transform:rotate(-90deg)}.gxp circle{fill:none;stroke-width:3.5}.gxp .bg{stroke:rgba(0,0,0,.55)}.gxp .fg{stroke:#ffd66a;stroke-linecap:round;transition:stroke-dashoffset .3s}
+.glv{position:absolute;right:-9px;bottom:6px;z-index:3;width:20px;height:20px;border-radius:50%;background:linear-gradient(#ffe08a,#c87a1e);border:1.5px solid #fff3d1;color:#3a2206;font:700 11px/17px system-ui,sans-serif;text-align:center}
+.glvup{position:absolute;left:50%;top:30%;transform:translateX(-50%);text-align:center;pointer-events:none;opacity:0}.glvup b{display:block;font:700 30px/1.1 Georgia,serif;letter-spacing:.06em;color:#fff3d1;text-shadow:0 0 14px #ffb84a,0 2px 0 #8a5a1a}.glvup small{display:block;font-size:13px;color:#ffe6a0;text-shadow:0 1px 3px #000}
+.glvup.go{animation:glvA 2.2s ease-out}@keyframes glvA{0%{opacity:0;transform:translate(-50%,10px) scale(.8)}12%{opacity:1;transform:translate(-50%,0) scale(1.06)}20%{transform:translate(-50%,0) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-14px)}}
+.gmm{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:170px;height:170px;border-radius:12px;border:2px solid rgba(212,171,78,.85);background:#25402d;box-shadow:0 2px 10px rgba(0,0,0,.5);touch-action:none}
+@media (max-height:500px){.gmm{width:118px;height:118px;border-radius:10px}}
+.gend{position:absolute;inset:0;z-index:20;background:rgba(4,8,20,.74);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px;pointer-events:auto;overflow:auto}
+.gend .ban{font:700 46px/1 Georgia,serif;letter-spacing:.12em;color:#fff3d1;text-shadow:0 0 22px #ffb84a,0 3px 0 #8a5a1a}.gend .ban.l{color:#d9e2f5;text-shadow:0 0 18px #7f9fd8,0 3px 0 #2a3a6a}
+.gend .sub{font-size:13px;color:#cfd9f2;margin:6px 0 10px;text-align:center}
+.gend .tbls{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.gend table{border-collapse:collapse;min-width:min(470px,96vw);background:rgba(10,16,40,.9);border-radius:12px;overflow:hidden;font-size:12.5px}.gend th{background:rgba(255,255,255,.06);color:#9fb0d6;font-weight:400;padding:5px 6px}.gend td{padding:5px 6px;text-align:center;border-top:1px solid rgba(255,255,255,.06)}.gend td.n{text-align:left;white-space:nowrap}
+.gend .tb{outline:1px solid #4a8ee0}.gend .tr{outline:1px solid #e05a4a}.gend tr.me td{background:rgba(255,214,106,.13)}
+.gend .hi{display:inline-block;width:22px;height:22px;border-radius:50%;vertical-align:middle;margin-right:6px;overflow:hidden;position:relative}.gend .hi svg{width:22px;height:22px}
+.gend .mvp{display:inline-block;padding:0 5px;margin-left:4px;border-radius:6px;background:linear-gradient(#ffe08a,#c87a1e);color:#3a2206;font-size:10px;font-weight:700}
+.gend .dm{display:inline-block;height:6px;border-radius:3px;background:#ff8a5a;vertical-align:middle;margin-right:4px}
+.gend .btns{display:flex;gap:10px;margin-top:12px}.gend button{height:42px;padding:0 22px;border-radius:11px;border:1px solid rgba(255,255,255,.3);background:rgba(8,14,32,.7);color:#eef3ff;font:inherit;font-size:15px;cursor:pointer}.gend button.g{border:none;background:linear-gradient(#ffe08a,#e39a2a);color:#3a2206;font-weight:700}
+@media (max-height:500px){.gend .ban{font-size:30px}.gend table{font-size:11px}.gend td,.gend th{padding:3px 5px}.gend .sub{margin:3px 0 6px}.gend .btns{margin-top:8px}.gend button{height:34px}}
 .gico{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}.gbtn{box-shadow:0 2px 8px rgba(0,0,0,.55)}.gbtn .kh{z-index:2;background:rgba(0,0,0,.55);border-radius:6px;padding:0 4px;color:#e6ecfa}.gbtn .cd,.gbtn .cn{z-index:1}
 .gbtn.gsp{width:56px;height:56px;border-color:#ffd66a}.gbtn.grc{border-color:#5a8ad8}
 .gpas{position:absolute;top:max(10px,env(safe-area-inset-top));left:calc(max(12px,env(safe-area-inset-left)) + 196px);width:42px;height:42px;border-radius:11px;border:1px solid #d4ab4e;overflow:visible;background:#0c1530}.gpas .gico{border-radius:10px;overflow:hidden}.gpas .pv{position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);white-space:nowrap;font-size:10px;line-height:14px;padding:0 5px;border-radius:7px;background:rgba(8,14,32,.9);border:1px solid #d4ab4e;color:#ffe6a0}.gpas.glow{box-shadow:0 0 0 2px #ffd66a,0 0 14px #ffd66a}
@@ -82,7 +100,7 @@ export function createGame(A) {
     for (const n of A.nexi) units.push(mkUnit({ kind: 'nexus', team: n.team, g: n.g, x: n.g.position.x, z: n.g.position.z, y: n.g.position.y, max: 7000, atk: 300, as: .9, range: 12, armor: 60, mr: 60, radius: 7.5, bw: 120, col: n.team === 'b' ? '#4fa3ff' : '#e24b4a', bh: 15 }));
   }
   function mkUnit(o) { const u = Object.assign({ id: ++uid, alive: true, hp: o.max, mp: 0, mpMax: 0, ap: 0, mr: 0, armor: 0, cd: 0, speed: 0, radius: .8, y: A.gy(o.x, o.z), shield: 0, shieldEnd: 0, dr: 0, drEnd: 0, slowK: 0, slowEnd: 0, spdK: 0, spdEnd: 0, stunEnd: 0, invisUntil: 0, invulnUntil: 0, burn: null }, o);
-    u.bar = o.kind === 'minion' ? null : A.mkBar({ name: o.name || '', w: o.bw || 44, col: o.col, max: o.max, mp: o.mpMax || 0, tick: o.kind === 'hero' ? 500 : 1000 }); if (u.bar) u.bar.on = false; byId.set(u.id, u); return u; }
+    u.bar = o.kind === 'minion' ? null : A.mkBar({ name: o.name || '', lv: o.kind === 'hero' ? 1 : 0, w: o.bw || 44, col: o.col, max: o.max, mp: o.mpMax || 0, tick: o.kind === 'hero' ? 500 : 1000 }); if (u.bar) u.bar.on = false; byId.set(u.id, u); return u; }
   function hittable(u) { if (!u.alive) return false;
     if (u.kind === 'tower') { if (u.tier === 0) return true; return !units.some(o => o.kind === 'tower' && o.alive && o.team === u.team && o.lane === u.lane && o.tier < u.tier); }
     if (u.kind === 'nexus') return units.some(o => o.kind === 'tower' && !o.alive && o.team === u.team && o.tier === 2);
@@ -119,11 +137,11 @@ export function createGame(A) {
   function syncBar(u, hit) { const B = u.bar; if (!B) return; B.max = u.max; if (hit) { B.trail = Math.max(B.trail, B.hp); B.last = A.now(); } B.hp = Math.max(0, u.hp); if (B.hp > B.trail) B.trail = B.hp; B.sh = u.shieldEnd > G.T ? u.shield : 0; B.shEnd = A.now() + 99; if (u.mpMax) { B.mpMax = u.mpMax; B.mp = u.mp; } }
   function gold(v, u) { if (NC()) return; stt(P).gold += v; SFX.play(v >= 100 ? 'coin' : 'tick'); A.shop().addGold(v); A.popText(u.x + .8, u.y + (u.bh || 3) + 1.2, '+' + v + ' ทอง', '#ffd66a'); }
   function kill(u, src) { if (!P || NC()) return; u.alive = false; u.hp = 0; if (u.bar) u.bar.on = false; if (u.kind === 'hero') { u.buffB = 0; u.buffR = 0; }
-    if (u.kind === 'minion') { for (const b of bots) if (b.alive && b.team !== u.team) { if (b === src) earn(b, MIN[u.type].gold, u); else if (dist(b, u) < 14) earn(b, 12, u); } if (src === P) { gold(MIN[u.type].gold, u); kills++; } else if (P.alive && u.team === 'r' && dist(u, P) < 14) gold(12, u);
+    if (u.kind === 'minion') { xpNear(u, u.team, u.type === 'c' ? 70 : 35, 16, src); for (const b of bots) if (b.alive && b.team !== u.team) { if (b === src) earn(b, MIN[u.type].gold, u); else if (dist(b, u) < 14) earn(b, 12, u); } if (src === P) { gold(MIN[u.type].gold, u); kills++; } else if (P.alive && u.team === 'r' && dist(u, P) < 14) gold(12, u);
       if (u.bar) A.removeBar(u.bar); u.bar = null; const g = u.g, t0 = G.T; zones.push({ upd: () => { const k = (G.T - t0) / .8; g.rotation.z = Math.min(1, k * 2) * 1.3; g.position.y -= .03; if (k >= 1) { scene.remove(g); const i = units.indexOf(u); if (i >= 0) units.splice(i, 1); return true; } } }); }
-    else if (u.kind === 'tower') { SFX.play('tower', u); fx.fireBoom(pos(u), 1.2, 60, .8); fx.debris(pos(u), 8); fx.addShake(.8); u.g.visible = false; if (u.team === 'r' && (src === P || dist(u, P) < 25)) gold(150, u); for (const b of bots) if (b.team !== u.team && b.alive && dist(b, u) < 25) earn(b, 150, u);
+    else if (u.kind === 'tower') { SFX.play('tower', u); xpNear(u, u.team, 120, 25, null); fx.fireBoom(pos(u), 1.2, 60, .8); fx.debris(pos(u), 8); fx.addShake(.8); u.g.visible = false; if (u.team === 'r' && (src === P || dist(u, P) < 25)) gold(150, u); for (const b of bots) if (b.team !== u.team && b.alive && dist(b, u) < 25) earn(b, 150, u);
       msg(u.team === 'r' ? 'ทำลายป้อมศัตรูได้!' : 'ป้อมทีมเราถูกทำลาย', u.team === 'r' ? '#ffd66a' : '#ff8a7a'); }
-    else if (u.kind === 'nexus') { SFX.play('tower'); fx.fireBoom(pos(u), 2, 120, 1.2); fx.addShake(1.4); u.g.visible = false; bc({ t: 'end', w: u.team === 'r' ? 'b' : 'r' }); endGame(u.team === 'r'); }
+    else if (u.kind === 'nexus') { SFX.play('tower'); fx.fireBoom(pos(u), 2, 120, 1.2); fx.addShake(1.4); u.g.visible = false; bc({ t: 'end', w: u.team === 'r' ? 'b' : 'r', st: endStats() }); endGame(u.team === 'r'); }
     else if (u.kind === 'jungle') jgDie(u, src);
     else if (u.bot) botDie(u, src);
     else if (u === P) { const kb = killer(u, src); P.fxs = []; P.dash = null; const rt = respawnT(); P.deadUntil = G.T + rt; setAnim('Death_A', rt + 1); score.r++; if (kb && kb.bot) earn(kb, 300, u); assist(u, kb); bc({ t: 'kf', k: kb ? kb.id : 0, v: u.id, kn: kb ? kb.name : '', vn: u.name, vt: u.team }); killSnd(u, kb); killStat(u, kb);
@@ -150,7 +168,7 @@ export function createGame(A) {
       else if ((m = part.match(/\+(\d+)% คริติคอล/))) s.crit += +m[1] / 100; else if ((m = part.match(/\+(\d+)% ลดคูลดาวน์/))) s.cdr += +m[1] / 100; else if ((m = part.match(/\+(\d+) ความเร็ว/))) s.spd += +m[1];
       else if ((m = part.match(/ดูดเลือด (\d+)%/))) s.ls += +m[1] / 100; else if ((m = part.match(/เจาะเกราะ (\d+)%/))) s.apen += +m[1] / 100; else if ((m = part.match(/เจาะเวท (\d+)%/))) s.mpen += +m[1] / 100; else if ((m = part.match(/เจาะเวท (\d+)/))) s.mpenF += +m[1]; }
     return s; }
-  function applyItems() { const inv = A.shop().S.inv, sig = inv.map(i => i.n).join(); if (NC()) { if (sig !== netInvSig && P) { netInvSig = sig; G.net.api.send({ t: 'inv', n: inv.map(i => i.n) }); } return; } if (sig === lastStats) return; if (lastStats !== '#' && inv.length) SFX.play('coin'); lastStats = sig; const s = parseSt(inv);
+  function applyItems() { const inv = A.shop().S.inv, sig = inv.map(i => i.n).join(); if (NC()) { if (sig !== netInvSig && P) { netInvSig = sig; G.net.api.send({ t: 'inv', n: inv.map(i => i.n) }); } return; } if (sig === lastStats) return; if (inv.length > (P._invN || 0) && lastStats !== '#') SFX.play('coin'); P._invN = inv.length; lastStats = sig; const s = parseSt(inv);
     const b = P.base, hr = P.hp / P.max, mr = P.mp / P.mpMax; P.atk = b.atk + s.atk; P.ap = b.ap + s.ap; P.armor = b.armor + s.armor; P.mr = b.mr + s.mr; P.as = b.as * (1 + s.as); P.crit = Math.min(1, s.crit); P.cdr = Math.min(.4, s.cdr);
     P.speed = 9 + s.spd * .015; P.ls = s.ls; P.apen = Math.min(.6, s.apen); P.mpen = Math.min(.6, s.mpen); P.mpenF = s.mpenF; P.max = b.hp + s.hp; P.mpMax = b.mp + s.mp; P.hp = P.max * hr; P.mp = P.mpMax * mr; P.bigHeart = inv.some(i => i.n === 'หัวใจยักษ์'); syncBar(P); }
   const AN = { busy: (C = P) => C.animEnd > G.T };
@@ -272,7 +290,7 @@ export function createGame(A) {
   /* point skills: [impact distance in the showcase, hero travel in the showcase, min, max] */
   const POINT = { tank1: [12.6, 10.5, 3, 12.6], tank3: [9.5, 8, 3, 12], fighter2: [12, 11, 3, 12], assa2: [12.6, 11.5, 3, 12.6], mage1: [13, 0, 3, 19], mage2: [12, 0, 3, 18], mage3: [13.5, 0, 3, 19] };
   const MOVE = new Set(['tank1', 'tank3', 'fighter2', 'assa2', 'assa3', 'mark2']), locked = () => P && P.fxs && P.fxs.some(a => a.locked);
-  function cast(i, yawIn, distIn) { if (NC()) { if (!P || !P.alive || over || P.sk[i] > 0) return; const mt = HD().sk[i + 1]; if (P.mp < A.MPCOST[mt[0]]) { A.popText(P.x, P.y + 5.4, 'MP ไม่พอ', '#8cc4ff'); return; } if (recall) cancelRecall();
+  function cast(i, yawIn, distIn) { if (i === 2 && P && ultLocked(P)) { A.popText(P.x, P.y + 5.4, 'อัลติปลดล็อกที่ Lv 4', '#ffd66a'); return; } if (NC()) { if (!P || !P.alive || over || P.sk[i] > 0) return; const mt = HD().sk[i + 1]; if (P.mp < A.MPCOST[mt[0]]) { A.popText(P.x, P.y + 5.4, 'MP ไม่พอ', '#8cc4ff'); return; } if (recall) cancelRecall();
       G.net.api.send({ t: 'c', i, y: yawIn === undefined ? null : Math.round(yawIn * 1000) / 1000, d: distIn === undefined ? null : r1(distIn) }); P.sk[i] = Math.max(P.sk[i], .3); return; }
     if (!P || !P.alive || over || P.stunEnd > G.T || locked()) return; const h = HD(), meta = h.sk[i + 1], cost = A.MPCOST[meta[0]];
     if (P.sk[i] > 0) return; if (P.mp < cost) { A.popText(P.x, P.y + 5.4, 'MP ไม่พอ', '#8cc4ff'); return; }
@@ -312,7 +330,7 @@ export function createGame(A) {
   function dropInd() { if (!ind) return; for (const o of [ind.g, ind.lock]) { scene.remove(o); o.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.material) x.material.dispose(); }); } ind = null; }
   const skId = i => HD().sk[i + 1][4];
   const skR = i => { const id = skId(i), pt = POINT[id], a = AIM[id]; if (pt) return pt[3] + 1; if (!a) return 8; return a[0] === 'self' ? Math.max(4, a[1] + 1) : Math.min(a[1], 30) + 1; };
-  function canStart(i) { if (!P || !P.alive || over || locked() || P.stunEnd > G.T || P.sk[i] > 0) return false; if (P.mp < A.MPCOST[HD().sk[i + 1][0]]) { A.popText(P.x, P.y + 5.4, 'MP ไม่พอ', '#8cc4ff'); return false; } return true; }
+  function canStart(i) { if (i === 2 && P && ultLocked(P)) { A.popText(P.x, P.y + 5.4, 'อัลติปลดล็อกที่ Lv 4', '#ffd66a'); return false; } if (!P || !P.alive || over || locked() || P.stunEnd > G.T || P.sk[i] > 0) return false; if (P.mp < A.MPCOST[HD().sk[i + 1][0]]) { A.popText(P.x, P.y + 5.4, 'MP ไม่พอ', '#8cc4ff'); return false; } return true; }
   function startAim(i, o) { if (aimS || !canStart(i)) return; if (SET.mode === 'auto') { cast(i); return; }
     aimS = Object.assign({ i, dx: 0, dy: 0, drag: false, cancel: false, t0: performance.now() }, o); ind = buildInd(skId(i)); const b = hud && hud.querySelector(`[data-sk="${i}"]`); if (b) b.classList.add('aiming');
     if (!o.key) hud.querySelector('[data-cx]').style.display = 'grid'; }
@@ -373,7 +391,8 @@ export function createGame(A) {
       <button class="gexit pe" data-exit>ออกจากเกม</button><button class="gset pe" data-set>ตั้งค่า</button><div class="gcx" data-cx>ยกเลิก</div><div class="gmsg" data-msg></div>
       <div class="gsk pe">${[0, 1, 2].map(i => { const p = [[118, 6], [86, 78], [16, 116]][i]; return `<button class="gbtn s" data-sk="${i}" title="${h.sk[i + 1][1]}" style="right:${p[0]}px;bottom:${p[1]}px">${icon(h.sk[i + 1][4] || h.kit + (i + 1))}<span class="cd"></span><span class="cn"></span><span class="kh">${i + 1}</span></button>`; }).join('')}
       <button class="gbtn grc" data-rc title="วาปกลับฐาน" style="right:196px;bottom:0">${icon('recall')}<span class="cd"></span><span class="kh">B</span></button><button class="gbtn gsp" data-spl title="${SPD[mySpell].n}" style="right:262px;bottom:0">${icon(mySpell)}<span class="cd"></span><span class="cn"></span><span class="kh">F</span></button><button class="gbtn atk" data-atk title="ตี">${icon('atk:' + h.kit)}<span class="kh">Space</span></button></div>
-      <div class="gbuf" data-buf></div><div class="gpas pe" data-pas title="${h.sk[0][1]} · ${h.sk[0][3]}">${icon(PICON[h.kit] || 'tank2')}<span class="pv"></span></div>`;
+      <div class="gbuf" data-buf></div><div class="gpas pe" data-pas title="${h.sk[0][1]} · ${h.sk[0][3]}">${icon(PICON[h.kit] || 'tank2')}<svg class="gxp" viewBox="0 0 52 52"><circle class="bg" cx="26" cy="26" r="23.5"/><circle class="fg" data-xp cx="26" cy="26" r="23.5" stroke-dasharray="147.7" stroke-dashoffset="147.7"/></svg><b class="glv" data-lv>1</b><span class="pv"></span></div>
+      <canvas class="gmm pe" data-mm></canvas><div class="glvup" data-lvup></div>`;
     document.body.appendChild(hud);
     hud.querySelector('[data-exit]').addEventListener('click', () => stop(true));
     hud.querySelector('[data-set]').addEventListener('click', openSettings);
@@ -387,7 +406,9 @@ export function createGame(A) {
     q('[data-tw]').textContent = units.filter(u => u.kind === 'tower' && u.team === (P.team === 'r' ? 'b' : 'r') && u.alive).length; q('[data-k]').textContent = kills; q('[data-sb]').textContent = score.b; q('[data-sr]').textContent = score.r;
     const h = HD(); hud.querySelectorAll('[data-sk]').forEach(b => { const i = +b.dataset.sk, full = parseFloat(h.sk[i + 1][2]) * (1 - P.cdr), left = P.sk[i];
       b.querySelector('.cd').style.background = left > 0 ? `conic-gradient(rgba(0,0,0,.68) ${(left / full * 360).toFixed(0)}deg, transparent 0)` : 'none'; b.querySelector('.cn').textContent = left > 0 ? Math.ceil(left) : '';
-      b.classList.toggle('lowmp', P.mp < A.MPCOST[h.sk[i + 1][0]]); });
+      b.classList.toggle('lowmp', P.mp < A.MPCOST[h.sk[i + 1][0]]); if (i === 2) { const lk = ultLocked(P); b.classList.toggle('lock', lk); if (lk) b.querySelector('.cn').textContent = 'Lv 4'; } });
+    { const lv = P.lv || 1, xp = lv >= LVMAX ? 1 : NC() ? (P.xpP || 0) / 100 : (P.xp || 0) / XPN(lv), e = q('[data-xp]'), l = q('[data-lv]'); if (l.textContent !== String(lv)) l.textContent = lv; e.setAttribute('stroke-dashoffset', (147.7 * (1 - Math.min(1, xp))).toFixed(1)); }
+    updMM(dt);
     { const left = NC() ? (P.spCd || 0) : P.spell ? P.spell.cd : 0, full = SPD[mySpell].cd, b = q('[data-spl]'); b.querySelector('.cd').style.background = left > 0 ? `conic-gradient(rgba(0,0,0,.7) ${(left / full * 360).toFixed(0)}deg, transparent 0)` : 'none'; b.querySelector('.cn').textContent = left > 0 ? Math.ceil(left) : ''; }
     { const pv = NC() ? (P.pv || 0) : passVal(P), k = HD().kit, el = q('[data-pas]'), t = el.querySelector('.pv'); let txt = '', glow = false;
       if (k === 'tank') { txt = pv > 0 ? Math.ceil(pv) + ' วิ' : 'พร้อม'; glow = pv <= 0; } else if (k === 'fighter') { txt = '+' + pv + '%'; glow = pv >= 15; } else if (k === 'assassin') { txt = pv ? 'หลังศัตรู' : 'อ้อมหลัง'; glow = !!pv; }
@@ -397,8 +418,43 @@ export function createGame(A) {
     q('[data-rc] .cd').style.background = recall ? `conic-gradient(rgba(127,208,255,.55) ${((G.T - recall.t0) / 6 * 360).toFixed(0)}deg, transparent 0)` : 'none';
     if (msgT > 0 && (msgT -= dt) <= 0) q('[data-msg]').textContent = '';
     if (!P.alive) q('[data-msg]').textContent = 'เกิดใหม่ใน ' + Math.max(1, Math.ceil(P.deadUntil - G.T)) + ' วิ'; }
-  function endGame(win) { over = true; SFX.play(win ? 'win' : 'lose'); const ov = document.createElement('div'); ov.className = 'gov'; ov.innerHTML = `<div class="gcard"><h2>${win ? 'ชนะ!' : 'แพ้'}</h2><p>${win ? 'ทำลายคริสตัลหลักของทีมศัตรูได้แล้ว' : 'คริสตัลหลักของทีมเราถูกทำลาย'} · เวลา ${hud.querySelector('[data-t]').textContent} · สังหาร ${score.b} : ${score.r} · ฆ่าครีป ${kills}</p>${G.net ? '' : '<button class="ggo" data-again>เล่นอีกครั้ง</button>'}<button class="ggo2" data-out>ออก</button></div>`;
+  const escH = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  /* ---------- minimap ---------- */
+  let MM = null, mmLook = null; const MMX = 114;
+  function mmInit() { const cv = hud && hud.querySelector('[data-mm]'); if (!cv) return null; const S = cv.clientWidth || 170, dpr = Math.min(2, devicePixelRatio || 1); cv.width = S * dpr; cv.height = S * dpr;
+    const bg = document.createElement('canvas'); bg.width = cv.width; bg.height = cv.height; const g = bg.getContext('2d'), k = cv.width / (2 * MMX), P2 = (x, z) => [(x + MMX) * k, (z + MMX) * k];
+    g.fillStyle = '#25402d'; g.fillRect(0, 0, bg.width, bg.height); g.fillStyle = 'rgba(20,50,30,.55)'; [[-45, -45], [45, 45], [-60, 10], [10, -60], [60, -10], [-10, 60]].forEach(([x, z]) => { g.beginPath(); g.arc(...P2(x, z), 18 * k, 0, 7); g.fill(); });
+    g.strokeStyle = '#3f86b8'; g.lineCap = 'round'; g.lineWidth = 9 * k; g.beginPath(); for (let i = 0; i <= 60; i++) { const sv = -1 + 2 * i / 60, b = sv * 126, off = Math.sin(sv * Math.PI * 2.3) * 7, [x, y] = P2(b + off * .7071, b - off * .7071); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+    g.strokeStyle = '#c4a46c'; g.lineWidth = 4.2 * k; for (const C of A.lanes) { g.beginPath(); for (let i = 0; i <= 60; i++) { const p = C.getPointAt(i / 60), [x, y] = P2(p.x, p.z); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+    for (const [t, c] of [['b', '#2f6fd6'], ['r', '#d64a3a']]) { const [x, y] = P2(A.FOUNT[t][0], A.FOUNT[t][1]); g.fillStyle = c; g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 1.5 * dpr; g.beginPath(); g.arc(x, y, 12 * k, 0, 7); g.fill(); g.stroke(); }
+    const look = e => { const r = cv.getBoundingClientRect(); mmLook = { x: ((e.clientX - r.left) / r.width) * 2 * MMX - MMX, z: ((e.clientY - r.top) / r.height) * 2 * MMX - MMX }; };
+    cv.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { cv.setPointerCapture(e.pointerId); } catch (er) { } look(e); });
+    cv.addEventListener('pointermove', e => { if (mmLook) look(e); }); const up = () => { mmLook = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    return { cv, ctx: cv.getContext('2d'), bg, k, P2, dpr, t: 0 }; }
+  function updMM(dt) { if (!MM) MM = mmInit(); if (!MM || (MM.t -= dt) > 0) return; MM.t = .1; const { ctx: g, bg, k, P2, dpr } = MM, me = P.team;
+    g.drawImage(bg, 0, 0); const dot = (x, z, r, c, st) => { const [a, b] = P2(x, z); g.beginPath(); g.arc(a, b, r * dpr, 0, 7); g.fillStyle = c; g.fill(); if (st) { g.lineWidth = 1.3 * dpr; g.strokeStyle = st; g.stroke(); } };
+    for (const u of units) { if (!u.alive) continue; const mine = u.team === me;
+      if (u.kind === 'minion') dot(u.x, u.z, 1.4, mine ? '#9fd0ff' : '#ff9a8a');
+      else if (u.kind === 'tower' || u.kind === 'nexus') { const [a, b] = P2(u.x, u.z), s = (u.kind === 'nexus' ? 5 : 3.6) * dpr; g.fillStyle = (u.team === 'b') ? '#5aa8ff' : '#ff6a5a'; g.fillRect(a - s, b - s, s * 2, s * 2); g.lineWidth = 1 * dpr; g.strokeStyle = '#fff'; g.strokeRect(a - s, b - s, s * 2, s * 2); }
+      else if (u.kind === 'jungle' && (u.sub === 'dragon' || u.sub === 'golem')) dot(u.x, u.z, 4, u.sub === 'dragon' ? '#ff9a4a' : '#b58aff', '#fff'); }
+    for (const u of units) { if (u.kind !== 'hero' || !u.alive || u === P) continue; if (u.team !== me && !visible(u)) continue; dot(u.x, u.z, 3.6, u.team === 'b' ? '#4a8ee0' : '#e05a4a', '#fff'); }
+    if (P.alive) { const [a, b] = P2(P.x, P.z); g.save(); g.translate(a, b); g.rotate(-(P.yaw || 0) + Math.PI); g.beginPath(); g.moveTo(0, -6 * dpr); g.lineTo(4.5 * dpr, 4 * dpr); g.lineTo(-4.5 * dpr, 4 * dpr); g.closePath(); g.fillStyle = '#ffd66a'; g.fill(); g.lineWidth = 1.4 * dpr; g.strokeStyle = '#fff'; g.stroke(); g.restore(); }
+    const c = A.camera, f = mmLook || P, dd = c ? Math.hypot(c.position.x - f.x, c.position.y - (f.y || 0), c.position.z - f.z) : 70, hw = dd * .62, hh = dd * .36, [a, b] = P2(f.x - hw, f.z - hh * 1.15);
+    g.lineWidth = 1.4 * dpr; g.strokeStyle = 'rgba(255,255,255,.85)'; g.strokeRect(a, b, hw * 2 * k, hh * 2 * k); }
+  /* ---------- end-of-match summary ---------- */
+  function heroRows(extra) { const ex = new Map((extra || []).map(r => [r[0], r])); return units.filter(u => u.kind === 'hero').map(u => { const e = ex.get(u.id), st = e ? { k: e[2], d: e[3], a: e[4], gold: e[5], dmg: e[6] } : u.st || { k: 0, d: 0, a: 0, gold: 0, dmg: 0 };
+      const hi = u === P ? G.heroIdx : (u.hi !== undefined ? u.hi : 0), hd = A.HD[hi] || A.HD[0]; return { u, team: u.team, lv: e ? e[1] : u.lv || 1, nm: u.name || hd.n, hn: hd.n, kit: hd.kit, col: hd.c, st, score: st.k * 3 + st.a * 1.5 - st.d + st.dmg / 3000 }; }); }
+  G._end = (w, x) => endGame(w, x);
+  function endStats() { return units.filter(u => u.kind === 'hero').map(u => { const t = u.st || {}; return [u.id, u.lv || 1, t.k || 0, t.d || 0, t.a || 0, Math.round(t.gold || 0), Math.round(t.dmg || 0)]; }); }
+  function endGame(win, extra) { over = true; mmLook = null; SFX.play(win ? 'win' : 'lose'); const rows = heroRows(extra), me = P ? P.team : 'b', tm = hud.querySelector('[data-t]').textContent;
+    const tw = t => units.filter(u => u.kind === 'tower' && u.team !== t && !u.alive).length, mx = Math.max(1, ...rows.map(r => r.st.dmg));
+    const tbl = t => { const rs = rows.filter(r => r.team === t).sort((a, b) => b.score - a.score), mvp = rs[0];
+      return `<table class="${t === 'b' ? 'tb' : 'tr'}"><tr><th>Lv</th><th>${t === me ? 'ทีมเรา' : 'ทีมศัตรู'}</th><th>ฆ่า/ตาย/ช่วย</th><th>ทอง</th><th>ดาเมจใส่ฮีโร่</th></tr>${rs.map(r => `<tr class="${r.u === P ? 'me' : ''}"><td>${r.lv}</td><td class="n"><span class="hi" style="background:${r.col || '#555'}">${icon(PICON[r.kit] || 'tank2')}</span>${escH(r.nm)}${r.nm !== r.hn ? ` <small style="color:#9fb0d6">${escH(r.hn)}</small>` : ''}${r === mvp && (r.st.k + r.st.a) > 0 ? '<span class="mvp">MVP</span>' : ''}</td><td>${r.st.k}/${r.st.d}/${r.st.a}</td><td>${Math.round(r.st.gold).toLocaleString()}</td><td><span class="dm" style="width:${Math.round(r.st.dmg / mx * 60)}px"></span>${(r.st.dmg / 1000).toFixed(1)}k</td></tr>`).join('')}</table>`; };
+    const ov = document.createElement('div'); ov.className = 'gend'; const other = me === 'b' ? 'r' : 'b';
+    ov.innerHTML = `<div class="ban${win ? '' : ' l'}">${win ? 'VICTORY' : 'DEFEAT'}</div><div class="sub">${win ? 'ทีมเราชนะ' : 'ทีมเราแพ้'} · ${tm} · ฆ่า ${score[me]} : ${score[other]} · ทำลายป้อม ${tw(me)} : ${tw(other)}</div>
+      <div class="tbls">${tbl(me)}${tbl(other)}</div><div class="btns">${G.net ? '' : '<button class="g" data-again>เล่นอีกครั้ง</button>'}<button data-out>กลับเมนู</button></div>`;
     hud.appendChild(ov); if (ov.querySelector('[data-again]')) ov.querySelector('[data-again]').onclick = () => { const i = G.heroIdx; stop(false); start(i); }; ov.querySelector('[data-out]').onclick = () => stop(true); }
+
   /* ---------- bots: 5v5, lanes, 3 difficulty levels ---------- */
   const DIFF = { easy: { n: 'ง่าย', think: .65, err: 2.6, lead: 0, dmg: .8, hp: .9, ret: .16, sk: .35, react: .9, aggro: .45, respect: .55, kite: 0, gold: .75, cdK: 1.35, lh: 0 },
     normal: { n: 'ปกติ', think: .35, err: 1.1, lead: .5, dmg: 1, hp: 1, ret: .28, sk: .7, react: .45, aggro: .75, respect: .9, kite: .35, gold: 1, cdK: 1, lh: .6 },
@@ -450,7 +506,7 @@ export function createGame(A) {
     if (Math.abs(du) * L.len < .8 && b.ld < 3) return null; const nu = b.u + Math.max(-step, Math.min(step, du)), p = lanePt(b.lane, nu), tl = Math.hypot(p[2], p[3]) || 1; return [p[0] - p[3] / tl * b.lat, p[1] + p[2] / tl * b.lat]; }
   function aimPt(b, t) { if (t.kind !== 'hero') return t; const D = b.D, d = dist(b, t), lead = (.35 + d / 40) * D.lead, a = R() * 6.283, e = R() * D.err;
     const x = t.x + (t.vx || 0) * lead + Math.cos(a) * e, z = t.z + (t.vz || 0) * lead + Math.sin(a) * e; return { alive: true, x, z, y: A.gy(x, z), radius: .5, max: 1, hp: 1, bh: 3, kind: 'pt' }; }
-  function botCast(b, i, at) { const h = A.HD[b.hi], meta = h.sk[i + 1], cost = A.MPCOST[meta[0]]; if (b.sk[i] > 0 || b.mp < cost || b.dash || b.stunEnd > G.T || b.castLock > G.T) return false;
+  function botCast(b, i, at) { if (i === 2 && ultLocked(b)) return false; const h = A.HD[b.hi], meta = h.sk[i + 1], cost = A.MPCOST[meta[0]]; if (b.sk[i] > 0 || b.mp < cost || b.dash || b.stunEnd > G.T || b.castLock > G.T) return false;
     b.forceT = at || null; let r; try { r = SK[b.kit][i](b); } catch (e) { console.warn('bot skill', e); r = false; } b.forceT = null; if (r === false) return false;
     setAnim(SK_CLIP[b.kit][i], i === 0 && b.kit === 'fighter' ? 2.2 : .7, b); b.castLock = G.T + (b.remote ? .12 : b.kit === 'fighter' && i === 0 ? .1 : .5); b.mp -= cost; b.sk[i] = parseFloat(meta[2]) * (1 - b.cdr - (b.buffB > G.T ? .2 : 0)) * b.D.cdK; syncBar(b);
     if (meta[0] === 'อัลติ' && P && dist(b, P) < 34) A.popText(b.x - 1, b.y + 6.2, meta[1], b.team === 'b' ? '#9fd0ff' : '#ff9a8a');
@@ -581,9 +637,9 @@ export function createGame(A) {
   function jgDie(u, src) { const kb = src && src.kind === 'hero' ? src : u.lastHeroHit && u.lastHeroHit.kind === 'hero' && G.T - (u.hitT || -99) < 5 ? u.lastHeroHit : null;
     u.respawnAt = G.T + u.re; jgHide(u); if (!kb) return; const give = (h, v) => { if (h === P) gold(v, u); else if (h.bot) earn(h, v, u); };
     if (u.sub === 'dragon' || u.sub === 'golem') { const f = u.form || 1, v = [80, 120, 160][f - 1];
-      for (const h of units) if (h.kind === 'hero' && h.team === kb.team) { give(h, v); if (u.sub === 'dragon') { h.dragonEnd = G.T + 90; h.dragonK = .08 * f; } }
+      for (const h of units) if (h.kind === 'hero' && h.team === kb.team) { give(h, v); addXP(h, 200); if (u.sub === 'dragon') { h.dragonEnd = G.T + 90; h.dragonK = .08 * f; } }
       if (u.sub === 'golem') minBuff[kb.team] = 2; jgMsg(u.sub, kb.team); bc({ t: 'jk', sub: u.sub, tm: kb.team }); return; }
-    give(kb, Math.round(u.gold * 1.5));
+    give(kb, Math.round(u.gold * 1.5)); addXP(kb, Math.round(u.gold * 1.4));
     if (u.sub === 'blue') kb.buffB = G.T + 70; else if (u.sub === 'red') kb.buffR = G.T + 70;
     else if (u.sub === 'frog' || u.sub === 'crab') { kb.spdK = Math.max(kb.spdEnd > G.T ? kb.spdK : 0, .2); kb.spdEnd = Math.max(kb.spdEnd || 0, G.T + (u.sub === 'crab' ? 10 : 5)); }
     if ((u.sub === 'blue' || u.sub === 'red') && kb === P) msg(u.sub === 'blue' ? 'ได้บัฟน้ำเงิน · คูลดาวน์ลด 20% มานาฟื้นเร็ว' : 'ได้บัฟแดง · ตีติดไฟและทำให้ศัตรูช้า', u.sub === 'blue' ? '#9fd0ff' : '#ff9a8a', 2.5); }
@@ -646,8 +702,19 @@ export function createGame(A) {
   let uid = 0, byId = new Map(), netInvSig = '', netInT = 0, netLastIn = '', NETM = null;
   const loadNet = () => NETM ? Promise.resolve(NETM) : import('./net.js?v=1208b').then(m => (NETM = m));
   const fakePt = (x, z) => ({ alive: true, x, z, y: A.gy(x, z), radius: .5, max: 1, hp: 1, bh: 3, kind: 'pt' });
+  const XPN = l => 110 + 65 * l, LVMAX = 15;
+  const LVG = { tank: { hp: 150, atk: 4, ap: 0, armor: 4, mr: 2.5 }, fighter: { hp: 130, atk: 6, ap: 0, armor: 3.5, mr: 2 }, assassin: { hp: 100, atk: 7, ap: 0, armor: 2.5, mr: 1.5 }, mage: { hp: 90, atk: 2, ap: 12, armor: 2, mr: 1.5 }, marksman: { hp: 95, atk: 7, ap: 0, armor: 2.5, mr: 1.5 }, support: { hp: 110, atk: 2, ap: 8, armor: 3, mr: 2 } };
+  function addXP(u, v) { if (NC() || !u || u.kind !== 'hero' || !(v > 0)) return; if (!u.lv) { u.lv = 1; u.xp = 0; } if (u.lv >= LVMAX) return; u.xp += v;
+    while (u.lv < LVMAX && u.xp >= XPN(u.lv)) { u.xp -= XPN(u.lv); lvlUp(u); } if (u.lv >= LVMAX) u.xp = 0; }
+  function lvlUp(u) { u.lv++; const g = LVG[u.kit] || LVG.fighter, b = u.base;
+    if (b) { b.hp = (b.hp || u.max) + g.hp; b.atk = (b.atk || 0) + g.atk; b.ap = (b.ap || 0) + g.ap; b.armor = (b.armor || 0) + g.armor; b.mr = (b.mr || 0) + g.mr; b.mp = (b.mp || u.mpMax) + 25; }
+    if (u === P) { lastStats = '#lv' + u.lv; applyItems(); } else if (u.bot) botStats(u); if (u.alive) { u.hp = Math.min(u.max, u.hp + g.hp); syncBar(u); } lvFx(u); }
+  function lvFx(u) { if (u.bar) A.barMeta(u.bar, u.name, u.lv); if (P && dist(u, P) < 45) { fx.fxRing(pos(u, .2), '#ffd66a', 4.5, .6, .5); fx.burst(pos(u, 2), '#ffe6a0', 14, 7, .5); }
+    if (u === P) { SFX.play('lvl'); const g = LVG[u.kit] || LVG.fighter, el = hud && hud.querySelector('[data-lvup]'); if (el) { el.innerHTML = `<b>LEVEL UP · ${u.lv}</b><small>เลือด +${g.hp} · ${g.ap ? 'พลังเวท +' + g.ap : 'พลังโจมตี +' + g.atk} · เกราะ +${g.armor}${u.lv === 4 ? ' · ปลดล็อกอัลติ!' : ''}</small>`; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); } } }
+  function xpNear(at, team, v, r, killer) { for (const h of units) if (h.kind === 'hero' && h.alive && h.team !== team && dist(h, at) < r) addXP(h, h === killer ? v : v * .6); }
+  const ultLocked = C => (C.lv || 1) < 4;
   function stt(u) { return u.st || (u.st = { k: 0, d: 0, a: 0, dmg: 0, gold: 0 }); }
-  function killStat(v, kb) { stt(v).d++; if (kb && kb.kind === 'hero') { stt(kb).k++; for (const o of units) if (o.kind === 'hero' && o !== kb && o.team === kb.team && o.alive && dist(o, v) < 16) stt(o).a++; } }
+  function killStat(v, kb) { stt(v).d++; if (kb && kb.kind === 'hero') { stt(kb).k++; const xv = 140 + 25 * (v.lv || 1); addXP(kb, xv); for (const o of units) if (o.kind === 'hero' && o !== kb && o.team === kb.team && o.alive && dist(o, v) < 16) { stt(o).a++; addXP(o, xv * .5); } } }
   function earn(b, v, at) { stt(b).gold += v; if (!b.remote) { b.gold += v; return; } if (G.net && G.net.host) G.net.api.send(b.pid, { t: 'g', v, x: r1(at ? at.x : b.x), z: r1(at ? at.z : b.z), lh: at && at.kind === 'minion' && v > 12 ? 1 : 0 }); }
   function assist(v, kb) { for (const o of bots) if (o.remote && o.alive && o !== kb && o.team !== v.team && dist(o, v) < 16) earn(o, 100, v); }
   function snap() { const d = [], u = [];
@@ -656,7 +723,7 @@ export function createGame(A) {
         else if (o.kind === 'minion') d.push({ id: o.id, k: 'minion', ty: o.type, tm: o.team, ln: o.lane, mx: o.max }); }
       const row = [o.id, r1(o.x), r1(o.z), Math.round((o.yaw || 0) * 100) / 100, Math.round(o.hp), o.alive ? 1 : 0];
       if (o.kind === 'hero') row.push(Math.round(o.mp), Math.round(o.max), Math.round(o.mpMax), o.clipS || null, r1(o.sk[0]), r1(o.sk[1]), r1(o.sk[2]), Math.round(o.shield > 0 && o.shieldEnd > G.T ? o.shield : 0), o.invisUntil > G.T ? 1 : 0,
-        o.alive ? 0 : r1(Math.max(0, (o.deadUntil || 0) - G.T)), r1(o.speed * (o.spdEnd > G.T ? 1 + o.spdK : 1) * (o.slowEnd > G.T ? 1 - o.slowK : 1)), r1(Math.max(0, o.y - A.gy(o.x, o.z))), r1(o.spell ? o.spell.cd : 0), passVal(o), r1(Math.max(0, (o.buffB || 0) - G.T)), r1(Math.max(0, (o.buffR || 0) - G.T)), r1(Math.max(0, (o.dragonEnd || 0) - G.T)));
+        o.alive ? 0 : r1(Math.max(0, (o.deadUntil || 0) - G.T)), r1(o.speed * (o.spdEnd > G.T ? 1 + o.spdK : 1) * (o.slowEnd > G.T ? 1 - o.slowK : 1)), r1(Math.max(0, o.y - A.gy(o.x, o.z))), r1(o.spell ? o.spell.cd : 0), passVal(o), r1(Math.max(0, (o.buffB || 0) - G.T)), r1(Math.max(0, (o.buffR || 0) - G.T)), r1(Math.max(0, (o.dragonEnd || 0) - G.T)), o.lv || 1, Math.round((o.xp || 0) / XPN(o.lv || 1) * 100));
       else if (o.kind === 'jungle') row.push(Math.round(o.max), o.form || 0);
       u.push(row); }
     return { t: 'S', T: r1(G.T), sc: [score.b, score.r], d, u }; }
@@ -666,7 +733,7 @@ export function createGame(A) {
       if (b.cd <= 0 && !b.dash && !(b.castLock > G.T) && b.stunEnd <= G.T) { const t = pickFoe(b, b.range + .6); if (t) heroAttack(b, t); else { const t2 = m <= .1 && nearestEnemy(b, 16); if (t2) b.yaw = Math.atan2(t2.x - b.x, t2.z - b.z); heroAttack(b, null); } } } }
   function netHostMsg(pid, m) { if (!m || !G.on) return; const b = bots.find(o => o.remote && o.pid === pid); if (!b) return;
     if (m.t === 'in') b.inp = { mx: +m.mx || 0, mz: +m.mz || 0, atk: !!m.atk, pri: ['hero', 'near', 'low'].includes(m.pri) ? m.pri : 'hero', lk: +m.lk || 0 };
-    else if (m.t === 'c') { if (!b.alive || over || !(m.i >= 0 && m.i < 3)) return; let at = null;
+    else if (m.t === 'c') { if (!b.alive || over || !(m.i >= 0 && m.i < 3) || (m.i === 2 && ultLocked(b))) return; let at = null;
       if (typeof m.y === 'number') { b.yaw = m.y; const d = typeof m.d === 'number' ? m.d : 8, x = b.x + Math.sin(m.y) * d, z = b.z + Math.cos(m.y) * d; let best = null, bd = 3.2;
         for (const o of units) { if (!enemy(o, b.team) || !hittable(o) || !visible(o)) continue; const e = Math.hypot(o.x - x, o.z - z) - o.radius; if (e < bd) { bd = e; best = o; } }
         at = best || fakePt(x, z); }
@@ -703,7 +770,7 @@ export function createGame(A) {
     const seen = new Set();
     for (const r of m.u) { const u = byId.get(r[0]); if (!u) continue; seen.add(u); u.tx = r[1]; u.tz = r[2]; u.tyaw = r[3];
       if (u.fresh) { u.fresh = 0; u.x = r[1]; u.z = r[2]; u.yaw = r[3]; u.y = A.gy(u.x, u.z); }
-      if (u.kind === 'hero') { u.mp = r[6]; u.max = r[7]; u.mpMax = r[8]; u.clipS = r[9]; u.sk = [r[10], r[11], r[12]]; u.shield = r[13]; u.shieldEnd = r[13] ? G.T + 1 : 0; u.invisUntil = r[14] ? G.T + .3 : 0; if (!r[5]) u.deadUntil = G.T + r[15]; u.speed = r[16] || 9; u.dy = r[17] || 0; u.spCd = r[18] || 0; u.pv = r[19] || 0; if (u === P && !(P.buffB > G.T) && r[20] > 0) msg('ได้บัฟน้ำเงิน · คูลดาวน์ลด 20% มานาฟื้นเร็ว', '#9fd0ff', 2.5); if (u === P && !(P.buffR > G.T) && r[21] > 0) msg('ได้บัฟแดง · ตีติดไฟและทำให้ศัตรูช้า', '#ff9a8a', 2.5); u.buffB = r[20] ? G.T + r[20] : 0; u.buffR = r[21] ? G.T + r[21] : 0; u.dragonEnd = r[22] ? G.T + r[22] : 0; }
+      if (u.kind === 'hero') { if (r[23]) { const nl = r[23]; if (u.lv && nl > u.lv) { u.lv = nl; lvFx(u); } else if (u.lv !== nl) { u.lv = nl; if (u.bar) A.barMeta(u.bar, u.name, nl); } u.xpP = r[24] || 0; } u.mp = r[6]; u.max = r[7]; u.mpMax = r[8]; u.clipS = r[9]; u.sk = [r[10], r[11], r[12]]; u.shield = r[13]; u.shieldEnd = r[13] ? G.T + 1 : 0; u.invisUntil = r[14] ? G.T + .3 : 0; if (!r[5]) u.deadUntil = G.T + r[15]; u.speed = r[16] || 9; u.dy = r[17] || 0; u.spCd = r[18] || 0; u.pv = r[19] || 0; if (u === P && !(P.buffB > G.T) && r[20] > 0) msg('ได้บัฟน้ำเงิน · คูลดาวน์ลด 20% มานาฟื้นเร็ว', '#9fd0ff', 2.5); if (u === P && !(P.buffR > G.T) && r[21] > 0) msg('ได้บัฟแดง · ตีติดไฟและทำให้ศัตรูช้า', '#ff9a8a', 2.5); u.buffB = r[20] ? G.T + r[20] : 0; u.buffR = r[21] ? G.T + r[21] : 0; u.dragonEnd = r[22] ? G.T + r[22] : 0; }
       if (u.kind === 'jungle') { if (r[6]) u.max = r[6]; u.form = r[7] || 0; }
       const hp = r[4]; if (hp !== u.hp) { const hit = hp < u.hp; u.hp = hp; syncBar(u, hit); } else if (u.kind === 'hero') syncBar(u);
       const al = !!r[5]; if (u.alive && !al) clDeath(u); else if (!u.alive && al) clRevive(u); }
@@ -738,7 +805,7 @@ export function createGame(A) {
       if (u.kind === 'minion') { if (u.alive) animMinion(u, mv > .8, dt); } else if (u.kind === 'hero') clHeroAnim(u, dt, u === P ? moving : mv > 1.2);
       else if (u.kind === 'jungle' && u.g) { if (u.passive) { u.x = u.g.position.x; u.z = u.g.position.z; } else if (u.alive) { u.g.position.x = u.x; u.g.position.z = u.z; if (u.sub === 'small') u.g.rotation.y = u.yaw || 0; } } }
     for (const u of units) { if (!u.bar) continue; u.bar.on = u.alive && !(u.kind === 'hero' && P && u.team !== P.team && u.invisUntil > G.T); if (!u.alive) continue; u.bar.p.set(u.x, u.y + (u.bh || 4), u.z); u.bar.op = u.kind === 'tower' && !hittable(u) ? .55 : 1; }
-    if (P) { applyItems(); updAim(); A.camFollow(P.x, P.y, P.z, rdt); updHud(dt); } }
+    if (P) { applyItems(); updAim(); if (mmLook) A.camFollow(mmLook.x, A.gy(mmLook.x, mmLook.z), mmLook.z, rdt); else A.camFollow(P.x, P.y, P.z, rdt); updHud(dt); } }
   function netClientMsg(m) { if (!m || !G.on) return; const U = id => byId.get(id);
     if (m.t === 'S') clSnap(m);
     else if (m.t === 'a') { const u = U(m.u); if (!u || !u.alive || u.kind !== 'hero') return; const tg = m.tg ? U(m.tg) : null; u.yaw = m.y; try { heroAttack0(u, tg && tg.alive ? tg : null); } catch (e) { console.warn('replay atk', e); } }
@@ -755,7 +822,7 @@ export function createGame(A) {
     else if (m.t === 'sp') { const u = U(m.u); if (!u) return; const ox = u.x, oz = u.z; if (m.id === 'flicker' && m.ex) { u.x = u.tx = m.ex[0]; u.z = u.tz = m.ex[1]; u.y = A.gy(u.x, u.z); } spellFx(u, m.id, m.ex, ox, oz); }
     else if (m.t === 'jk') jgMsg(m.sub, m.tm);
     else if (m.t === 'm') msg(m.s, m.c || '#bfe6ff', 3);
-    else if (m.t === 'end') { if (!over) endGame(!!P && m.w === P.team); } }
+    else if (m.t === 'end') { if (!over) endGame(!!P && m.w === P.team, Array.isArray(m.st) ? m.st : null); } }
   function netLost() { if (!G.on || over || !hud) return; over = true; const ov = document.createElement('div'); ov.className = 'gov';
     ov.innerHTML = `<div class="gcard"><h2>หลุดการเชื่อมต่อ</h2><p>${NC() ? 'หัวห้องออกจากเกม หรือเน็ตหลุด' : 'การเชื่อมต่อขาด'}</p><button class="ggo2" data-out>ออก</button></div>`; hud.appendChild(ov); ov.querySelector('[data-out]').onclick = () => stop(true); }
   const netErr = e => { const t = e && (e.type || e.message); if (t === 'peer-unavailable') return 'ไม่พบห้องนี้ ตรวจรหัสอีกครั้ง (หรือหัวห้องปิดห้องไปแล้ว)'; if (t === 'load') return 'โหลดระบบออนไลน์ไม่ได้ ตรวจอินเทอร์เน็ต';
@@ -856,7 +923,7 @@ export function createGame(A) {
   function start(i, remotes = [], diff = null, myName = null) { SFX.music(false); firstBlood = false; RUNCFG = diff ? { b: diff, r: diff } : BOTCFG; uid = 0; byId = new Map(); G.netT = 0; G.heroIdx = i; G.T = 0; units = []; timers = []; zones = []; over = false; kills = 0; wave = 0; nextWave = 8; lastStats = '#'; recall = null; atkHeld = false;
     A.enter(); const sh = A.shop(); sh.S.inv.length = 0; sh.S.gold = 300; sh.setHero(i);
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); structs(); for (const u of units) { u.g.visible = true; u.ns = 1; } minBuff = { b: 0, r: 0 }; mkJungle(); makeHero(myName); applyItems(); spawnBots(remotes); buildHud(); G.on = true; { const LN = ['เลนบน', 'เลนกลาง', 'เลนล่าง'], mine = ROLE_LANE[KIT()], al = bots.filter(b => b.team === 'b'); after(7.5, () => msg('เลนแนะนำของคุณ: ' + (mine >= 0 ? LN[mine] : 'เดินช่วยทุกเลน') + ' · เพื่อน: ' + al.map(b => b.name + '→' + LN[b.lane].replace('เลน', '')).join(' · '), '#bfe6ff', 6)); } msg(matchMedia('(pointer:coarse)').matches ? 'ลากจอยซ้ายล่างเพื่อเดิน · ครีปออกใน 8 วินาที' : 'คลิกที่แมพ 1 ครั้ง แล้วกด W A S D เพื่อเดิน (หรือลากจอยซ้ายล่างด้วยเมาส์)', '#ffd66a', 7); }
-  function stop(exit) { if (aimS) { aimS = null; } dropInd(); dropMark(); LOCK = null; G.on = false; for (const u of units) { if (u.bar) A.removeBar(u.bar); if (u.kind === 'minion') scene.remove(u.g); if (NC() && u.kind === 'hero') { scene.remove(u.H.root); if (u.ring) scene.remove(u.ring); } if (u.kind === 'tower' || u.kind === 'nexus') u.g.visible = true; }
+  function stop(exit) { if (aimS) { aimS = null; } dropInd(); dropMark(); LOCK = null; MM = null; mmLook = null; G.on = false; for (const u of units) { if (u.bar) A.removeBar(u.bar); if (u.kind === 'minion') scene.remove(u.g); if (NC() && u.kind === 'hero') { scene.remove(u.H.root); if (u.ring) scene.remove(u.ring); } if (u.kind === 'tower' || u.kind === 'nexus') u.g.visible = true; }
     try { if (A.jungle) A.jungle.reset(); } catch (e) { }
     for (const b of bots) { scene.remove(b.H.root); scene.remove(b.ring); b.recall = null; } bots = [];
     if (P) { scene.remove(P.H.root); P = null; } units = []; timers = []; zones = []; byId = new Map(); if (hud) { hud.remove(); hud = null; } if (G.net) { const n = G.net; G.net = null; try { n.api.close(); } catch (e) { } } if (exit) A.exit(); }
@@ -869,13 +936,14 @@ export function createGame(A) {
     for (let i = zones.length - 1; i >= 0; i--) if (zones[i].upd()) zones.splice(i, 1);
     if (!over && G.T >= nextWave) { spawnWave(); nextWave += 30; if (wave === 1) msg('ครีปออกแล้ว!', '#ffd66a'); }
     applyItems(); updHero(dt); for (const b of bots) updBot(b, dt);
+    if (!over) for (const h of [P, ...bots]) if (h.alive) addXP(h, 1.5 * dt);
     if (dt > 0) for (const h of [P, ...bots]) { if (h.px !== undefined) { h.vx = h.vx * .7 + (h.x - h.px) / dt * .3; h.vz = h.vz * .7 + (h.z - h.pz) / dt * .3; } else { h.vx = 0; h.vz = 0; } h.px = h.x; h.pz = h.z; }
     for (const u of units) { if (!u.alive) continue; if (u.ccImmEnd > G.T) { u.stunEnd = 0; u.slowEnd = 0; } if (u.burn && u.burn.end > G.T) { u.burn.t += dt; if (u.burn.t >= .5) { u.burn.t = 0; deal(u.burn.src || P, u, u.burn.dps * .5, 'mag'); } }
       if (u.kind === 'minion') updMinion(u, dt); else if (u.kind === 'tower' || u.kind === 'nexus') updTower(u, dt); else if (u.kind === 'jungle') updJungle(u, dt); }
     for (const u of units) if (u.kind === 'jungle' && !u.alive && G.T >= u.respawnAt) jgSpawn(u);
     for (const u of units) { if (!u.bar) continue; u.bar.on = u.alive && !(u.kind === 'hero' && u.team !== 'b' && u.invisUntil > G.T); if (!u.alive) continue; u.bar.p.set(u.x, u.y + (u.bh || 4), u.z); u.bar.op = u.kind === 'tower' && !hittable(u) ? .55 : 1; if (u.shield > 0 && u.shieldEnd <= G.T) { u.shield = 0; syncBar(u); } }
     if (P.alive && P.mp < P.mpMax) { P.mp = Math.min(P.mpMax, P.mp + (P.buffB > G.T ? 30 : 14) * dt); syncBar(P); }
-    updAim(); A.camFollow(P.x, P.y, P.z, rdt); updHud(dt);
+    updAim(); if (mmLook) A.camFollow(mmLook.x, A.gy(mmLook.x, mmLook.z), mmLook.z, rdt); else A.camFollow(P.x, P.y, P.z, rdt); updHud(dt);
     if (NH() && (G.netT -= dt) <= 0) { G.netT = .066; if (G.net.api.count()) try { G.net.api.bcast(snap()); } catch (e) { console.warn('net snap', e); } }
   }
   function updHero(dt) { const H = P.H; for (let i = 0; i < 3; i++) P.sk[i] = Math.max(0, P.sk[i] - dt); if (P.spell) P.spell.cd = Math.max(0, P.spell.cd - dt); P.cd = Math.max(0, P.cd - dt);
