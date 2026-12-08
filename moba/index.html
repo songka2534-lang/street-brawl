@@ -180,7 +180,7 @@ body.home .title,body.home .bar,body.home .boss,body.home .walkui,body.home #lab
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
   /* auto-update: when a newer version is deployed, reload once so the plain link always runs the latest build */
-  const APPV = '1209n';
+  const APPV = '1209o';
   try { if (/github\.io$/.test(location.hostname)) fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (!j || !j.v || j.v === APPV) return; const k = 'tv_rl_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); const u = new URL(location.href); u.searchParams.set('v', j.v); location.replace(u.toString()); }).catch(() => { }); } catch (e) { }
 
 {
@@ -1456,16 +1456,16 @@ void main(){ vec2 d = vUv - uC; vec2 da = vec2(d.x * uAsp, d.y); float r = lengt
     B.hW.querySelectorAll('.tk').forEach(t => t.remove()); const step = B.o.tick || 500;
     for (let v = step; v < tot - 1; v += step) { const t = document.createElement('i'); t.className = 'tk' + (v % (step * 2) === 0 ? ' k' : ''); t.style.left = (v / tot * 100).toFixed(2) + '%'; B.hW.appendChild(t); } return tot; }
   function updBars(dt) { const now = NOW();
-    for (const B of BARS) { if (!B.on) { if (B.el.style.display !== 'none') B.el.style.display = 'none'; continue; }
+    for (const B of BARS) { if (!B.on) { if (B._d !== 0) { B.el.style.display = 'none'; B._d = 0; } continue; }
       if (now - B.last > .5 && B.trail > B.hp) B.trail = Math.max(B.hp, B.trail - B.max * .6 * dt); if (B.trail < B.hp) B.trail = B.hp;
       if (B.sh > 0 && now > B.shEnd) B.sh = 0;
       if (B.mpMax && B.mp < B.mpMax) B.mp = Math.min(B.mpMax, B.mp + (B.o.mpRegen || 12) * dt);
       if (B.o.refill && now - B.last > 3 && B.hp < B.max) { B.hp = Math.min(B.max, B.hp + B.max * .5 * dt); B.trail = B.hp; }
-      const tot = barTicks(B); B.hpE.style.width = (B.hp / tot * 100).toFixed(2) + '%'; B.trE.style.width = (B.trail / tot * 100).toFixed(2) + '%';
-      B.shE.style.left = (B.hp / tot * 100).toFixed(2) + '%'; B.shE.style.width = (B.sh / tot * 100).toFixed(2) + '%'; if (B.mpE) B.mpE.style.width = (B.mp / B.mpMax * 100).toFixed(2) + '%';
-      bv.copy(B.p).project(camera); if (bv.z > 1 || Math.abs(bv.x) > 1.2 || Math.abs(bv.y) > 1.2) { B.el.style.display = 'none'; continue; }
-      B.el.style.display = 'flex'; B.el.style.opacity = String(B.op);
-      B.el.style.transform = `translate(${((bv.x * .5 + .5) * VW).toFixed(1)}px,${((-bv.y * .5 + .5) * VH).toFixed(1)}px) translate(-50%,-100%)`; } }
+      bv.copy(B.p).project(camera); if (bv.z > 1 || Math.abs(bv.x) > 1.2 || Math.abs(bv.y) > 1.2) { if (B._d !== 0) { B.el.style.display = 'none'; B._d = 0; } continue; }
+      if (B._d !== 1) { B.el.style.display = 'flex'; B._d = 1; } if (B._op !== B.op) { B.el.style.opacity = String(B.op); B._op = B.op; }
+      const tot = barTicks(B), hw = (B.hp / tot * 100).toFixed(1), tw = (B.trail / tot * 100).toFixed(1), sw = (B.sh / tot * 100).toFixed(1), mw = B.mpE ? (B.mp / B.mpMax * 100).toFixed(1) : '';
+      if (B._hw !== hw) { B.hpE.style.width = hw + '%'; B.shE.style.left = hw + '%'; B._hw = hw; } if (B._tw !== tw) { B.trE.style.width = tw + '%'; B._tw = tw; } if (B._sw !== sw) { B.shE.style.width = sw + '%'; B._sw = sw; } if (B.mpE && B._mw !== mw) { B.mpE.style.width = mw + '%'; B._mw = mw; }
+      const tf = `translate(${((bv.x * .5 + .5) * VW).toFixed(1)}px,${((-bv.y * .5 + .5) * VH).toFixed(1)}px) translate(-50%,-100%)`; if (B._tf !== tf) { B.el.style.transform = tf; B._tf = tf; } } }
   const HPMAX = h => 2000 + h.st[0] * 400, MPMAX = { tank: 400, fighter: 400, assassin: 400, mage: 600, marksman: 400, support: 500 }, MPCOST = { '1': 40, '2': 60, 'อัลติ': 100 };
   const heroBar = mkBar({ name: ' ', lv: 15, w: 104, col: '#5fd36a', max: 3000, mp: 400, mpRegen: 14 });
   const walkBar = mkBar({ name: 'ราชสีห์เหล็ก', lv: 15, w: 104, col: '#5fd36a', max: HPMAX(HD[0]), mp: 400 });
