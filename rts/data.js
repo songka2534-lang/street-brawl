@@ -26,7 +26,7 @@ export const BUILDINGS = {
   workshop:  { name: 'โรงจักรกล', key: 'W', gold: 140, wood: 140, time: 55, size: 12, hp: 1000, armor: 5, model: 'tavern', tier: 2, vision: 24, trains: ['catapult'], desc: 'ผลิตเครื่องยิงหิน ทุบอาคารจากระยะไกล' },
   aviary:    { name: 'รังกริฟฟอน', key: 'G', gold: 140, wood: 150, time: 60, size: 12, hp: 1000, armor: 5, model: 'windmill', tier: 3, vision: 30, trains: ['gryphon'], desc: 'ผลิตกริฟฟอน หน่วยบินตีแรง' }
 };
-export const HALLS = ['hall', 'keep', 'castle'];
+export const HALLS = ['hall', 'keep', 'castle', 'greathall', 'stronghold', 'fortress'];
 export const BUILD_MENU = ['hall', 'house', 'barracks', 'lumber', 'smith', 'tower', 'altar', 'shop', 'church', 'workshop', 'aviary'];
 
 /* attack: dmg range [min,max], range (edge to edge), cd seconds, hit = seconds into the swing when damage lands */
@@ -107,3 +107,71 @@ Object.assign(UNITS, {
     attack: { dmg: [70, 90], range: 3, cd: 2.2, hit: .5, splash: 7 } }
 });
 export const CAMP_UNITS = { 2: ['bandit', 'bandit', 'banditA'], 3: ['ogre', 'bandit', 'banditA'] };
+
+/* ================= ORCS ================= */
+const SMITH_RES = BUILDINGS.smith.research, LUMBER_RES = BUILDINGS.lumber.research;
+Object.assign(BUILDINGS, {
+  greathall:  { name: 'โถงใหญ่', key: 'T', gold: 385, wood: 185, time: 60, size: 20, hp: 1500, armor: 5, orc: true, pop: 12, drop: ['gold', 'wood'], tier: 1, vision: 55, trains: ['peon'], upgrades: [{ to: 'stronghold', key: 'U', gold: 315, wood: 190, time: 60, req: 'obarracks' }], desc: 'ผลิตพีออน รับทองและไม้ ให้ประชากร +12' },
+  stronghold: { name: 'ป้อมออร์ค', gold: 700, wood: 375, time: 60, size: 20, hp: 2000, armor: 5, orc: true, pop: 12, drop: ['gold', 'wood'], tier: 2, vision: 60, trains: ['peon'], upgrades: [{ to: 'fortress', key: 'U', gold: 325, wood: 230, time: 70, req: 'lodge' }], desc: 'Tier 2 · ปลดล็อกกระท่อมวิญญาณ โรงจักรกล' },
+  fortress:   { name: 'ป้อมปราการออร์ค', gold: 1025, wood: 605, time: 70, size: 20, hp: 2500, armor: 6, orc: true, pop: 12, drop: ['gold', 'wood'], tier: 3, vision: 65, trains: ['peon'], desc: 'Tier 3 · ปลดล็อกเทารีนและรังไวเวิร์น' },
+  burrow:     { name: 'โพรงออร์ค', key: 'F', gold: 140, wood: 40, time: 30, size: 10, hp: 700, armor: 5, orc: true, pop: 10, tier: 1, vision: 20, attack: { dmg: [8, 10], range: 20, cd: 2, missile: 'spear' }, desc: 'เพิ่มประชากร +10 · ยิงหอกป้องกันตัวได้' },
+  obarracks:  { name: 'ค่ายนักรบ', key: 'B', gold: 180, wood: 50, time: 45, size: 14, hp: 1200, armor: 5, orc: true, tier: 1, vision: 26, trains: ['grunt', 'headhunter', 'tauren'], desc: 'ผลิตกรันท์ โทรลล่าหัว และเทารีน' },
+  warmill:    { name: 'โรงไม้สงคราม', key: 'L', gold: 120, wood: 0, time: 40, size: 12, hp: 900, armor: 5, orc: true, drop: ['wood'], tier: 1, vision: 24, research: LUMBER_RES, desc: 'จุดส่งไม้ · วิจัยขวานคม' },
+  forge:      { name: 'โรงหลอมศึก', key: 'S', gold: 140, wood: 60, time: 45, size: 12, hp: 1000, armor: 5, orc: true, tier: 1, vision: 24, research: SMITH_RES, desc: 'วิจัยอาวุธและเกราะ' },
+  otower:     { name: 'หอเฝ้าระวัง', key: 'O', gold: 110, wood: 80, time: 30, size: 6, hp: 600, armor: 5, orc: true, tier: 1, vision: 52, attack: { dmg: [18, 22], range: 32, cd: 1.1, missile: 'spear' }, desc: 'หอยิงหอกในตัว' },
+  oaltar:     { name: 'แท่นพายุ', key: 'A', gold: 180, wood: 50, time: 45, size: 12, hp: 900, armor: 5, orc: true, tier: 1, vision: 24, trains: ['blademaster', 'farseer', 'chieftain'], desc: 'เรียกฮีโร่ออร์คและชุบชีวิต' },
+  voodoo:     { name: 'ร้านวูดู', key: 'V', gold: 130, wood: 30, time: 40, size: 12, hp: 800, armor: 5, orc: true, tier: 1, vision: 24, shop: true, desc: 'ขายไอเทมให้ฮีโร่ที่ยืนใกล้ร้าน' },
+  lodge:      { name: 'กระท่อมวิญญาณ', key: 'C', gold: 150, wood: 150, time: 55, size: 12, hp: 1000, armor: 5, orc: true, tier: 2, vision: 24, trains: ['witch', 'shaman'], desc: 'ผลิตหมอผี (ฮีล) และชาแมน (บัฟกระหายเลือด)' },
+  siegeworks: { name: 'โรงจักรกลออร์ค', key: 'W', gold: 140, wood: 140, time: 55, size: 12, hp: 1000, armor: 5, orc: true, tier: 2, vision: 24, trains: ['demolisher'], desc: 'ผลิตเครื่องทุบ ทำลายอาคาร' },
+  roost:      { name: 'รังไวเวิร์น', key: 'G', gold: 150, wood: 140, time: 60, size: 12, hp: 1000, armor: 5, orc: true, tier: 3, vision: 30, trains: ['wyvern'], desc: 'ผลิตไวเวิร์น สัตว์บินขว้างหอก' }
+});
+Object.assign(UNITS, {
+  peon:       { ...UNITS.peasant, name: 'พีออน', role: 'peon', hp: 250, desc: 'คนงานออร์ค ขุดทอง ตัดไม้ สร้างอาคาร' },
+  grunt:      { name: 'กรันท์', key: 'G', gold: 190, wood: 0, time: 24, pop: 3, hp: 640, armor: 1, speed: 10, vision: 26, radius: 1.8, role: 'grunt', height: 6,
+    attack: { dmg: [17, 20], range: 1.5, cd: 1.5, hit: .4, anim: ['Sword_Regular_A', 'Sword_Regular_B', 'Sword_Regular_C'] }, desc: 'นักรบออร์คเลือดหนา ตีแรง' },
+  headhunter: { name: 'โทรลล่าหัว', key: 'H', gold: 150, wood: 25, time: 22, pop: 2, hp: 320, armor: 0, speed: 10, vision: 30, radius: 1.6, role: 'headhunter', height: 6.2,
+    attack: { dmg: [20, 24], range: 24, cd: 1.6, hit: .3, anim: 'Punch_Jab', missile: 'spear' }, desc: 'โทรลขว้างหอก ยิงไกล ตีบินได้' },
+  tauren:     { name: 'เทารีน', key: 'T', gold: 280, wood: 80, time: 34, pop: 5, hp: 1150, armor: 3, speed: 10.5, vision: 28, radius: 2.3, role: 'tauren', tier: 3, req: 'forge', height: 8,
+    attack: { dmg: [32, 38], range: 2, cd: 1.9, hit: .42, anim: ['Sword_Regular_A', 'Sword_Regular_C'], splash: 3 }, desc: 'ยักษ์วัว ฟาดโดนหลายตัว' },
+  witch:      { name: 'หมอผีโทรล', key: 'D', gold: 140, wood: 20, time: 22, pop: 2, hp: 260, armor: 0, speed: 10, vision: 28, radius: 1.6, role: 'witch', tier: 2,
+    attack: { dmg: [9, 11], range: 18, cd: 1.8, hit: .35, anim: 'Punch_Jab', missile: 'orbG' }, heal: { amt: 25, range: 20, cd: 1.5 }, desc: 'ฮีลพวกเดียวกันอัตโนมัติ' },
+  shaman:     { name: 'ชาแมน', key: 'S', gold: 140, wood: 25, time: 24, pop: 2, hp: 300, armor: 0, speed: 10, vision: 30, radius: 1.7, role: 'shaman', tier: 2,
+    attack: { dmg: [11, 13], range: 22, cd: 1.7, hit: .35, anim: 'Punch_Jab', missile: 'orbB' }, lust: { range: 24, cd: 7, dur: 20 }, desc: 'ร่ายกระหายเลือดให้พวกที่กำลังสู้: ตีเร็ว +40% เดินเร็วขึ้น' },
+  demolisher: { ...UNITS.catapult, name: 'เครื่องทุบออร์ค', key: 'C', tier: 2, desc: 'ยิงไฟระยะไกล แรงกับอาคาร 2.5 เท่า' },
+  wyvern:     { name: 'ไวเวิร์น', key: 'W', gold: 265, wood: 40, time: 32, pop: 4, hp: 600, armor: 0, speed: 16, vision: 34, radius: 2.4, flying: true, tier: 3, creature: 'dragon', csize: 9,
+    attack: { dmg: [30, 36], range: 18, cd: 1.8, hit: .35, missile: 'spear' }, desc: 'สัตว์บินขว้างหอก ตีได้ทั้งพื้นและอากาศ' },
+  spiritwolf: { name: 'สัตว์วิญญาณ', hp: 260, armor: 0, speed: 13, vision: 26, radius: 1.6, pop: 0, summon: true, creature: 'raptor', csize: 3.2, ghost: '#5a9aff',
+    attack: { dmg: [12, 15], range: 1.4, cd: 1.3, hit: .35 }, desc: 'อัญเชิญชั่วคราว 60 วิ' },
+  blademaster:{ ...HERO, name: 'จอมดาบ', key: 'B', role: 'blademaster', hp: 600, armor: 3, speed: 11.5, vision: 32, mana: 225, regen: .5, height: 6.2,
+    grow: { hp: 85, mana: 40, dmg: 3.5, armor: .5 }, attack: { dmg: [26, 34], range: 1.7, cd: 1.4, hit: .35, anim: ['Sword_Regular_A', 'Sword_Regular_B', 'Sword_Regular_C'] },
+    abilities: ['windwalk', 'crit', 'evasion', 'bladestorm'], desc: 'ฮีโร่ดาบ ตีคริติคอล ล่องหนได้' },
+  farseer:    { ...HERO, name: 'ผู้หยั่งรู้', key: 'F', role: 'farseer', hp: 480, armor: 1, speed: 10.5, vision: 34, mana: 285, regen: .8, height: 6.2,
+    grow: { hp: 70, mana: 55, dmg: 2.5, armor: .2 }, attack: { dmg: [22, 28], range: 24, cd: 1.7, hit: .35, anim: 'Punch_Jab', missile: 'orbB' },
+    abilities: ['chain', 'wolves', 'farsight', 'quake'], desc: 'ฮีโร่สายฟ้าโซ่ อัญเชิญสัตว์วิญญาณ' },
+  chieftain:  { ...HERO, name: 'หัวหน้าเทารีน', key: 'C', role: 'chieftain', hp: 800, armor: 2, speed: 10.5, vision: 30, mana: 210, regen: .5, height: 8.6, radius: 2.3,
+    grow: { hp: 120, mana: 35, dmg: 3.5, armor: .3 }, attack: { dmg: [30, 40], range: 2, cd: 1.7, hit: .42, anim: ['Sword_Regular_A', 'Sword_Regular_C'] },
+    abilities: ['shockwave', 'stomp', 'endurance', 'reincarnate'], desc: 'ฮีโร่ยักษ์วัว สตันวงกว้าง ฟื้นคืนชีพเองได้' }
+});
+Object.assign(ABILITIES, {
+  windwalk:   { name: 'ก้าวลม', key: 'Q', target: 'self', mana: 75, cd: 5, dur: [12, 18, 24], bonus: [40, 70, 100], desc: 'ล่องหน เดินเร็วขึ้น ฟันครั้งแรกแรงขึ้น 40/70/100' },
+  crit:       { name: 'ฟันคริติคอล', key: 'W', target: 'passive', chance: .15, mult: [2, 3, 4], desc: 'โอกาส 15% ฟันแรง x2/x3/x4' },
+  evasion:    { name: 'หลบหลีก', key: 'E', target: 'passive', chance: [.1, .15, .2], desc: 'โอกาส 10/15/20% หลบการโจมตี' },
+  bladestorm: { name: 'พายุใบมีด', key: 'R', target: 'self', ult: true, mana: 200, cd: 120, dur: [6], dmg: [55], radius: 8, desc: 'หมุนดาบ 6 วิ ฟันทุกตัวรอบตัว และไม่โดนเวท' },
+  chain:      { name: 'สายฟ้าโซ่', key: 'Q', target: 'enemy', range: 30, mana: 120, cd: 9, dmg: [85, 125, 180], bounce: 4, desc: 'สายฟ้ากระโดดใส่ศัตรู 5 ตัว' },
+  wolves:     { name: 'อัญเชิญสัตว์วิญญาณ', key: 'W', target: 'self', mana: 100, cd: 30, count: [1, 2, 3], life: 60, desc: 'เรียกสัตว์วิญญาณ 1/2/3 ตัว อยู่ 60 วิ' },
+  farsight:   { name: 'ตาทิพย์', key: 'E', target: 'point', range: 9999, mana: 50, cd: 15, radius: [40, 55, 70], dur: 8, desc: 'มองเห็นพื้นที่ใดก็ได้ 8 วิ' },
+  quake:      { name: 'แผ่นดินไหว', key: 'R', target: 'point', ult: true, range: 40, mana: 150, cd: 90, radius: 15, waves: [12], dmg: [12], desc: 'พื้นสั่น 12 วิ ทำให้ช้าและพังอาคาร' },
+  shockwave:  { name: 'คลื่นกระแทก', key: 'Q', target: 'point', range: 32, mana: 100, cd: 8, dmg: [75, 130, 200], desc: 'คลื่นพุ่งเป็นแนวตรง ดาเมจ 75/130/200' },
+  stomp:      { name: 'กระทืบสะเทือน', key: 'W', target: 'self', mana: 90, cd: 8, radius: [10, 11, 12], dmg: [40, 70, 100], stun: [2, 3, 4], desc: 'กระทืบพื้น ดาเมจ + สตัน 2/3/4 วิ' },
+  endurance:  { name: 'ออร่าอดทน', key: 'E', target: 'passive', radius: 30, as: [.1, .2, .3], ms: [.05, .1, .15], desc: 'พวกเดียวกันรอบตัวตีเร็ว +10/20/30% เดินเร็วขึ้น' },
+  reincarnate:{ name: 'คืนชีพ', key: 'R', target: 'passive', ult: true, cd: 240, desc: 'ตายแล้วฟื้นที่เดิมหลัง 5 วิ (ทุก 240 วิ)' }
+});
+
+/* building and unit roles per race, used by the bot, the build menu and the start */
+export const RACE_KIT = {
+  human: { hall: 'hall', worker: 'peasant', house: 'house', barracks: 'barracks', lumber: 'lumber', smith: 'smith', tower: 'tower', altar: 'altar', shop: 'shop', caster: 'church', siege: 'workshop', air: 'aviary',
+    melee: 'footman', ranged: 'archer', heavy: 'knight', healer: 'priest', support: 'mage', siegeU: 'catapult', airU: 'gryphon', heroes: ['mking', 'paladin', 'archmage'], menu: BUILD_MENU },
+  orc:   { hall: 'greathall', worker: 'peon', house: 'burrow', barracks: 'obarracks', lumber: 'warmill', smith: 'forge', tower: 'otower', altar: 'oaltar', shop: 'voodoo', caster: 'lodge', siege: 'siegeworks', air: 'roost',
+    melee: 'grunt', ranged: 'headhunter', heavy: 'tauren', healer: 'witch', support: 'shaman', siegeU: 'demolisher', airU: 'wyvern', heroes: ['blademaster', 'farseer', 'chieftain'],
+    menu: ['greathall', 'burrow', 'obarracks', 'warmill', 'forge', 'otower', 'oaltar', 'voodoo', 'lodge', 'siegeworks', 'roost'] }
+};

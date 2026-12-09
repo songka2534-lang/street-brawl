@@ -1,6 +1,6 @@
 /* Life around buildings: a trampled-earth patch under each one, KayKit props (barrels, crates, flags, lumber...)
    in the margin of the footprint, and chimney smoke. Front of a building faces +z. */
-import { scaled } from './assets.js?v=10';
+import { scaled } from './assets.js?v=11';
 
 const K = 8;                       // prop scale so a barrel comes up to a peasant's waist
 const FIT = .9;                   // building model fills 84% of its footprint, props use the margin
@@ -18,7 +18,8 @@ const SETS = {
   altar: [['flag_T', -.85, .9, 0], ['flag_T', .85, .9, 0], ['flag_T', -.85, -.9, 0], ['flag_T', .85, -.9, 0]],
   shop: [['crate_open', -.88, .78, .3], ['sack', -.7, .92, 0], ['barrel', .9, .78, 0], ['crate_A_big', .88, .55, .8], ['wheelbarrow', .2, .97, 1.4]]
 };
-const SMOKE = { hall: [.25, .78, -.2], house: [.2, .95, -.15], smith: [-.2, .9, -.2] };   // chimney spot: x, height fraction, z
+SETS.ohall = SETS.hall.filter(p => p[0] !== 'flag_T'); SETS.osmith = SETS.smith;
+const SMOKE = { osmith: [.22, .95, -.15], hall: [.25, .78, -.2], house: [.2, .95, -.15], smith: [-.2, .9, -.2] };   // chimney spot: x, height fraction, z
 
 let dirtTex = null, smokeTex = null;
 function textures(THREE) {
@@ -41,7 +42,8 @@ export function decorate(THREE, { kind, size, height, team = 'blue', patch = m =
   const patchMat = patch(new THREE.MeshStandardMaterial({ map: dirtTex, transparent: true, depthWrite: false, roughness: 1 }));
   const dirt = new THREE.Mesh(new THREE.PlaneGeometry(size * 1.45, size * 1.45).rotateX(-Math.PI / 2), patchMat);
   dirt.position.y = .08; dirt.rotation.y = Math.random() * 6.28; dirt.renderOrder = 1; dirt.receiveShadow = true; grp.add(dirt);
-  const k2 = { keep: 'hall', castle: 'hall', cannon: 'tower', arcane: 'tower', guard: 'tower' }[kind] || kind;
+  const ORCK = { greathall: 'ohall', stronghold: 'ohall', fortress: 'ohall', burrow: 'tower', obarracks: 'barracks', warmill: 'lumber', forge: 'osmith', otower: 'tower', oaltar: 'tower', voodoo: 'shop', lodge: 'tower', siegeworks: 'lumber', roost: 'tower' };
+  const k2 = ORCK[kind] || { keep: 'hall', castle: 'hall', cannon: 'tower', arcane: 'tower', guard: 'tower' }[kind] || kind;
   for (const [name, fx, fz, ry, sc = 1] of SETS[k2] || []) {
     const path = 'props/' + (name === 'flag_T' ? 'flag_' + team : name);
     const m = scaled(THREE, path, K * sc * (name === 'flag_T' ? 2.4 : 1));

@@ -143,6 +143,7 @@ i.gd{border-radius:50%;background:#d9a441}i.wd{border-radius:2px;background:#9a6
 /* start menu + end screen */
 #menu,#end{position:fixed;inset:0;z-index:25;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:rgba(10,12,18,.88);text-align:center;padding:24px}
 #menu[hidden],#end[hidden]{display:none}
+.pick{align-items:center;gap:8px}.pick span{color:var(--mut);min-width:84px;text-align:right}.mtog{background:#1b2029;border:1px solid #3a4150;color:#cfd3dc;border-radius:8px;padding:8px 16px;font:500 15px Kanit,sans-serif;cursor:pointer}.mtog[aria-pressed=true]{background:#d9a441;color:#1a1408;border-color:#d9a441}
 #menu h1,#end h2{margin:0;font:600 46px Kanit,sans-serif;color:var(--gold);letter-spacing:2px}
 #menu p,#end p{margin:0;color:var(--mut);max-width:520px}
 .mrow{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
@@ -195,7 +196,9 @@ dialog .close{margin-top:16px;background:var(--gold);color:#1a1408;border:0;bord
 
 <div id="menu" hidden>
   <h1>ASNI WARS</h1>
-  <p>คุณคือมนุษย์ฝ่ายน้ำเงิน (มุมซ้ายบน) · ศัตรูคือบอทมนุษย์ฝ่ายแดง (มุมขวาล่าง) · ทำลายอาคารศัตรูให้หมดเพื่อชนะ</p>
+  <p>คุณคือฝ่ายน้ำเงิน (มุมซ้ายบน) · บอทคือฝ่ายแดง (มุมขวาล่าง) · ทำลายอาคารศัตรูให้หมดเพื่อชนะ</p>
+  <div class="mrow pick" data-group="race"><span>เผ่าของคุณ</span><button class="mtog" data-v="human" aria-pressed="true">มนุษย์</button><button class="mtog" data-v="orc" aria-pressed="false">ออร์ค</button></div>
+  <div class="mrow pick" data-group="brace"><span>เผ่าบอท</span><button class="mtog" data-v="random" aria-pressed="true">สุ่ม</button><button class="mtog" data-v="human" aria-pressed="false">มนุษย์</button><button class="mtog" data-v="orc" aria-pressed="false">ออร์ค</button></div>
   <div class="mrow">
     <button class="mbtn" data-diff="easy">ง่าย<small>บอทช้า บุกน้อย</small></button>
     <button class="mbtn go" data-diff="normal">ปกติ<small>แนะนำ</small></button>
@@ -251,6 +254,6 @@ dialog .close{margin-top:16px;background:var(--gold);color:#1a1408;border:0;bord
   window.addEventListener('error', e => { const el = document.getElementById('ldErr'); if (el && !document.getElementById('load').classList.contains('done')) { el.hidden = false; el.textContent = 'โหลดไม่สำเร็จ ลองรีเฟรชหน้านี้อีกครั้ง (' + (e.message || 'error') + ')'; } });
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="./main.js?v=10"></script>
+<script type="module" src="./main.js?v=11"></script>
 </body>
 </html>

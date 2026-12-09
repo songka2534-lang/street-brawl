@@ -1,7 +1,7 @@
 /* Asni Wars — bottom HUD: info panel + command card (4 x 3), rebuilt from the current selection. */
-import { BUILDINGS, BUILD_MENU, UNITS, ABILITIES, ITEMS, SHOP_ITEMS, HERO_XP } from './data.js?v=10';
+import { BUILDINGS, BUILD_MENU, UNITS, ABILITIES, ITEMS, SHOP_ITEMS, HERO_XP } from './data.js?v=11';
 
-const PORTRAIT = { paladin: '#e0b040', archmage: '#3a5ab0', mking: '#a8502a', bandit: '#6a4a30', banditA: '#6a5a30', ogre: '#7a6a4a', golem: '#8a7aa8', keep: '#b8b0a0', castle: '#c8c0b0', cannon: '#8a8478', arcane: '#9a8ac8', knight: '#c8ccd4', priest: '#f0ece0', mage: '#7a4aa8', catapult: '#8a6a44', gryphon: '#c89b48', footman: '#9aa6b8', archer: '#6b8a4a', guard: '#9a948a', peasant: '#e8d9a0', scout: '#e9eef7', hall: '#c9b48a', house: '#d8c09a', barracks: '#b9a07a', lumber: '#a0784e', smith: '#8f939c', tower: '#9a948a', altar: '#9fb6d8', shop: '#d6a65a', church: '#e2d6c0', workshop: '#9a7a5a', aviary: '#b0a090', mine: '#f2c14e', tree: '#3f7a34' };
+const PORTRAIT = { peon: '#86b05a', grunt: '#6c9a48', headhunter: '#6fa0c0', tauren: '#8a6448', witch: '#4a7a3a', shaman: '#8a6a44', demolisher: '#8a6a44', wyvern: '#6a8a5a', spiritwolf: '#5a9aff', blademaster: '#b03a2a', farseer: '#8a90a0', chieftain: '#7a5a40', greathall: '#a8805a', stronghold: '#a8805a', fortress: '#a8805a', burrow: '#6a5236', obarracks: '#8a5a3a', warmill: '#7a5a3a', forge: '#6a6a6a', otower: '#7a5a3a', oaltar: '#7a746a', voodoo: '#5a7a3a', lodge: '#8a6a44', siegeworks: '#7a5a3a', roost: '#7a6040', paladin: '#e0b040', archmage: '#3a5ab0', mking: '#a8502a', bandit: '#6a4a30', banditA: '#6a5a30', ogre: '#7a6a4a', golem: '#8a7aa8', keep: '#b8b0a0', castle: '#c8c0b0', cannon: '#8a8478', arcane: '#9a8ac8', knight: '#c8ccd4', priest: '#f0ece0', mage: '#7a4aa8', catapult: '#8a6a44', gryphon: '#c89b48', footman: '#9aa6b8', archer: '#6b8a4a', guard: '#9a948a', peasant: '#e8d9a0', scout: '#e9eef7', hall: '#c9b48a', house: '#d8c09a', barracks: '#b9a07a', lumber: '#a0784e', smith: '#8f939c', tower: '#9a948a', altar: '#9fb6d8', shop: '#d6a65a', church: '#e2d6c0', workshop: '#9a7a5a', aviary: '#b0a090', mine: '#f2c14e', tree: '#3f7a34' };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const cost = (g, w) => `<span class="cost"><i class="gd"></i>${g}${w ? `<i class="wd"></i>${w}` : ''}</span>`;
 
@@ -15,7 +15,7 @@ export function commands(game, sel, menu, mode) {
   if (units.length) {
     const workers = units.some(u => u.def.worker), fighters = units.some(u => game.atk(u));
     if (workers && menu === 'build') {
-      BUILD_MENU.forEach((k, i) => {
+      (game.P.kit ? game.P.kit.menu : BUILD_MENU).forEach((k, i) => {
         const d = BUILDINGS[k], locked = d.tier > game.tier(0);
         slots[i] = { label: d.name, key: d.key, act: 'place:' + k, cost: locked ? `<span class="cost">ต้อง T${d.tier}</span>` : cost(d.gold, d.wood), disabled: locked, title: `${d.name} · ทอง ${d.gold} ไม้ ${d.wood} · ${d.time} วิ — ${d.desc}`, pressed: mode && mode.kind === k };
       });
@@ -58,7 +58,7 @@ export function commands(game, sel, menu, mode) {
     b.def.trains.forEach((k, i) => { const d = UNITS[k]; const lock = d.tier && d.tier > game.tier(0) ? `ต้อง T${d.tier}` : d.req && !game.hasDone(0, d.req) ? 'ต้องมี' + BUILDINGS[d.req].name : '';
       if (lock) { slots[i] = { label: d.name, key: d.key, act: 'none', disabled: true, cost: `<span class="cost">${lock}</span>`, title: `${d.name} — ${d.desc} (${lock})` }; return; }
       slots[i] = { label: d.name, key: d.key, act: 'train:' + k, cost: `<span class="cost"><i class="gd"></i>${d.gold}${d.wood ? `<i class="wd"></i>${d.wood}` : ''} · ${d.pop} คน</span>`, title: `${d.name} · ทอง ${d.gold}${d.wood ? ' ไม้ ' + d.wood : ''} · ${d.time} วิ — ${d.desc}` }; });
-    if (b.kind === 'altar') {
+    if (UNITS[b.def.trains[0]].hero) {
       const T = Math.max(1, game.tier(0)), n = game.heroCount(0);
       b.def.trains.forEach((k, i) => { if (!slots[i] || slots[i].disabled) return; if (game.hasHero(0, k)) Object.assign(slots[i], { act: 'none', disabled: true, cost: '<span class="cost">มีแล้ว</span>' }); else if (n >= T) Object.assign(slots[i], { act: 'none', disabled: true, cost: `<span class="cost">ฮีโร่เต็ม (${T})</span>` }); });
       game.P.fallen.slice(0, 3).forEach((h, i) => { const g = 110 + h.level * 40; slots[4 + i] = { label: `ชุบชีวิต ${h.def.name}`, key: ['Z', 'X', 'V'][i], act: 'revive:' + h.id, cost: cost(g, 0), title: `ชุบชีวิต ${h.def.name} ระดับ ${h.level} · ทอง ${g} · ${25 + h.level * 4} วิ (เก็บเลเวลและไอเทมไว้)` }; });
@@ -67,7 +67,7 @@ export function commands(game, sel, menu, mode) {
   }
   if (b.researching) { slots[11] = { label: 'ยกเลิกการวิจัย', key: 'Escape', keyLabel: 'Esc', act: 'cancel', title: 'ยกเลิกแล้วได้เงินคืนเต็ม' }; return slots; }
   if (b.def.shop) SHOP_ITEMS.forEach((k, i) => { const I = ITEMS[k]; slots[i] = { label: I.name, key: 'QWERASD'[i], act: 'buy:' + k, cost: cost(I.gold, 0), title: `${I.name} · ทอง ${I.gold} — ${I.desc} (ฮีโร่ต้องยืนใกล้ร้าน)` }; });
-  if (['hall', 'keep', 'castle'].includes(b.kind)) slots[4] = { label: 'ระฆังเรียกอาสา', key: 'R', act: 'arms', title: 'ชาวนาใกล้ศาลากลางจับอาวุธช่วยสู้ 45 วิ แล้วกลับไปทำงานเดิม' };
+  if (b.def.drop && b.def.trains && b.def.pop) slots[4] = { label: 'ระฆังเรียกอาสา', key: 'R', act: 'arms', title: 'ชาวนาใกล้ศาลากลางจับอาวุธช่วยสู้ 45 วิ แล้วกลับไปทำงานเดิม' };
   if (b.def.upgrades) b.def.upgrades.forEach((u, i) => {
     const d = BUILDINGS[u.to], at = b.def.trains ? 2 : i;
     const lock = u.tier && u.tier > game.tier(0) ? `ต้อง T${u.tier}` : u.req && !game.hasDone(0, u.req) ? 'ต้องมี' + BUILDINGS[u.req].name : '';

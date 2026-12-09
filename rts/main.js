@@ -1,16 +1,18 @@
 /* Asni Wars — step 2 round 1: economy. RTS camera, minimap, fog of war, day/night, selection, orders, building. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth } from './layout.js?v=10';
-import { createFow } from './fow.js?v=10';
-import { buildWorld } from './world.js?v=10';
-import { createGrid } from './grid.js?v=10';
-import { loadAssets, ghost as makeGhost } from './assets.js?v=10';
-import { loadPeople } from './people.js?v=10';
-import { createGame } from './game.js?v=10';
-import { BUILDINGS, ABILITIES } from './data.js?v=10';
-import { commands, renderCommands, renderInfo } from './hud.js?v=10';
-import { createBot } from './bot.js?v=10';
+import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth } from './layout.js?v=11';
+import { createFow } from './fow.js?v=11';
+import { buildWorld } from './world.js?v=11';
+import { createGrid } from './grid.js?v=11';
+import { loadAssets, ghost as makeGhost } from './assets.js?v=11';
+import { loadPeople } from './people.js?v=11';
+import { createGame } from './game.js?v=11';
+import { BUILDINGS, ABILITIES, UNITS } from './data.js?v=11';
+import { makeOrcBuilding } from './orcbuild.js?v=11';
+import { loadCreatures } from './creatures.js?v=11';
+import { commands, renderCommands, renderInfo } from './hud.js?v=11';
+import { createBot } from './bot.js?v=11';
 
 const $ = s => document.querySelector(s);
 const touchUI = matchMedia('(pointer:coarse)').matches;
@@ -66,17 +68,19 @@ const MODELS = ['blue', 'red'].flatMap(c => BNAMES.map(n => `${c}/building_${n}_
   .concat(['barrel', 'flag_blue', 'flag_red', 'wheelbarrow', 'resource_lumber', 'resource_stone', 'crate_A_big', 'crate_A_small', 'crate_B_big', 'crate_long_A', 'crate_open', 'sack', 'pallet', 'bucket_water', 'bucket_arrows', 'ladder', 'weaponrack', 'target'].map(n => 'props/' + n));
 await loadAssets(THREE, fow, MODELS, p => progress('กำลังโหลดโมเดลอาคาร…', 96 + p * 2));
 await progress('กำลังโหลดตัวละคร…', 98);
-await loadPeople(THREE);
+await Promise.all([loadPeople(THREE), loadCreatures(THREE, ['dragon', 'raptor'])]);
 /* start menu: choose the bot's difficulty (or practise alone) */
 await progress('พร้อมแล้ว', 100);
 $('#load').classList.add('done');
 const choice = await new Promise(res => {
   const m = $('#menu'); m.hidden = false;
-  m.addEventListener('click', e => { const b = e.target.closest('[data-diff]'); if (b) { m.hidden = true; res(b.dataset.diff); } });
+  m.addEventListener('click', e => { const t = e.target.closest('.mtog'); if (t) { t.parentElement.querySelectorAll('.mtog').forEach(x => x.setAttribute('aria-pressed', x === t)); return; } const b = e.target.closest('[data-diff]'); if (b) { m.hidden = true; res(b.dataset.diff); } });
 });
 const MUL = { easy: .85, normal: 1, hard: 1.2 };
-const setup = { players: [{ corner: 'human', color: 'blue', team: 1 }] };
-if (choice !== 'none') setup.players.push({ corner: 'orc', color: 'red', team: 2, ai: true, difficulty: choice, mul: MUL[choice] });
+const pickV = g => $(`#menu [data-group=${g}] [aria-pressed=true]`).dataset.v;
+const myRace = pickV('race'), botRace = pickV('brace') === 'random' ? (Math.random() < .5 ? 'human' : 'orc') : pickV('brace');
+const setup = { players: [{ corner: 'human', color: 'blue', team: 1, race: myRace }] };
+if (choice !== 'none') setup.players.push({ corner: 'orc', color: 'red', team: 2, ai: true, difficulty: choice, mul: MUL[choice], race: botRace });
 let lastAlertPos = null;
 const game = createGame(THREE, { scene, grid, world, fow, toast, shadows: !mobile, setup,
   onAlert: (x, z, bld) => { lastAlertPos = { x, z, t: performance.now() }; toast(bld ? 'ฐานของคุณถูกโจมตี! (กด Space เพื่อไปดู)' : 'ทหารของคุณถูกโจมตี! (กด Space เพื่อไปดู)'); },
@@ -155,7 +159,7 @@ function doAct(act) {
   else if (k === 'cast') { const h = sel.find(u => u.def && u.def.hero && u.owner === 0); if (h) { const A = ABILITIES[v]; if (A.target === 'self') game.cast(h, v); else { setMode({ act: 'cast', id: v, hero: h }); toast(A.target === 'point' ? 'คลิกตำแหน่งที่จะร่าย' : A.target === 'ally' ? 'คลิกพวกเดียวกันที่จะร่ายใส่' : 'คลิกศัตรูที่จะร่ายใส่'); } } }
   else if (k === 'learn') { const h = sel.find(u => u.def && u.def.hero); if (h && game.learn(h, v) && !h.points) menu = 'main'; }
   else if (k === 'buy') { const b = sel.find(b => b.type === 'building' && b.def.shop && b.owner === 0); if (b) game.buy(b, v); }
-  else if (k === 'revive') { const b = sel.find(b => b.kind === 'altar' && b.owner === 0), h = game.P.fallen.find(h => h.id === +v); if (b && h) game.revive(b, h); }
+  else if (k === 'revive') { const b = sel.find(b => b.type === 'building' && b.def.trains && UNITS[b.def.trains[0]].hero && b.owner === 0), h = game.P.fallen.find(h => h.id === +v); if (b && h) game.revive(b, h); }
   else if (k === 'research') sel.filter(b => b.type === 'building' && b.owner === 0).slice(0, 1).forEach(b => game.research(b, +v));
   else if (k === 'cancel') { sel.slice().forEach(b => b.type === 'building' && game.cancel(b)); setSel(sel.filter(alive)); }
   hudDirty = true;
@@ -164,7 +168,7 @@ function startPlace(kind) {
   const def = BUILDINGS[kind]; if (def.tier > game.tier(0)) { toast(`ต้องยกระดับศาลากลางเป็น Tier ${def.tier} ก่อน`); return; }
   if (!game.canAfford(def)) return;
   const mdl = Array.isArray(def.model) ? def.model[0] : def.model;
-  const gh = makeGhost(THREE, `${T}/building_${mdl}_${T}`, def.size);
+  const gh = def.orc ? (() => { const mat = new THREE.MeshBasicMaterial({ color: '#7be26a', transparent: true, opacity: .45, depthWrite: false }); const g = new THREE.Group(); g.add(makeOrcBuilding(THREE, kind, def.size, '#7be26a', m => m, mat)); g.userData.mat = mat; return g; })() : makeGhost(THREE, `${T}/building_${mdl}_${T}`, def.size);
   const pad = new THREE.Mesh(new THREE.PlaneGeometry(def.size, def.size).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#7be26a', transparent: true, opacity: .3, depthWrite: false }));
   pad.position.y = .3; gh.add(pad); gh.userData.pad = pad;
   scene.add(gh); gh.visible = !touchUI;
