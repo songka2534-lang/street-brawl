@@ -1,18 +1,18 @@
 /* Asni Wars — game simulation: economy, building, training, and combat for several players.
    Player 0 is you (blue, team 1); bots are other owners (red, team 2). */
-import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut } from './data.js?v=15';
-import { makeOrcBuilding } from './orcbuild.js?v=15';
-import { makeDemonBuilding } from './demonbuild.js?v=15';
-import { makeElfBuilding } from './elfbuild.js?v=15';
-import { makeCreature } from './creatures.js?v=15';
-import { makeCatapult, animateCatapult, makeGolem, animateGolem } from './siege.js?v=15';
-import { model } from './assets.js?v=15';
-import { makePerson } from './people.js?v=15';
-import { makeVFX } from './vfx3d.js?v=15';
-import { kayReady, makeKayHero, kayWeapon } from './kayhero.js?v=15';
-import { makeHawk, animateHawk } from './hawk.js?v=15';
-import { decorate, tickSmoke, BUILDING_FIT } from './decor.js?v=15';
-import { MINES, BASES, RACES, CAMPS, TOWERS, BOSS, heightAt } from './layout.js?v=15';
+import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut } from './data.js?v=16';
+import { makeOrcBuilding } from './orcbuild.js?v=16';
+import { makeDemonBuilding } from './demonbuild.js?v=16';
+import { makeElfBuilding } from './elfbuild.js?v=16';
+import { makeCreature } from './creatures.js?v=16';
+import { makeCatapult, animateCatapult, makeGolem, animateGolem } from './siege.js?v=16';
+import { model } from './assets.js?v=16';
+import { makePerson } from './people.js?v=16';
+import { makeVFX } from './vfx3d.js?v=16';
+import { kayReady, makeKayHero, kayWeapon } from './kayhero.js?v=16';
+import { makeHawk, animateHawk } from './hawk.js?v=16';
+import { decorate, tickSmoke, BUILDING_FIT } from './decor.js?v=16';
+import { MINES, BASES, RACES, CAMPS, TOWERS, BOSS, heightAt } from './layout.js?v=16';
 
 const MINE_SIZE = 14, MINE_TIME = 1.6, CHOP_TIME = 3.2, STAGES = ['neutral/building_scaffolding', 'neutral/building_stage_A', 'neutral/building_stage_B', 'neutral/building_stage_C'];
 const TEAMHEX = { blue: '#4f8fe6', red: '#e0533f' };

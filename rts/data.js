@@ -31,17 +31,17 @@ export const BUILD_MENU = ['hall', 'house', 'barracks', 'lumber', 'smith', 'towe
 
 /* attack: dmg range [min,max], range (edge to edge), cd seconds, hit = seconds into the swing when damage lands */
 export const UNITS = {
-  peasant: { name: 'ชาวนา', key: 'P', gold: 75, wood: 0, time: 15, pop: 1, hp: 220, armor: 0, speed: 11, vision: 22, radius: 1.5, worker: true, role: 'peasant',
+  peasant: { name: 'ชาวนา', height: 5.2, key: 'P', gold: 75, wood: 0, time: 15, pop: 1, hp: 220, armor: 0, speed: 11, vision: 22, radius: 1.5, worker: true, role: 'peasant',
     attack: { dmg: [5, 6], range: 1.2, cd: 2, hit: .35, anim: 'Sword_Regular_A' }, desc: 'ขุดทอง ตัดไม้ สร้างและซ่อมอาคาร' },
-  footman: { name: 'ทหารราบ', key: 'F', gold: 135, wood: 0, time: 20, pop: 2, hp: 420, armor: 2, speed: 10, vision: 26, radius: 1.7, role: 'footman',
+  footman: { name: 'ทหารราบ', height: 5.9, key: 'F', gold: 135, wood: 0, time: 20, pop: 2, hp: 420, armor: 2, speed: 10, vision: 26, radius: 1.7, role: 'footman',
     attack: { dmg: [12, 13], range: 1.4, cd: 1.35, hit: .38, anim: ['Sword_Regular_A', 'Sword_Regular_B', 'Sword_Regular_C'] }, desc: 'ทหารประชิด เลือดหนา มีโล่' },
-  archer:  { name: 'นักธนู', key: 'A', gold: 195, wood: 20, time: 22, pop: 2, hp: 280, armor: 0, speed: 10, vision: 30, radius: 1.6, role: 'archer',
+  archer:  { name: 'นักธนู', height: 5.6, key: 'A', gold: 195, wood: 20, time: 22, pop: 2, hp: 280, armor: 0, speed: 10, vision: 30, radius: 1.6, role: 'archer',
     attack: { dmg: [16, 18], range: 26, cd: 1.5, hit: .3, anim: 'Punch_Jab', missile: 'arrow' }, desc: 'ยิงธนูระยะไกล' },
-  knight:  { name: 'อัศวิน', key: 'K', gold: 245, wood: 60, time: 30, pop: 4, hp: 800, armor: 5, speed: 12.5, vision: 28, radius: 1.9, role: 'knight', tier: 3, req: 'smith', height: 6.2,
+  knight:  { name: 'อัศวิน', key: 'K', gold: 245, wood: 60, time: 30, pop: 4, hp: 800, armor: 5, speed: 12.5, vision: 28, radius: 1.9, role: 'knight', tier: 3, req: 'smith', height: 6.5,
     attack: { dmg: [26, 30], range: 1.6, cd: 1.4, hit: .38, anim: ['Sword_Regular_A', 'Sword_Regular_B', 'Sword_Regular_C'] }, desc: 'นักรบเกราะเหล็กเต็มตัว ตีแรง เลือดหนา' },
-  priest:  { name: 'นักบวช', key: 'P', gold: 135, wood: 10, time: 22, pop: 2, hp: 260, armor: 0, speed: 10, vision: 28, radius: 1.6, role: 'priest', tier: 2,
+  priest:  { name: 'นักบวช', height: 5.7, key: 'P', gold: 135, wood: 10, time: 22, pop: 2, hp: 260, armor: 0, speed: 10, vision: 28, radius: 1.6, role: 'priest', tier: 2,
     attack: { dmg: [8, 10], range: 18, cd: 1.8, hit: .35, anim: 'Punch_Jab', missile: 'orbW' }, heal: { amt: 25, range: 20, cd: 1.5 }, desc: 'ฮีลพวกเดียวกันที่บาดเจ็บอัตโนมัติ' },
-  mage:    { name: 'จอมเวท', key: 'M', gold: 155, wood: 20, time: 24, pop: 2, hp: 260, armor: 0, speed: 10, vision: 30, radius: 1.6, role: 'mage', tier: 2,
+  mage:    { name: 'จอมเวท', height: 5.3, key: 'M', gold: 155, wood: 20, time: 24, pop: 2, hp: 260, armor: 0, speed: 10, vision: 30, radius: 1.6, role: 'mage', tier: 2,
     attack: { dmg: [12, 14], range: 22, cd: 1.7, hit: .35, anim: 'Punch_Jab', missile: 'orbP' }, slow: { range: 24, cd: 6, dur: 8 }, desc: 'ยิงเวท และสาปศัตรูให้ช้าลงครึ่งหนึ่ง' },
   catapult:{ name: 'เครื่องยิงหิน', key: 'C', gold: 230, wood: 60, time: 35, pop: 3, hp: 450, armor: 2, speed: 6, vision: 26, radius: 2.6, siege: true, tier: 2,
     attack: { dmg: [60, 70], range: 46, cd: 4, hit: .55, missile: 'rock', splash: 5, bld: 2.5, ground: true }, desc: 'ยิงหินไกลมาก แรงกับอาคาร 2.5 เท่า' },

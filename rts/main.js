@@ -1,25 +1,25 @@
 /* Asni Wars — step 2 round 1: economy. RTS camera, minimap, fog of war, day/night, selection, orders, building. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth } from './layout.js?v=15';
-import { createFow } from './fow.js?v=15';
-import { buildWorld } from './world.js?v=15';
-import { createGrid } from './grid.js?v=15';
-import { loadAssets, ghost as makeGhost } from './assets.js?v=15';
-import { loadPeople } from './people.js?v=15';
-import { loadKay } from './kayhero.js?v=15';
+import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth } from './layout.js?v=16';
+import { createFow } from './fow.js?v=16';
+import { buildWorld } from './world.js?v=16';
+import { createGrid } from './grid.js?v=16';
+import { loadAssets, ghost as makeGhost } from './assets.js?v=16';
+import { loadPeople } from './people.js?v=16';
+import { loadKay } from './kayhero.js?v=16';
 import { createSfx } from '../moba/sfx.js?v=1210d';
-import { createGame } from './game.js?v=15';
-import { createAudio } from './audio.js?v=15';
+import { createGame } from './game.js?v=16';
+import { createAudio } from './audio.js?v=16';
 const audio = createAudio();
 addEventListener('pointerdown', () => audio.unlock(), { capture: true }); addEventListener('keydown', () => audio.unlock(), { capture: true });
-import { BUILDINGS, ABILITIES, UNITS } from './data.js?v=15';
-import { makeOrcBuilding } from './orcbuild.js?v=15';
-import { makeDemonBuilding } from './demonbuild.js?v=15';
-import { makeElfBuilding } from './elfbuild.js?v=15';
-import { loadCreatures } from './creatures.js?v=15';
-import { commands, renderCommands, renderInfo } from './hud.js?v=15';
-import { createBot } from './bot.js?v=15';
+import { BUILDINGS, ABILITIES, UNITS } from './data.js?v=16';
+import { makeOrcBuilding } from './orcbuild.js?v=16';
+import { makeDemonBuilding } from './demonbuild.js?v=16';
+import { makeElfBuilding } from './elfbuild.js?v=16';
+import { loadCreatures } from './creatures.js?v=16';
+import { commands, renderCommands, renderInfo } from './hud.js?v=16';
+import { createBot } from './bot.js?v=16';
 
 const $ = s => document.querySelector(s);
 const touchUI = matchMedia('(pointer:coarse)').matches;
@@ -92,7 +92,7 @@ const choice = await new Promise(res => {
     const od = e.target.closest('[data-ond]'); if (od && online && online.role === 'host' && online.partnerRace) { m.hidden = true; res('online:' + od.dataset.ond); return; }
     if (e.target.closest('#onHost') && !online) {
       lobby.hidden = false; msgEl.textContent = 'กำลังสร้างห้อง…';
-      const NET = await import('./net.js?v=15');
+      const NET = await import('./net.js?v=16');
       for (let tries = 0; tries < 3 && !online; tries++) {
         const code = NET.newCode();
         try { const api = await NET.host(code, {
@@ -107,7 +107,7 @@ const choice = await new Promise(res => {
     if (e.target.closest('#lbGo') && !online) {
       const code = $('#lbInput').value.trim().toUpperCase(); if (code.length !== 5) { msgEl.textContent = 'รหัสต้องมี 5 ตัว'; return; }
       msgEl.textContent = 'กำลังเข้าห้อง…';
-      const NET = await import('./net.js?v=15');
+      const NET = await import('./net.js?v=16');
       try { const api = await NET.join(code, { onData: d => { if (d.t === 'go') { m.hidden = true; online.setup = d.setup; res('guest'); } else if (online.onData) online.onData(d); }, onClose: () => { if (online.onClose) online.onClose(); else msgEl.textContent = 'ห้องปิดแล้ว'; } });
         online = { role: 'guest', api }; api.send({ t: 'hi', r: pickV('race') }); $('#lbJoinRow').hidden = true; msgEl.textContent = 'เข้าห้องแล้ว · เลือกเผ่าด้านบนได้ · รอเจ้าของห้องกดเริ่ม…';
       } catch (err) { msgEl.textContent = 'เข้าห้องไม่ได้ (รหัสผิด หรือห้องปิดแล้ว)'; }
