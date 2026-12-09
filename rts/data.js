@@ -20,8 +20,8 @@ export const BUILDINGS = {
   cannon:    { name: 'หอปืนใหญ่', gold: 200, wood: 120, time: 35, size: 6, hp: 800, armor: 5, model: 'tower_catapult', tier: 2, vision: 46, attack: { dmg: [40, 46], range: 30, cd: 2.6, missile: 'rock', splash: 6, ground: true }, desc: 'ยิงลูกระเบิดวงกว้าง ตีหน่วยบินไม่ได้' },
   arcane:    { name: 'หอเวท', gold: 130, wood: 70, time: 30, size: 6, hp: 600, armor: 5, model: 'tower_B', tier: 2, vision: 60, attack: { dmg: [14, 16], range: 32, cd: .9, missile: 'orbP' }, desc: 'ยิงเวทเร็ว มองเห็นไกลมาก' },
   guard:     { name: 'หอธนู', gold: 100, wood: 70, time: 25, size: 6, hp: 650, armor: 5, model: 'tower_A', tier: 1, vision: 50, attack: { dmg: [20, 24], range: 34, cd: 1.1, missile: 'arrow' }, desc: 'ยิงศัตรูที่เข้ามาในระยะ' },
-  altar:     { name: 'แท่นบูชา', key: 'A', gold: 180, wood: 50, time: 45, size: 12, hp: 900, armor: 5, model: 'well', tier: 1, vision: 24, desc: 'เรียกฮีโร่ (ขั้นที่ 3)' },
-  shop:      { name: 'ร้านค้า', key: 'V', gold: 130, wood: 30, time: 40, size: 12, hp: 800, armor: 5, model: 'market', tier: 1, vision: 24, desc: 'ขายไอเทมฮีโร่ (ขั้นที่ 3)' },
+  altar:     { name: 'แท่นบูชา', key: 'A', gold: 180, wood: 50, time: 45, size: 12, hp: 900, armor: 5, model: 'well', tier: 1, vision: 24, trains: ['paladin', 'archmage', 'mking'], desc: 'เรียกฮีโร่และชุบชีวิตฮีโร่ที่ตาย · มีฮีโร่ได้ตาม Tier (1/2/3 ตัว)' },
+  shop:      { name: 'ร้านค้า', key: 'V', gold: 130, wood: 30, time: 40, size: 12, hp: 800, armor: 5, model: 'market', tier: 1, vision: 24, shop: true, desc: 'ขายไอเทมให้ฮีโร่ที่ยืนใกล้ร้าน' },
   church:    { name: 'โบสถ์', key: 'C', gold: 150, wood: 140, time: 55, size: 12, hp: 1000, armor: 5, model: 'church', tier: 2, vision: 24, trains: ['priest', 'mage'], desc: 'ผลิตนักบวช (ฮีล) และจอมเวท (เวทโจมตี + ทำให้ช้า)' },
   workshop:  { name: 'โรงจักรกล', key: 'W', gold: 140, wood: 140, time: 55, size: 12, hp: 1000, armor: 5, model: 'tavern', tier: 2, vision: 24, trains: ['catapult'], desc: 'ผลิตเครื่องยิงหิน ทุบอาคารจากระยะไกล' },
   aviary:    { name: 'รังกริฟฟอน', key: 'G', gold: 140, wood: 150, time: 60, size: 12, hp: 1000, armor: 5, model: 'windmill', tier: 3, vision: 30, trains: ['gryphon'], desc: 'ผลิตกริฟฟอน หน่วยบินตีแรง' }
@@ -53,3 +53,57 @@ export const MILITIA = { dmg: [11, 12], armor: 4, range: 1.3, cd: 1.2, hit: .35,
 
 /* Warcraft-style armour: each point cuts damage by about 6% (diminishing) */
 export const armorCut = a => a >= 0 ? (a * .06) / (1 + a * .06) : 0;
+
+/* ---------- heroes (Warcraft 3 style): level 1-10, mana, 4 abilities (R = ultimate at level 6) ---------- */
+const HERO = { gold: 425, wood: 100, time: 50, pop: 5, hero: true, radius: 1.8, height: 6.4 };
+Object.assign(UNITS, {
+  paladin:  { ...HERO, name: 'อัศวินศักดิ์สิทธิ์', key: 'P', role: 'paladin', hp: 650, armor: 4, speed: 10.5, vision: 32, mana: 255, regen: .6,
+    grow: { hp: 100, mana: 45, dmg: 3, armor: .3 }, attack: { dmg: [24, 34], range: 1.7, cd: 1.6, hit: .38, anim: ['Sword_Regular_A', 'Sword_Regular_C'] },
+    abilities: ['holy', 'shield', 'devotion', 'resurrect'], desc: 'ฮีโร่สายฮีลและป้องกัน เลือดหนา' },
+  archmage: { ...HERO, name: 'จอมปราชญ์', key: 'R', role: 'archmage', hp: 450, armor: 1, speed: 10.5, vision: 34, mana: 300, regen: .9,
+    grow: { hp: 70, mana: 60, dmg: 2.5, armor: .2 }, attack: { dmg: [20, 26], range: 24, cd: 1.7, hit: .35, anim: 'Punch_Jab', missile: 'orbB' },
+    abilities: ['blizzard', 'nova', 'brilliance', 'meteor'], desc: 'ฮีโร่เวทวงกว้าง ยิงไกล' },
+  mking:    { ...HERO, name: 'ราชันคนแคระ', key: 'M', role: 'mking', hp: 700, armor: 2, speed: 10.5, vision: 30, mana: 225, regen: .5, height: 5.2,
+    grow: { hp: 110, mana: 40, dmg: 3.5, armor: .3 }, attack: { dmg: [26, 36], range: 1.7, cd: 1.6, hit: .38, anim: ['Sword_Regular_A', 'Sword_Regular_B'] },
+    abilities: ['bolt', 'clap', 'bash', 'avatar'], desc: 'ฮีโร่สายบู๊ สตันและทุบวงกว้าง' }
+});
+export const HERO_XP = [0, 200, 500, 900, 1400, 2000, 2700, 3500, 4400, 5400];
+/* target: 'ally' | 'enemy' | 'point' | 'self' | 'passive' */
+export const ABILITIES = {
+  holy:      { name: 'แสงศักดิ์สิทธิ์', key: 'Q', target: 'ally', range: 30, mana: 65, cd: 5, heal: [200, 400, 600], desc: 'ฮีลพวกเดียวกัน 200/400/600' },
+  shield:    { name: 'โล่ศักดิ์สิทธิ์', key: 'W', target: 'self', mana: 25, cd: 35, dur: [10, 15, 20], desc: 'อมตะ 10/15/20 วิ' },
+  devotion:  { name: 'ออร่าศรัทธา', key: 'E', target: 'passive', radius: 30, armor: [2, 4, 6], desc: 'พวกเดียวกันรอบตัวเกราะ +2/4/6' },
+  resurrect: { name: 'ปลุกชีพ', key: 'R', target: 'self', ult: true, mana: 200, cd: 150, radius: 40, count: 6, desc: 'ชุบชีวิตทหารที่เพิ่งตายรอบตัว 6 ตัว' },
+  blizzard:  { name: 'พายุหิมะ', key: 'Q', target: 'point', range: 40, mana: 75, cd: 6, radius: 9, waves: [4, 5, 6], dmg: [30, 40, 50], desc: 'หิมะตกเป็นวง 4/5/6 ระลอก ระลอกละ 30/40/50' },
+  nova:      { name: 'ระเบิดน้ำแข็ง', key: 'W', target: 'enemy', range: 30, mana: 100, cd: 8, dmg: [70, 110, 150], radius: 7, dur: [4, 6, 8], desc: 'ระเบิดใส่เป้าหมายและรอบข้าง ทำให้ช้า' },
+  brilliance:{ name: 'ออร่าปัญญา', key: 'E', target: 'passive', radius: 30, regen: [.75, 1.5, 2.25], desc: 'ฮีโร่และนักเวทรอบตัวฟื้นมานาเร็วขึ้น' },
+  meteor:    { name: 'อุกกาบาต', key: 'R', target: 'point', ult: true, range: 40, mana: 200, cd: 90, radius: 12, dmg: [320], desc: 'อุกกาบาตตกใส่ 320 และสตัน 2 วิ (ทำลายอาคารได้)' },
+  bolt:      { name: 'ค้อนสายฟ้า', key: 'Q', target: 'enemy', range: 24, mana: 75, cd: 9, dmg: [100, 225, 350], stun: [3, 4, 5], desc: 'ขว้างค้อน ดาเมจ 100/225/350 สตัน 3/4/5 วิ' },
+  clap:      { name: 'ทุบแผ่นดิน', key: 'W', target: 'self', mana: 90, cd: 6, radius: [12, 13, 14], dmg: [60, 100, 140], dur: [5, 5, 6], desc: 'ทุบพื้นรอบตัว ดาเมจ + ทำให้ช้า' },
+  bash:      { name: 'ทุบมึน', key: 'E', target: 'passive', chance: [.2, .3, .4], stun: 1.5, bonus: 25, desc: 'โอกาส 20/30/40% ตีแล้วสตัน 1.5 วิ +25 ดาเมจ' },
+  avatar:    { name: 'ร่างยักษ์', key: 'R', target: 'self', ult: true, mana: 150, cd: 120, dur: [45], desc: 'ตัวใหญ่ขึ้น เกราะ +5 เลือด +500 ตี +20 นาน 45 วิ' }
+};
+export const ITEMS = {
+  potion: { name: 'ยาฟื้นพลัง', gold: 150, use: { heal: 300 }, color: '#e05050', desc: 'ฟื้นเลือด 300' },
+  mpot:   { name: 'ยามานา', gold: 120, use: { mana: 150 }, color: '#4a7ae0', desc: 'ฟื้นมานา 150' },
+  tp:     { name: 'คัมภีร์กลับเมือง', gold: 300, use: { tp: true }, color: '#e8d8a0', desc: 'วาร์ปฮีโร่และทหารรอบตัวกลับศาลากลาง' },
+  claws:  { name: 'กรงเล็บ +8', gold: 400, dmg: 8, color: '#c89b48', desc: 'ตีแรง +8' },
+  ring:   { name: 'แหวนป้องกัน +3', gold: 300, armor: 3, color: '#a0c0d0', desc: 'เกราะ +3' },
+  boots:  { name: 'รองเท้าเร็ว', gold: 250, speed: 2.5, color: '#8a6a44', desc: 'เดินเร็วขึ้น' },
+  amulet: { name: 'จี้พลังชีวิต', gold: 350, hp: 250, color: '#60c080', desc: 'เลือดสูงสุด +250' },
+  crown:  { name: 'มงกุฎอัสนี', gold: 0, hp: 300, armor: 3, dmg: 10, color: '#c9a2ff', desc: 'ของจากบอส: เลือด +300 เกราะ +3 ตี +10', loot: true }
+};
+export const SHOP_ITEMS = ['potion', 'mpot', 'tp', 'claws', 'ring', 'boots', 'amulet'];
+
+/* ---------- neutral creeps and the boss ---------- */
+Object.assign(UNITS, {
+  bandit:  { name: 'โจรป่า', role: 'bandit', hp: 340, armor: 1, speed: 9, vision: 24, radius: 1.6, creep: true, bounty: 18, xp: 40,
+    attack: { dmg: [11, 14], range: 1.4, cd: 1.4, hit: .38, anim: ['Sword_Regular_A', 'Sword_Regular_B'] } },
+  banditA: { name: 'โจรนักธนู', role: 'banditA', hp: 260, armor: 0, speed: 9, vision: 26, radius: 1.6, creep: true, bounty: 18, xp: 40,
+    attack: { dmg: [12, 15], range: 22, cd: 1.6, hit: .3, anim: 'Punch_Jab', missile: 'arrow' } },
+  ogre:    { name: 'ยักษ์ป่า', role: 'ogre', hp: 1100, armor: 3, speed: 9, vision: 26, radius: 2.4, creep: true, bounty: 60, xp: 140, height: 8.6,
+    attack: { dmg: [34, 42], range: 2, cd: 1.8, hit: .42, anim: ['Sword_Regular_A', 'Sword_Regular_C'] } },
+  golem:   { name: 'อสูรอัสนี (บอส)', hp: 4200, armor: 6, speed: 8, vision: 30, radius: 5, creep: true, boss: true, bounty: 400, xp: 900,
+    attack: { dmg: [70, 90], range: 3, cd: 2.2, hit: .5, splash: 7 } }
+});
+export const CAMP_UNITS = { 2: ['bandit', 'bandit', 'banditA'], 3: ['ogre', 'bandit', 'banditA'] };

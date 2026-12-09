@@ -1,6 +1,6 @@
 /* Asni Wars — a human bot. Plays the same rules as you: gathers, builds, trains, attacks in waves, defends.
    difficulty: 'easy' | 'normal' | 'hard' */
-import { BUILDINGS, UNITS } from './data.js?v=9';
+import { BUILDINGS, UNITS } from './data.js?v=10';
 
 const LEVEL = {
   easy:   { workers: 12, goldWorkers: 6, firstWave: 300, waveEvery: 170, waveSize: 5, grow: 1, barracks: 1, towers: 0, think: 2.2, armyCap: 14, tier: 1 },
@@ -82,10 +82,18 @@ export function createBot(game, grid, owner, difficulty = 'normal') {
     if (count('tower') + count('guard') < L.towers && nB >= 1 && workers.length >= 10) { tryBuild('tower'); return; }
     for (const t of blds().filter(b => b.kind === 'tower' && b.done && !b.upgrading)) game.upgrade(t, 0);
     if (count('smith') < 1 && workers.length >= 13 && difficulty !== 'easy') { tryBuild('smith'); }
+    // heroes: altar after the first barracks, one hero per tier, revive the fallen
+    if (count('altar') < 1 && nB >= 1 && workers.length >= 10) { tryBuild('altar'); return; }
+    const alt = blds().find(b => b.kind === 'altar' && b.done);
+    if (alt && !alt.queue.length) {
+      if (me.fallen.length) game.revive(alt, me.fallen[0]);
+      else if (game.heroCount(owner) < Math.max(1, game.tier(owner))) { const pick = ['mking', 'paladin', 'archmage'].find(k => !game.hasHero(owner, k)); if (pick) game.train(alt, pick); }
+    }
     // tech up: keep -> church/workshop -> castle -> aviary, plus smith research
     const T = game.tier(owner), busyHall = h.upgrading || h.queue.length > 1;
     const upNext = T < L.tier && count('smith') && game.time > 300 && h.def.upgrades && h.def.upgrades[0];
-    const saving = upNext && !h.upgrading && me.gold < upNext.gold + 60;
+    const altB = blds().find(b => b.kind === 'altar' && b.done), heroSave = altB && !altB.queue.length && (me.fallen.length || game.heroCount(owner) < Math.max(1, T)) && me.gold < 480;
+    const saving = heroSave || (upNext && !h.upgrading && me.gold < upNext.gold + 60);
     if (T < L.tier && !busyHall && workers.length >= L.workers - 2 && count('smith') && game.time > 300 && (T < 2 || count('church'))) { const up = h.def.upgrades && h.def.upgrades[0]; if (up && game.canAfford(up, owner, false)) game.upgrade(h, 0); }
     if (T >= 2) {
       if (count('church') < 1) tryBuild('church');

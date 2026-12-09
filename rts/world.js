@@ -4,7 +4,7 @@ import {
   WORLD, WHALF, RACES, BASES, BASE_R, MINES, CAMPS, BRIDGES, TOWERS, ISLAND_R, BOSS, PLAYER_RACE,
   heightAt, waterMask, pathOpen, rimMask, forestDensity, treeBlocked, riverX, riverZ,
   smooth, lerp, fbm, noise, rng
-} from './layout.js?v=9';
+} from './layout.js?v=10';
 
 const tick = () => new Promise(r => setTimeout(r, 0));
 
@@ -306,9 +306,9 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
   const landmarks = [];
   const MK = { main: 'เหมืองหลักในฐาน', near: 'เหมืองสำรองใกล้ฐาน', mid: 'เหมืองสำรองกลางเขต' };
   for (const m of MINES) landmarks.push({ type: 'mine', x: m.x, z: m.z, r: 12, name: 'เหมืองทอง', sub: MK[m.kind], lines: [`ทองคงเหลือ ${m.gold.toLocaleString()}`, m.kind === 'main' ? 'อยู่ในฐานเริ่มต้น' : 'สร้างฐานย่อยข้างเหมืองเพื่อขยายเศรษฐกิจ'] });
-  for (const c of CAMPS) landmarks.push({ type: 'camp', x: c.x, z: c.z, r: 10, name: 'แคมป์มอนสเตอร์', sub: `ระดับ ${c.level} ${c.level === 3 ? '(ยาก)' : '(ปานกลาง)'}`, lines: ['ฆ่าแล้วได้ทอง + EXP ฮีโร่', 'มอนสเตอร์จะมาในขั้นที่ 3'] });
+  for (const c of CAMPS) landmarks.push({ type: 'camp', x: c.x, z: c.z, r: 10, name: 'แคมป์มอนสเตอร์', sub: `ระดับ ${c.level} ${c.level === 3 ? '(ยาก)' : '(ปานกลาง)'}`, lines: ['ฆ่าแล้วได้ทอง + EXP ฮีโร่', c.level === 3 ? 'ยักษ์ป่าและโจรเฝ้าอยู่' : 'โจรป่าเฝ้าอยู่'] });
   for (const t of TOWERS) landmarks.push({ type: 'tower', x: t.x, z: t.z, r: 9, name: 'หอสังเกตการณ์', sub: 'ยืนข้างหอเพื่อยึด', lines: ['ยึดแล้วเห็นพื้นที่รอบสะพาน', 'อยู่บนเกาะเล็กกลางแม่น้ำ'] });
-  landmarks.push({ type: 'boss', x: BOSS.x, z: BOSS.z, r: 30, name: 'บอสกลาง: ' + BOSS.name, sub: 'เกาะกลางแผนที่', lines: ['ฆ่าได้แล้วทั้งทีมได้บัฟ', 'บอสจะมาในขั้นที่ 3'] });
+  landmarks.push({ type: 'boss', x: BOSS.x, z: BOSS.z, r: 30, name: 'บอสกลาง: ' + BOSS.name, sub: 'เกาะกลางแผนที่', lines: ['ฆ่าได้: ทั้งทีมตีแรง +10% และทองคนละ 500', 'ฮีโร่ที่ฆ่าได้มงกุฎอัสนี'] });
   for (const b of BASES) if (b.race !== PLAYER_RACE) landmarks.push({ type: 'base', race: b.race, x: b.x, z: b.z, r: 44, name: 'ฐาน' + RACES[b.race].name, sub: `ทีม ${RACES[b.race].team} · จุดเกิด`, lines: ['ฐานเริ่มต้นของฝ่ายตรงข้าม', 'บอทจะมาในรอบที่ 3'] });
 
   progress('เกือบเสร็จแล้ว…', 94);

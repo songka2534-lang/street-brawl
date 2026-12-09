@@ -1,7 +1,7 @@
 /* Asni Wars — bottom HUD: info panel + command card (4 x 3), rebuilt from the current selection. */
-import { BUILDINGS, BUILD_MENU, UNITS } from './data.js?v=9';
+import { BUILDINGS, BUILD_MENU, UNITS, ABILITIES, ITEMS, SHOP_ITEMS, HERO_XP } from './data.js?v=10';
 
-const PORTRAIT = { keep: '#b8b0a0', castle: '#c8c0b0', cannon: '#8a8478', arcane: '#9a8ac8', knight: '#c8ccd4', priest: '#f0ece0', mage: '#7a4aa8', catapult: '#8a6a44', gryphon: '#c89b48', footman: '#9aa6b8', archer: '#6b8a4a', guard: '#9a948a', peasant: '#e8d9a0', scout: '#e9eef7', hall: '#c9b48a', house: '#d8c09a', barracks: '#b9a07a', lumber: '#a0784e', smith: '#8f939c', tower: '#9a948a', altar: '#9fb6d8', shop: '#d6a65a', church: '#e2d6c0', workshop: '#9a7a5a', aviary: '#b0a090', mine: '#f2c14e', tree: '#3f7a34' };
+const PORTRAIT = { paladin: '#e0b040', archmage: '#3a5ab0', mking: '#a8502a', bandit: '#6a4a30', banditA: '#6a5a30', ogre: '#7a6a4a', golem: '#8a7aa8', keep: '#b8b0a0', castle: '#c8c0b0', cannon: '#8a8478', arcane: '#9a8ac8', knight: '#c8ccd4', priest: '#f0ece0', mage: '#7a4aa8', catapult: '#8a6a44', gryphon: '#c89b48', footman: '#9aa6b8', archer: '#6b8a4a', guard: '#9a948a', peasant: '#e8d9a0', scout: '#e9eef7', hall: '#c9b48a', house: '#d8c09a', barracks: '#b9a07a', lumber: '#a0784e', smith: '#8f939c', tower: '#9a948a', altar: '#9fb6d8', shop: '#d6a65a', church: '#e2d6c0', workshop: '#9a7a5a', aviary: '#b0a090', mine: '#f2c14e', tree: '#3f7a34' };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const cost = (g, w) => `<span class="cost"><i class="gd"></i>${g}${w ? `<i class="wd"></i>${w}` : ''}</span>`;
 
@@ -29,6 +29,20 @@ export function commands(game, sel, menu, mode) {
       slots[3] = { label: 'โจมตี', key: 'A', act: 'target:attack', pressed: pm('attack'), title: 'คลิกที่ศัตรูเพื่อโจมตี · คลิกที่พื้นเพื่อเดินบุก (ตีทุกอย่างที่เจอระหว่างทาง)' };
       slots[4] = { label: 'ลาดตระเวน', key: 'P', act: 'target:patrol', pressed: pm('patrol'), title: 'เดินไปกลับระหว่างจุดนี้กับจุดที่คลิก และตีศัตรูที่เจอ' };
     }
+    const hero = units.find(u => u.def.hero);
+    if (hero && units.length === 1) {
+      if (menu === 'learn') {
+        hero.def.abilities.forEach((id, i) => { const A = ABILITIES[id], lv = hero.ab[id], ok = game.canLearn(hero, id);
+          slots[8 + i] = { label: `${A.name} ${lv}/${A.ult ? 1 : 3}`, key: A.key, act: ok ? 'learn:' + id : 'none', disabled: !ok, title: `${A.name} — ${A.desc}${A.ult ? ' (เรียนได้เลเวล 6)' : ''}` }; });
+        slots[11 - 4] = null; slots[7] = { label: 'ย้อนกลับ', key: 'Escape', keyLabel: 'Esc', act: 'menu:main' };
+        return slots;
+      }
+      if (hero.points) slots[7] = { label: `เรียนสกิล (${hero.points})`, key: 'O', act: 'menu:learn', title: 'มีแต้มสกิลเหลือ กดเพื่อเลือกสกิลที่จะเรียน' };
+      hero.def.abilities.forEach((id, i) => { const A = ABILITIES[id], lv = hero.ab[id], cd = Math.max(0, hero.cds[id] || 0);
+        if (!lv) { slots[8 + i] = { label: A.name, key: A.key, act: 'none', disabled: true, cost: '<span class="cost">ยังไม่เรียน</span>', title: `${A.name} — ${A.desc}` }; return; }
+        slots[8 + i] = { label: `${A.name} ${lv}`, key: A.key, act: A.target === 'passive' ? 'none' : 'cast:' + id, disabled: A.target === 'passive' || cd > 0 || hero.mana < A.mana, pressed: !!(mode && mode.act === 'cast' && mode.id === id),
+          cost: `<span class="cost">${A.target === 'passive' ? 'ติดตัว' : cd > 0 ? 'รอ ' + Math.ceil(cd) + ' วิ' : 'มานา ' + A.mana}</span>`, title: `${A.name} ระดับ ${lv} — ${A.desc}` }; });
+    }
     if (workers) {
       slots[5] = { label: 'เก็บทรัพยากร', key: 'G', act: 'target:gather', pressed: pm('gather'), title: 'คลิกที่เหมืองทองหรือต้นไม้ (หรือคลิกขวาที่มันเลยก็ได้)' };
       slots[6] = { label: 'ส่งของกลับ', key: 'C', act: 'return', disabled: !units.some(u => u.carry), title: 'นำทองหรือไม้ที่ถืออยู่ไปส่งที่อาคารที่ใกล้ที่สุด' };
@@ -44,9 +58,15 @@ export function commands(game, sel, menu, mode) {
     b.def.trains.forEach((k, i) => { const d = UNITS[k]; const lock = d.tier && d.tier > game.tier(0) ? `ต้อง T${d.tier}` : d.req && !game.hasDone(0, d.req) ? 'ต้องมี' + BUILDINGS[d.req].name : '';
       if (lock) { slots[i] = { label: d.name, key: d.key, act: 'none', disabled: true, cost: `<span class="cost">${lock}</span>`, title: `${d.name} — ${d.desc} (${lock})` }; return; }
       slots[i] = { label: d.name, key: d.key, act: 'train:' + k, cost: `<span class="cost"><i class="gd"></i>${d.gold}${d.wood ? `<i class="wd"></i>${d.wood}` : ''} · ${d.pop} คน</span>`, title: `${d.name} · ทอง ${d.gold}${d.wood ? ' ไม้ ' + d.wood : ''} · ${d.time} วิ — ${d.desc}` }; });
+    if (b.kind === 'altar') {
+      const T = Math.max(1, game.tier(0)), n = game.heroCount(0);
+      b.def.trains.forEach((k, i) => { if (!slots[i] || slots[i].disabled) return; if (game.hasHero(0, k)) Object.assign(slots[i], { act: 'none', disabled: true, cost: '<span class="cost">มีแล้ว</span>' }); else if (n >= T) Object.assign(slots[i], { act: 'none', disabled: true, cost: `<span class="cost">ฮีโร่เต็ม (${T})</span>` }); });
+      game.P.fallen.slice(0, 3).forEach((h, i) => { const g = 110 + h.level * 40; slots[4 + i] = { label: `ชุบชีวิต ${h.def.name}`, key: ['Z', 'X', 'V'][i], act: 'revive:' + h.id, cost: cost(g, 0), title: `ชุบชีวิต ${h.def.name} ระดับ ${h.level} · ทอง ${g} · ${25 + h.level * 4} วิ (เก็บเลเวลและไอเทมไว้)` }; });
+    }
     slots[3] = { label: 'จุดรวมพล', key: 'Y', act: 'target:rally', pressed: pm('rally'), title: 'คลิกที่พื้น เหมือง หรือต้นไม้ ให้ตัวที่ผลิตเสร็จไปรอ/ไปทำงานทันที' };
   }
   if (b.researching) { slots[11] = { label: 'ยกเลิกการวิจัย', key: 'Escape', keyLabel: 'Esc', act: 'cancel', title: 'ยกเลิกแล้วได้เงินคืนเต็ม' }; return slots; }
+  if (b.def.shop) SHOP_ITEMS.forEach((k, i) => { const I = ITEMS[k]; slots[i] = { label: I.name, key: 'QWERASD'[i], act: 'buy:' + k, cost: cost(I.gold, 0), title: `${I.name} · ทอง ${I.gold} — ${I.desc} (ฮีโร่ต้องยืนใกล้ร้าน)` }; });
   if (['hall', 'keep', 'castle'].includes(b.kind)) slots[4] = { label: 'ระฆังเรียกอาสา', key: 'R', act: 'arms', title: 'ชาวนาใกล้ศาลากลางจับอาวุธช่วยสู้ 45 วิ แล้วกลับไปทำงานเดิม' };
   if (b.def.upgrades) b.def.upgrades.forEach((u, i) => {
     const d = BUILDINGS[u.to], at = b.def.trains ? 2 : i;
@@ -71,7 +91,7 @@ export function renderCommands(el, slots) {
 export function renderInfo(el, game, sel, focus) {
   const P = game.P;
   if (!sel.length && !focus) {
-    el.innerHTML = `<div class="por" style="background:#27301f"></div><div class="itx"><h2>Asni Wars</h2><div class="isub">ขั้นที่ 2 · เศรษฐกิจและการต่อสู้</div><ul class="ili">
+    el.innerHTML = `<div class="por" style="background:#27301f"></div><div class="itx"><h2>Asni Wars</h2><div class="isub">ขั้นที่ 3 · ฮีโร่ มอนสเตอร์ และบอส</div><ul class="ili">
       <li>ลากกรอบหรือคลิกเพื่อเลือกชาวนา</li><li>คลิกขวาที่เหมืองทองหรือต้นไม้เพื่อเก็บทรัพยากร</li><li>เลือกชาวนาแล้วกด "สร้างอาคาร" (B)</li></ul></div>`;
     return;
   }
@@ -92,7 +112,8 @@ export function renderInfo(el, game, sel, focus) {
   if (e.type === 'unit') {
     if (e.owner !== 0) lines.push('<b style="color:#ff8a7a">ศัตรู</b>');
     lines.push(`สถานะ: <b>${esc(game.status(e))}</b>`);
-    const a = game.atk(e), tk = game.players[e.owner].tech; if (a) lines.push(`โจมตี ${Math.round(a.dmg[0] * (1 + tk.weapon * .12))}–${Math.round(a.dmg[1] * (1 + tk.weapon * .12))}${a.range > 5 ? ' (ยิงไกล)' : ''} · เกราะ ${(e.militia > 0 ? 4 : e.def.armor || 0) + (e.def.siege ? 0 : tk.armor * 2)}${e.slowT > 0 ? ' · โดนสาปช้า' : ''}`);
+    if (e.def.creep) lines.push('<b style="color:#e8c070">มอนสเตอร์ป่า</b> · ฆ่าได้ทอง ' + e.def.bounty + ' และ EXP ฮีโร่');
+    const a = game.atk(e), tk = game.players[e.owner].tech, wm = e.def.creep ? 1 : 1 + tk.weapon * .12; if (a) lines.push(`โจมตี ${Math.round(a.dmg[0] * wm)}–${Math.round(a.dmg[1] * wm)}${a.range > 5 ? ' (ยิงไกล)' : ''} · เกราะ ${Math.round((e.militia > 0 ? 4 : e.def.armor || 0) + (e.def.siege || e.def.creep ? 0 : tk.armor * 2) + (e.heroArmor || 0) + (e.auraArmor || 0))}${e.slowT > 0 ? ' · โดนสาปช้า' : ''}${e.stunT > 0 ? ' · มึนงง' : ''}${e.invulT > 0 ? ' · อมตะ' : ''}`);
     if (e.carry) lines.push(`ถืออยู่: ${e.carry.type === 'gold' ? '<i class="gd"></i>ทอง' : '<i class="wd"></i>ไม้'} ${e.carry.amt}`);
   } else {
     if (e.owner !== 0) lines.push('<b style="color:#ff8a7a">อาคารศัตรู</b>');
@@ -114,7 +135,14 @@ export function renderInfo(el, game, sel, focus) {
     extra = `<div class="queue">${[0, 1, 2, 3, 4].map(i => { const q = e.queue[i]; return q ? `<button class="qs" data-q="${i}" title="คลิกเพื่อยกเลิก (คืนเงิน)" style="background:${PORTRAIT[q.kind]}">${i === 0 ? `<span style="height:${Math.round((1 - q.t / q.total) * 100)}%"></span>` : ''}</button>` : '<div class="qs empty"></div>'; }).join('')}</div>` +
       (e.queue[0] ? `<div class="isub" style="color:#cfd3dc">กำลังผลิต ${esc(UNITS[e.queue[0].kind].name)} · อีก ${Math.ceil(e.queue[0].total - e.queue[0].t)} วิ</div>` : '');
   }
-  el.innerHTML = `<div class="por" style="background:${PORTRAIT[e.kind]};border-color:#9be27a"></div>
-    <div class="itx"><h2>${esc(e.def.name)}</h2><div class="hpt">HP ${hp} / ${e.maxHp}</div><div class="hpb"><span style="width:${pct}%"></span></div>
+  let heroBar = '';
+  if (e.type === 'unit' && e.def.hero) {
+    const nx = HERO_XP[e.level] || HERO_XP[9], px = HERO_XP[e.level - 1];
+    heroBar = `<div class="hpt" style="color:#9cc8ff">มานา ${Math.round(e.mana)} / ${e.maxMana}</div><div class="hpb mp"><span style="width:${Math.round(e.mana / e.maxMana * 100)}%;background:#4a8ae8"></span></div>
+      <div class="isub" style="color:#f2c14e">ระดับ ${e.level}${e.level < 10 ? ` · EXP ${Math.floor(e.xp)}/${nx}` : ' (สูงสุด)'}${e.points ? ` · แต้มสกิล ${e.points}` : ''}</div>
+      ${e.owner === 0 ? `<div class="inv">${e.items.map((k, i) => k ? `<button class="it" data-item="${i}" title="${esc(ITEMS[k].name)} — ${esc(ITEMS[k].desc)}${ITEMS[k].use ? ' (คลิกเพื่อใช้)' : ''}" style="background:${ITEMS[k].color}">${esc(ITEMS[k].name.slice(0, 2))}</button>` : '<div class="it empty"></div>').join('')}</div>` : ''}`;
+  }
+  el.innerHTML = `<div class="por" style="background:${PORTRAIT[e.kind]};border-color:${e.def.hero ? '#f2c14e' : '#9be27a'}"></div>
+    <div class="itx"><h2>${esc(e.def.name)}</h2><div class="hpt">HP ${hp} / ${e.maxHp}</div><div class="hpb"><span style="width:${pct}%"></span></div>${heroBar}
     <ul class="ili">${lines.map(l => `<li>${l}</li>`).join('')}</ul>${extra}</div>`;
 }

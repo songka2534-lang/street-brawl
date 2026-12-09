@@ -1,16 +1,16 @@
 /* Asni Wars — step 2 round 1: economy. RTS camera, minimap, fog of war, day/night, selection, orders, building. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth } from './layout.js?v=9';
-import { createFow } from './fow.js?v=9';
-import { buildWorld } from './world.js?v=9';
-import { createGrid } from './grid.js?v=9';
-import { loadAssets, ghost as makeGhost } from './assets.js?v=9';
-import { loadPeople } from './people.js?v=9';
-import { createGame } from './game.js?v=9';
-import { BUILDINGS } from './data.js?v=9';
-import { commands, renderCommands, renderInfo } from './hud.js?v=9';
-import { createBot } from './bot.js?v=9';
+import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth } from './layout.js?v=10';
+import { createFow } from './fow.js?v=10';
+import { buildWorld } from './world.js?v=10';
+import { createGrid } from './grid.js?v=10';
+import { loadAssets, ghost as makeGhost } from './assets.js?v=10';
+import { loadPeople } from './people.js?v=10';
+import { createGame } from './game.js?v=10';
+import { BUILDINGS, ABILITIES } from './data.js?v=10';
+import { commands, renderCommands, renderInfo } from './hud.js?v=10';
+import { createBot } from './bot.js?v=10';
 
 const $ = s => document.querySelector(s);
 const touchUI = matchMedia('(pointer:coarse)').matches;
@@ -152,12 +152,16 @@ function doAct(act) {
   else if (k === 'hold') game.hold(sel);
   else if (k === 'arms') sel.filter(b => b.def.drop && b.def.trains && b.owner === 0).forEach(b => game.callToArms(b));
   else if (k === 'upgrade') sel.filter(b => b.type === 'building' && b.owner === 0).forEach(b => game.upgrade(b, +v));
+  else if (k === 'cast') { const h = sel.find(u => u.def && u.def.hero && u.owner === 0); if (h) { const A = ABILITIES[v]; if (A.target === 'self') game.cast(h, v); else { setMode({ act: 'cast', id: v, hero: h }); toast(A.target === 'point' ? 'คลิกตำแหน่งที่จะร่าย' : A.target === 'ally' ? 'คลิกพวกเดียวกันที่จะร่ายใส่' : 'คลิกศัตรูที่จะร่ายใส่'); } } }
+  else if (k === 'learn') { const h = sel.find(u => u.def && u.def.hero); if (h && game.learn(h, v) && !h.points) menu = 'main'; }
+  else if (k === 'buy') { const b = sel.find(b => b.type === 'building' && b.def.shop && b.owner === 0); if (b) game.buy(b, v); }
+  else if (k === 'revive') { const b = sel.find(b => b.kind === 'altar' && b.owner === 0), h = game.P.fallen.find(h => h.id === +v); if (b && h) game.revive(b, h); }
   else if (k === 'research') sel.filter(b => b.type === 'building' && b.owner === 0).slice(0, 1).forEach(b => game.research(b, +v));
   else if (k === 'cancel') { sel.slice().forEach(b => b.type === 'building' && game.cancel(b)); setSel(sel.filter(alive)); }
   hudDirty = true;
 }
 function startPlace(kind) {
-  const def = BUILDINGS[kind]; if (def.tier > 1) return;
+  const def = BUILDINGS[kind]; if (def.tier > game.tier(0)) { toast(`ต้องยกระดับศาลากลางเป็น Tier ${def.tier} ก่อน`); return; }
   if (!game.canAfford(def)) return;
   const mdl = Array.isArray(def.model) ? def.model[0] : def.model;
   const gh = makeGhost(THREE, `${T}/building_${mdl}_${T}`, def.size);
@@ -262,6 +266,7 @@ function modeClick(x, y) {
   else if (mode.act === 'patrol') { game.patrol(sel, g.x, g.z); ping(g, '#f2c14e'); }
   else if (mode.act === 'repair') { if (hit && hit.type === 'building' && hit.owner === 0 && hit.done && hit.hp < hit.maxHp) { sel.forEach(u => u.type === 'unit' && game.repair(u, hit)); ping(hit, '#e9c98a'); } else toast('เลือกอาคารของคุณที่เสียหาย'); }
   else if (mode.act === 'rally') orderAt(x, y, hit);
+  else if (mode.act === 'cast') { const A = ABILITIES[mode.id]; if (A.target === 'point') { if (game.cast(mode.hero, mode.id, { x: g.x, z: g.z })) ping(g, '#8fd8ff'); } else if (hit && hit.type === 'unit') { if (game.cast(mode.hero, mode.id, hit)) ping(hit, '#8fd8ff'); } else { toast('คลิกที่ตัวละคร'); return; } }
   setMode(null);
 }
 function tap(x, y) {
@@ -308,6 +313,7 @@ $('#cmds').addEventListener('click', e => { const b = e.target.closest('button[d
 $('#info').addEventListener('click', e => {
   const q = e.target.closest('[data-q]'); if (q && sel[0] && sel[0].owner === 0) { game.cancelQueue(sel[0], +q.dataset.q); hudDirty = true; return; }
   const m = e.target.closest('[data-pick]'); if (m) setSel([sel[+m.dataset.pick]]);
+  const it = e.target.closest('[data-item]'); if (it && sel[0] && sel[0].def.hero && sel[0].owner === 0) { game.useItem(sel[0], +it.dataset.item); hudDirty = true; }
 });
 window.addEventListener('keydown', e => {
   if ($('#help').open) return;

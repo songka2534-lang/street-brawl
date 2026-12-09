@@ -105,6 +105,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .hpb,.pbar{height:8px;border-radius:4px;background:#0d0f13;overflow:hidden;max-width:320px}
 .hpb span{display:block;height:100%;background:#5cc85c}.pbar span{display:block;height:100%;background:var(--gold)}
 .queue{display:flex;gap:6px;margin-top:4px}
+.hpb.mp{margin-top:2px}.inv{display:grid;grid-template-columns:repeat(6,30px);gap:4px;margin-top:4px}.it{width:30px;height:30px;border-radius:6px;border:1px solid #0008;font:600 10px/1 inherit;color:#1a1408;cursor:pointer;padding:0}.it.empty{background:#0d0f13;border:1px dashed #3a3f4a;cursor:default}
 .qs{width:40px;height:40px;border-radius:6px;border:1px solid #474d5a;position:relative;overflow:hidden;padding:0}
 .qs:first-child{width:50px;height:50px;border-color:var(--sel)}
 .qs span{position:absolute;left:0;bottom:0;width:100%;background:rgba(0,0,0,.55)}
@@ -219,6 +220,9 @@ dialog .close{margin-top:16px;background:var(--gold);color:#1a1408;border:0;bord
     <li>ศาลากลาง: <kbd>R</kbd> ระฆังเรียกอาสา ชาวนาจับอาวุธช่วยสู้ 45 วิ</li>
     <li>เลือกศาลากลางแล้วคลิกขวา = ตั้งจุดรวมพล (คลิกที่เหมือง/ต้นไม้ คนใหม่จะไปทำงานเลย)</li>
     <li>สร้างอาคาร: เลือกชาวนา → <kbd>B</kbd> → เลือกอาคาร → คลิกวาง (เขียว = วางได้) · คลิกขวาหรือ <kbd>Esc</kbd> ยกเลิก</li>
+    <li>ฮีโร่: สร้างแท่นบูชาแล้วเรียกฮีโร่ · <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> ร่ายสกิล · <kbd>O</kbd> เรียนสกิลเมื่อเลเวลอัป · คลิกช่องของเพื่อใช้ยา · พาฮีโร่ไปยืนใกล้ร้านค้าเพื่อซื้อของ</li>
+    <li>แคมป์มอนสเตอร์และบอสกลางแผนที่: ฆ่าได้ทองและ EXP · ยืนข้างหอสังเกตการณ์ 5 วิเพื่อยึด (เห็นรอบสะพาน)</li>
+    <li>Tier: ศาลากลาง → ป้อมปราการ → ปราสาท ปลดล็อกอาคารและหน่วยใหม่</li>
     <li>กล้อง: เมาส์ชนขอบจอ / ลูกศร / ลากด้วยลูกกลิ้ง · ซูม: ลูกกลิ้ง</li>
     <li><kbd>F8</kbd> คนงานว่าง · <kbd>Backspace</kbd> กลับฐาน · <kbd>Space</kbd> ไปที่ตัวที่เลือก · <kbd>Ctrl</kbd>+<kbd>1</kbd>–<kbd>9</kbd> ตั้งกลุ่ม · <kbd>1</kbd>–<kbd>9</kbd> เรียกกลุ่ม</li>
     <li><kbd>F9</kbd> หมอก · <kbd>F10</kbd> ป้ายชื่อ · <kbd>N</kbd> ข้ามเวลา · <kbd>Z</kbd> ดูทั้งแผนที่</li>
@@ -247,6 +251,6 @@ dialog .close{margin-top:16px;background:var(--gold);color:#1a1408;border:0;bord
   window.addEventListener('error', e => { const el = document.getElementById('ldErr'); if (el && !document.getElementById('load').classList.contains('done')) { el.hidden = false; el.textContent = 'โหลดไม่สำเร็จ ลองรีเฟรชหน้านี้อีกครั้ง (' + (e.message || 'error') + ')'; } });
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="./main.js?v=9"></script>
+<script type="module" src="./main.js?v=10"></script>
 </body>
 </html>
