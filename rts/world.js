@@ -1,10 +1,10 @@
 /* Asni Wars — builds the 3D map: terrain + painted ground, river, forests, rocks,
    gold mines, creep camps, bridges, watchtowers, boss island and the 4 base sites. */
 import {
-  WORLD, WHALF, RACES, BASES, BASE_R, MINES, CAMPS, BRIDGES, TOWERS, ISLAND_R, BOSS,
+  WORLD, WHALF, RACES, BASES, BASE_R, MINES, CAMPS, BRIDGES, TOWERS, ISLAND_R, BOSS, PLAYER_RACE,
   heightAt, waterMask, pathOpen, rimMask, forestDensity, treeBlocked, riverX, riverZ,
   smooth, lerp, fbm, noise, rng
-} from './layout.js';
+} from './layout.js?v=5';
 
 const tick = () => new Promise(r => setTimeout(r, 0));
 
@@ -152,8 +152,15 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
     M4.compose(V.set(t.x, t.y, t.z), Qt.setFromAxisAngle(Y, t.ry), S.setScalar(t.s));
     trunkIM.setMatrixAt(i, M4); trunkIM.setColorAt(i, C.set(t.dead ? '#3a2a24' : '#8a6a48'));
     C.set(t.col).offsetHSL(0, 0, (rand() - .5) * .06);
-    if (t.round) { roundIM.setMatrixAt(ir, M4); roundIM.setColorAt(ir++, C); } else { coneIM.setMatrixAt(ic, M4); coneIM.setColorAt(ic++, C); }
+    t.ti = i; t.wood = 50;
+    if (t.round) { t.fi = ir; roundIM.setMatrixAt(ir, M4); roundIM.setColorAt(ir++, C); } else { t.fi = ic; coneIM.setMatrixAt(ic, M4); coneIM.setColorAt(ic++, C); }
   });
+  /* a felled tree: foliage gone, trunk cut down to a stump */
+  const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+  function fellTree(t) {
+    (t.round ? roundIM : coneIM).setMatrixAt(t.fi, ZERO); (t.round ? roundIM : coneIM).instanceMatrix.needsUpdate = true;
+    M4.compose(V.set(t.x, t.y, t.z), Qt.setFromAxisAngle(Y, t.ry), S.set(t.s * 1.3, t.s * .22, t.s * 1.3)); trunkIM.setMatrixAt(t.ti, M4); trunkIM.instanceMatrix.needsUpdate = true;
+  }
   for (const im of [trunkIM, coneIM, roundIM]) { im.castShadow = true; im.receiveShadow = !mobile; scene.add(im); }
   await tick();
 
@@ -178,9 +185,10 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
   /* ---------- gold mines ---------- */
   progress('กำลังขุดเหมืองทอง…', 76);
   const rockMat = std('#7d7466'), goldMat = std('#f2c14e', { emissive: '#8a5a08', emissiveIntensity: .55, roughness: .35, metalness: .4 }), woodMat = std('#5a3f26'), darkMat = std('#120e0c', { roughness: 1 });
+  const mineMeshes = [];
   const moundG = new THREE.DodecahedronGeometry(7, 1), crystalG = new THREE.OctahedronGeometry(1.1, 0);
   for (const m of MINES) {
-    const g = new THREE.Group(); g.position.set(m.x, heightAt(m.x, m.z), m.z); g.rotation.y = Math.atan2(-m.x, -m.z); scene.add(g);
+    const g = new THREE.Group(); g.position.set(m.x, heightAt(m.x, m.z), m.z); g.rotation.y = Math.atan2(-m.x, -m.z); scene.add(g); mineMeshes.push(g);
     const mound = mk(moundG, rockMat, 0, 1.2, 0, g); mound.scale.set(1.15, .62, 1);
     for (let k = 0; k < 7; k++) { const a = rand() * 6.28, rr = 3 + rand() * 4; const c = mk(crystalG, goldMat, Math.cos(a) * rr, 3.2 + rand() * 1.6, Math.sin(a) * rr * .8, g); c.scale.set(.8, 1.4 + rand(), .8); c.rotation.set(rand(), rand() * 3, rand() * .6); }
     mk(new THREE.BoxGeometry(.6, 4.4, .6), woodMat, -2.3, 2.2, 6.6, g); mk(new THREE.BoxGeometry(.6, 4.4, .6), woodMat, 2.3, 2.2, 6.6, g);
@@ -209,10 +217,11 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
   const rotMats = ['#7a6a55', '#6b5c48', '#5a4b3a', '#6a7048', '#827358'].map(c => std(c, { roughness: 1 }));
   const wetMat = std('#2e261d', { roughness: 1 }), mossMat = std('#56703a', { roughness: 1 });
   const plankG = new THREE.BoxGeometry(1.25, .22, 1), pileG = new THREE.CylinderGeometry(.35, .45, 1, 6), railG = new THREE.BoxGeometry(1, .26, .26);
+  const bridgeList = [];
   for (const b of BRIDGES) {
     let { x, z } = b;
     if (!b.diag) { if (b.rot === 0) x = riverX(z); else z = riverZ(x); }
-    const W = b.diag ? 6.5 : 9, L = b.len, half = L / 2;
+    const W = b.diag ? 6.5 : 9, L = b.len, half = L / 2; bridgeList.push({ x, z, rot: b.rot, len: L, w: W });
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = b.rot; scene.add(g);
     const sag = p => .62 - .38 * (1 - (p / half) ** 2);
     // stringers under the planks (seen through the gaps)
@@ -277,6 +286,7 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
   /* ---------- base sites: just a banner marking where you start ---------- */
   const flags = [];
   for (const b of BASES) {
+    if (b.race === PLAYER_RACE) continue;   // your town hall stands here
     const R = RACES[b.race], col = new THREE.Color(R.color);
     const g = new THREE.Group(); g.position.set(b.x, .4, b.z); scene.add(g);
     mk(new THREE.CylinderGeometry(.32, .4, 16, 6), postMat, 0, 8, 0, g);
@@ -299,11 +309,11 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
   for (const c of CAMPS) landmarks.push({ type: 'camp', x: c.x, z: c.z, r: 10, name: 'แคมป์มอนสเตอร์', sub: `ระดับ ${c.level} ${c.level === 3 ? '(ยาก)' : '(ปานกลาง)'}`, lines: ['ฆ่าแล้วได้ทอง + EXP ฮีโร่', 'มอนสเตอร์จะมาในขั้นที่ 3'] });
   for (const t of TOWERS) landmarks.push({ type: 'tower', x: t.x, z: t.z, r: 9, name: 'หอสังเกตการณ์', sub: 'ยืนข้างหอเพื่อยึด', lines: ['ยึดแล้วเห็นพื้นที่รอบสะพาน', 'อยู่บนเกาะเล็กกลางแม่น้ำ'] });
   landmarks.push({ type: 'boss', x: BOSS.x, z: BOSS.z, r: 30, name: 'บอสกลาง: ' + BOSS.name, sub: 'เกาะกลางแผนที่', lines: ['ฆ่าได้แล้วทั้งทีมได้บัฟ', 'บอสจะมาในขั้นที่ 3'] });
-  for (const b of BASES) landmarks.push({ type: 'base', race: b.race, x: b.x, z: b.z, r: 44, name: 'ฐาน' + RACES[b.race].name, sub: `ทีม ${RACES[b.race].team} · จุดเกิด`, lines: ['วงแหวนกลางลาน = ตำแหน่งศาลากลาง', 'อาคารจะมาในขั้นที่ 2'] });
+  for (const b of BASES) if (b.race !== PLAYER_RACE) landmarks.push({ type: 'base', race: b.race, x: b.x, z: b.z, r: 44, name: 'ฐาน' + RACES[b.race].name, sub: `ทีม ${RACES[b.race].team} · จุดเกิด`, lines: ['ฐานเริ่มต้นของฝ่ายตรงข้าม', 'บอทจะมาในรอบที่ 3'] });
 
   progress('เกือบเสร็จแล้ว…', 94);
   return {
-    terrain, groundCanvas: gc, landmarks, trees, waterMat,
+    terrain, groundCanvas: gc, landmarks, trees, waterMat, fellTree, mineMeshes, bridges: bridgeList,
     tick(t) { waterMat.uniforms.uTime.value = t; for (const f of anim) f(t); }
   };
 }

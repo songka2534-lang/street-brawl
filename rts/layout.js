@@ -21,7 +21,7 @@ export const BASES = quad(-222, -222);
 export const PLAYER_RACE = 'human';
 
 export const MINES = [
-  ...quad(-212, -270).map(p => ({ ...p, kind: 'main', gold: 15000 })),
+  ...quad(-262, -212).map(p => ({ ...p, kind: 'main', gold: 15000 })),
   ...quad(-125, -258).map(p => ({ ...p, kind: 'near', gold: 12500 })),
   ...quad(-86, -160).map(p => ({ ...p, kind: 'mid', gold: 20000 }))
 ];

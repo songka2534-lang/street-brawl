@@ -1,9 +1,14 @@
-/* Asni Wars — step 1: the map. RTS camera, minimap, fog of war, day/night, a test scout and the HUD. */
+/* Asni Wars — step 2 round 1: economy. RTS camera, minimap, fog of war, day/night, selection, orders, building. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BASES, RACES, PLAYER_RACE, heightAt, clamp, lerp, smooth } from './layout.js?v=4';
-import { createFow } from './fow.js?v=4';
-import { buildWorld } from './world.js?v=4';
+import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth } from './layout.js?v=5';
+import { createFow } from './fow.js?v=5';
+import { buildWorld } from './world.js?v=5';
+import { createGrid } from './grid.js?v=5';
+import { loadAssets, ghost as makeGhost } from './assets.js?v=5';
+import { createGame } from './game.js?v=5';
+import { BUILDINGS } from './data.js?v=5';
+import { commands, renderCommands, renderInfo } from './hud.js?v=5';
 
 const $ = s => document.querySelector(s);
 const touchUI = matchMedia('(pointer:coarse)').matches;
@@ -25,113 +30,141 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color('#9fc8e8');
 scene.fog = new THREE.Fog('#9fc8e8', 400, 900);
 const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 1, 2000);
-
 const hemi = new THREE.HemisphereLight('#bfe3ff', '#5b6b3a', 1.1); scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff1d6', 2.6);
-sun.castShadow = !mobile;
-sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.bias = -.0006; sun.shadow.normalBias = .6;
+sun.castShadow = !mobile; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .6;
 scene.add(sun, sun.target);
-
 const fow = createFow(THREE);
 
-/* ---------- camera rig (Warcraft-style: fixed angle, pan + zoom) ---------- */
+/* ---------- camera rig ---------- */
 const PITCH = 56 * Math.PI / 180;
 const own = BASES.find(b => b.race === PLAYER_RACE);
-const cam = { x: own.x + 20, z: own.z + 30, dist: 125, want: 125, min: 40, max: 560 };
+const cam = { x: own.x - 10, z: own.z + 22, dist: 120, want: 120, min: 40, max: 560 };
 function placeCamera() {
   cam.x = clamp(cam.x, -290, 290); cam.z = clamp(cam.z, -290, 300);
   camera.position.set(cam.x, cam.dist * Math.sin(PITCH), cam.z + cam.dist * Math.cos(PITCH));
   camera.lookAt(cam.x, 0, cam.z);
 }
 placeCamera();
-
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-function groundAt(cx, cy, out = new THREE.Vector3()) {
-  ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1);
-  ray.setFromCamera(ndc, camera);
-  return ray.ray.intersectPlane(ground, out);
-}
+function groundAt(cx, cy, out = new THREE.Vector3()) { ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); return ray.ray.intersectPlane(ground, out); }
+const V3 = new THREE.Vector3();
+function toScreen(x, y, z) { V3.set(x, y, z).project(camera); return { x: (V3.x + 1) / 2 * innerWidth, y: (1 - V3.y) / 2 * innerHeight, ok: V3.z < 1 && Math.abs(V3.x) < 1.15 && Math.abs(V3.y) < 1.15 }; }
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 2200); }
 
-/* ---------- build the world ---------- */
+/* ---------- world, grid, models, game ---------- */
 await progress('กำลังเตรียมแผนที่…', 8);
 const world = await buildWorld(THREE, { scene, mobile, fow, mergeGeometries, progress });
+await progress('กำลังคำนวณทางเดิน…', 95);
+const grid = createGrid({ waterMask, bridges: world.bridges, trees: world.trees, mines: [] });
+await progress('กำลังโหลดโมเดลอาคาร…', 96);
+const T = 'blue', MODELS = ['barracks', 'castle', 'home_A', 'home_B', 'archeryrange', 'lumbermill', 'blacksmith', 'tower_base', 'tower_A', 'tower_B', 'tower_catapult', 'well', 'market', 'church', 'tavern', 'mine'].map(n => `${T}/building_${n}_${T}`)
+  .concat(['neutral/building_scaffolding', 'neutral/building_stage_A', 'neutral/building_stage_B', 'neutral/building_stage_C', 'neutral/building_destroyed']);
+await loadAssets(THREE, fow, MODELS, p => progress('กำลังโหลดโมเดลอาคาร…', 96 + p * 3));
+const game = createGame(THREE, { scene, grid, world, fow, mergeGeometries, toast, team: T });
+for (const m of game.mines) grid.stampRect(m.x, m.z, m.size, 2);
 
-/* ---------- test scout: a hawk that flies over trees and water ---------- */
-const scout = new THREE.Group();
-{
-  const white = fow.patch(new THREE.MeshStandardMaterial({ color: '#e9eef7', flatShading: true })), blue = fow.patch(new THREE.MeshStandardMaterial({ color: RACES[PLAYER_RACE].color, flatShading: true }));
-  const body = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), white); body.scale.set(1, .8, 2.2); scout.add(body);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(.75, 8, 6), white); head.position.set(0, .4, 2); scout.add(head);
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(.3, .8, 5), new THREE.MeshStandardMaterial({ color: '#f2c14e' })); beak.rotation.x = Math.PI / 2; beak.position.set(0, .3, 2.9); scout.add(beak);
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(1.4, .15, 1.4), blue); tail.position.set(0, 0, -2.4); scout.add(tail);
-  for (const s of [-1, 1]) { const p = new THREE.Group(); p.position.set(s * .8, .2, 0); const w = new THREE.Mesh(new THREE.BoxGeometry(3.6, .14, 1.5), blue); w.position.x = s * 1.8; p.add(w); scout.add(p); scout.userData[s < 0 ? 'wl' : 'wr'] = p; }
-  scout.traverse(o => { o.castShadow = true; });
-  scout.scale.setScalar(1.5);
-  scene.add(scout);
+/* ---------- selection state ---------- */
+let sel = [], focus = null, menu = 'main', mode = null, dragSelect = false, hudDirty = true;
+const groups = {};
+function setSel(list, keepMenu) {
+  for (const e of sel) e.sel = false;
+  sel = list.filter((e, i, a) => a.indexOf(e) === i);
+  // units take priority over buildings in a mixed pick
+  if (sel.some(e => e.type === 'unit') && sel.some(e => e.type === 'building')) sel = sel.filter(e => e.type === 'unit');
+  for (const e of sel) e.sel = true;
+  focus = null; if (!keepMenu) menu = 'main'; setMode(null); hudDirty = true;
 }
-const selRing = new THREE.Mesh(new THREE.RingGeometry(3.4, 4.2, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#9be27a', transparent: true, opacity: .9, depthTest: false }));
-selRing.renderOrder = 5; scene.add(selRing);
-const markRing = new THREE.Mesh(new THREE.RingGeometry(2, 2.8, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#9be27a', transparent: true, depthTest: false }));
-markRing.renderOrder = 5; markRing.visible = false; scene.add(markRing);
-const hiRing = new THREE.Mesh(new THREE.RingGeometry(.92, 1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#f2c14e', transparent: true, opacity: .85, depthTest: false }));
-hiRing.renderOrder = 5; hiRing.visible = false; scene.add(hiRing);
+function setMode(m) {
+  if (mode && mode.ghost) scene.remove(mode.ghost);
+  mode = m; cvs.classList.toggle('target', !!m); hudDirty = true;
+}
+const alive = e => e.type === 'unit' ? game.units.includes(e) : game.buildings.includes(e);
 
-const S = { x: own.x + 30, z: own.z + 30, tx: null, tz: null, speed: 26, vision: 42, sel: true, mark: 0 };
-function orderScout(x, z) {
-  S.tx = clamp(x, -292, 292); S.tz = clamp(z, -292, 292);
-  markRing.position.set(S.tx, heightAt(S.tx, S.tz) + .2, S.tz); markRing.visible = true; S.mark = .8;
-}
-
-/* ---------- info panel ---------- */
-function showInfo(o) {
-  $('#infoTitle').textContent = o.title; $('#infoSub').textContent = o.sub || '';
-  $('#infoLines').innerHTML = ''; for (const l of o.lines || []) { const li = document.createElement('li'); li.textContent = l; $('#infoLines').appendChild(li); }
-  const p = $('#por'); p.style.background = o.color || '#2a2f3a'; p.style.borderColor = o.border || '#d9a441'; p.textContent = o.tag || '';
-}
-const COLORS = { mine: '#f2c14e', camp: '#e08a3f', tower: '#9a948a', boss: '#b48cff' };
-function showDefault() {
-  hiRing.visible = false;
-  showInfo({ title: 'แผนที่ Asni Wars', sub: 'ขั้นที่ 1 · สำรวจแผนที่', color: '#27301f', lines: touchUI
-    ? ['แตะพื้นเพื่อสั่งเหยี่ยวบินไป', 'แตะเหมือง แคมป์ หอ หรือบอส เพื่อดูข้อมูล', 'ลาก 1 นิ้วเลื่อนกล้อง · 2 นิ้วซูม']
-    : ['คลิกขวาที่พื้นเพื่อสั่งเหยี่ยวบินไป', 'คลิกซ้ายที่เหมือง แคมป์ หอ หรือบอส เพื่อดูข้อมูล', 'เลื่อนกล้อง: เมาส์ชนขอบจอ / ลูกศร · ซูม: ลูกกลิ้ง'] });
-}
-function showScout() {
-  hiRing.visible = false;
-  showInfo({ title: 'เหยี่ยวสอดแนม', sub: 'หน่วยทดสอบ · มนุษย์', color: '#e9eef7', border: '#9be27a', tag: 'บินได้', lines: [`การมองเห็น ${S.vision} · ความเร็ว ${S.speed}`, 'บินข้ามป่าและแม่น้ำได้', touchUI ? 'แตะพื้นเพื่อสั่งบิน' : 'คลิกขวาที่พื้นเพื่อสั่งบิน'] });
-}
-function showLandmark(l) {
-  S.sel = l.type === 'scout';
-  const c = l.race ? RACES[l.race].color : COLORS[l.type];
-  showInfo({ title: l.name, sub: l.sub, color: c, lines: fow.isExplored(l.x, l.z) ? l.lines : ['ยังไม่เคยสำรวจพื้นที่นี้'] });
-  hiRing.scale.setScalar(l.r); hiRing.position.set(l.x, heightAt(l.x, l.z) + .3, l.z); hiRing.visible = true;
-}
-function select(sc) { S.sel = sc; selRing.visible = sc; if (sc) showScout(); else showDefault(); }
-showScout();
-
-/* what is at a ground point? scout first, then the nearest landmark */
-function pickAt(cx, cy) {
-  const sp = scoutScreen(); if (Math.hypot(sp.x - cx, sp.y - cy) < 34) return 'scout';
-  const g = groundAt(cx, cy); if (!g) return null;
+/* ---------- picking ---------- */
+function pickUnit(cx, cy) {
   let best = null, bd = 1e9;
-  for (const l of world.landmarks) { const d = Math.hypot(g.x - l.x, g.z - l.z); if (d < l.r && d < bd) { bd = d; best = l; } }
+  for (const u of game.units) {
+    if (u.hidden) continue;
+    const s = toScreen(u.x, u.mesh.position.y + (u.def.flying ? 0 : 1.8), u.z); if (!s.ok) continue;
+    const r = Math.max(16, 900 / cam.dist), d = Math.hypot(s.x - cx, s.y - cy);
+    if (d < r && d < bd) { bd = d; best = u; }
+  }
   return best;
 }
-const V3 = new THREE.Vector3();
-function scoutScreen() { V3.copy(scout.position).project(camera); return { x: (V3.x + 1) / 2 * innerWidth, y: (1 - V3.y) / 2 * innerHeight, z: V3.z }; }
+function pickAt(cx, cy) {
+  const u = pickUnit(cx, cy); if (u) return u;
+  const g = groundAt(cx, cy); if (!g) return null;
+  for (const b of game.buildings) if (Math.abs(g.x - b.x) <= b.size / 2 + .5 && Math.abs(g.z - b.z) <= b.size / 2 + .5) return b;
+  for (const m of game.mines) if (Math.abs(g.x - m.x) <= m.size / 2 + 1 && Math.abs(g.z - m.z) <= m.size / 2 + 1) return m;
+  const t = grid.treeAt(g.x, g.z, 3.2); if (t && fow.isExplored(t.x, t.z)) return t;
+  return null;
+}
+
+/* ---------- orders ---------- */
+function orderAt(cx, cy, target) {
+  const g = groundAt(cx, cy); if (!g) return;
+  const r = game.smartOrder(sel, g.x, g.z, target);
+  if (r) ping(target && target.x != null && target.type !== 'unit' ? target : g, r === 'move' ? '#9be27a' : r === 'rally' ? '#f2c14e' : '#e9c98a');
+  hudDirty = true;
+}
+const markRing = new THREE.Mesh(new THREE.RingGeometry(2, 2.8, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#9be27a', transparent: true, depthTest: false }));
+markRing.renderOrder = 7; markRing.visible = false; scene.add(markRing); let markT = 0;
+function ping(p, col) { markRing.position.set(p.x, Math.max(heightAt(p.x, p.z), 0) + .3, p.z); markRing.material.color.set(col); markRing.visible = true; markT = .7; }
+
+function doAct(act) {
+  if (!act || act === 'none') return;
+  const [k, v] = act.split(':');
+  if (k === 'menu') { menu = v; setMode(null); }
+  else if (k === 'stop') game.stop(sel);
+  else if (k === 'return') sel.forEach(u => u.type === 'unit' && u.carry && game.returnCargo(u));
+  else if (k === 'target') setMode({ act: v });
+  else if (k === 'place') startPlace(v);
+  else if (k === 'train') sel.filter(b => b.type === 'building' && b.def.trains && b.def.trains.includes(v)).sort((a, b) => a.queue.length - b.queue.length).slice(0, 1).forEach(b => game.train(b, v));
+  else if (k === 'cancel') { sel.slice().forEach(b => b.type === 'building' && game.cancel(b)); setSel(sel.filter(alive)); }
+  hudDirty = true;
+}
+function startPlace(kind) {
+  const def = BUILDINGS[kind]; if (def.tier > 1) return;
+  if (!game.canAfford(def)) return;
+  const mdl = Array.isArray(def.model) ? def.model[0] : def.model;
+  const gh = makeGhost(THREE, `${T}/building_${mdl}_${T}`, def.size);
+  const pad = new THREE.Mesh(new THREE.PlaneGeometry(def.size, def.size).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#7be26a', transparent: true, opacity: .3, depthWrite: false }));
+  pad.position.y = .3; gh.add(pad); gh.userData.pad = pad;
+  scene.add(gh); gh.visible = !touchUI;
+  setMode({ act: 'place', kind, ghost: gh, ok: false, x: 0, z: 0, placed: false });
+  if (touchUI) toast('แตะตำแหน่งที่จะวาง แล้วแตะซ้ำเพื่อยืนยัน');
+}
+function snap(v, size) { const half = size / 2; return Math.round((v - half + 300) / 2) * 2 - 300 + half; }
+function updateGhost(cx, cy) {
+  if (!mode || mode.act !== 'place') return;
+  const g = groundAt(cx, cy); if (!g) return;
+  const def = BUILDINGS[mode.kind], x = snap(g.x, def.size), z = snap(g.z, def.size), h = def.size / 2;
+  const explored = [[-h, -h], [h, -h], [h, h], [-h, h], [0, 0]].every(([a, b]) => fow.isExplored(x + a, z + b));
+  mode.x = x; mode.z = z; mode.ok = explored && grid.rectFree(x, z, def.size);
+  mode.ghost.position.set(x, heightAt(x, z), z); mode.ghost.visible = true;
+  const col = mode.ok ? '#7be26a' : '#e0533f'; mode.ghost.userData.mat.color.set(col); mode.ghost.userData.pad.material.color.set(col);
+}
+function confirmPlace() {
+  if (!mode || mode.act !== 'place') return;
+  if (!mode.ok) { toast(fow.isExplored(mode.x, mode.z) ? 'วางตรงนี้ไม่ได้ (ติดต้นไม้ อาคาร หรือน้ำ)' : 'ต้องสำรวจพื้นที่ก่อนถึงจะสร้างได้'); return; }
+  const b = game.place(mode.kind, mode.x, mode.z, sel);
+  if (b) { setMode(null); menu = 'main'; ping(b, '#9be27a'); }
+}
 
 /* ---------- pointer input ---------- */
-const P = new Map(); let drag = null, dragSelect = false;
-const box = $('#box');
+const P = new Map(); let drag = null, lastClick = { t: 0, id: null };
+const box = $('#box'), mouse = { x: innerWidth / 2, y: innerHeight / 2, in: false };
 cvs.addEventListener('contextmenu', e => e.preventDefault());
 cvs.addEventListener('pointerdown', e => {
   cvs.setPointerCapture(e.pointerId);
-  P.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), b: e.button, type: e.pointerType });
+  P.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now() });
   if (e.pointerType === 'mouse') {
-    if (e.button === 2) { if (S.sel) { const g = groundAt(e.clientX, e.clientY); if (g) orderScout(g.x, g.z); } else toast('เลือกเหยี่ยวก่อน แล้วค่อยคลิกขวาสั่งบิน'); }
-    else if (e.button === 1) { e.preventDefault(); drag = { mode: 'pan', g: groundAt(e.clientX, e.clientY) }; }
-    else if (e.button === 0) drag = { mode: 'click' };
+    if (e.button === 2) {
+      if (mode) { setMode(null); return; }
+      if (sel.length) orderAt(e.clientX, e.clientY, pickAt(e.clientX, e.clientY));
+    } else if (e.button === 1) { e.preventDefault(); drag = { mode: 'pan', g: groundAt(e.clientX, e.clientY) }; }
+    else if (e.button === 0) drag = { mode: mode ? 'modeclick' : 'click', shift: e.shiftKey };
   } else {
     if (P.size === 1) drag = { mode: 'tap' };
     else if (P.size === 2) { const [a, b] = [...P.values()]; drag = { mode: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y), g: groundAt((a.x + b.x) / 2, (a.y + b.y) / 2), dist: cam.want }; box.style.display = 'none'; }
@@ -139,15 +172,16 @@ cvs.addEventListener('pointerdown', e => {
 });
 cvs.addEventListener('pointermove', e => {
   mouse.x = e.clientX; mouse.y = e.clientY; mouse.in = true;
+  if (e.pointerType === 'mouse') updateGhost(e.clientX, e.clientY);
   const p = P.get(e.pointerId); if (!p || !drag) return;
   p.x = e.clientX; p.y = e.clientY;
   const moved = Math.hypot(p.x - p.x0, p.y - p.y0);
   if (drag.mode === 'click' && moved > 6) drag.mode = 'box';
-  if (drag.mode === 'tap' && moved > 9) { drag = dragSelect ? { mode: 'box' } : { mode: 'pan', g: groundAt(p.x0, p.y0) }; }
+  if (drag.mode === 'tap' && moved > 10) drag = dragSelect && !mode ? { mode: 'box' } : { mode: 'pan', g: groundAt(p.x0, p.y0) };
   if (drag.mode === 'box') { const x = Math.min(p.x0, p.x), y = Math.min(p.y0, p.y); Object.assign(box.style, { display: 'block', left: x + 'px', top: y + 'px', width: Math.abs(p.x - p.x0) + 'px', height: Math.abs(p.y - p.y0) + 'px' }); }
   if (drag.mode === 'pan' && drag.g) { const g = groundAt(p.x, p.y); if (g) { cam.x += drag.g.x - g.x; cam.z += drag.g.z - g.z; placeCamera(); } }
   if (drag.mode === 'pinch' && P.size === 2) {
-    const [a, b] = [...P.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y);
+    const [a, b] = [...P.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
     cam.want = cam.dist = clamp(drag.dist * drag.d / Math.max(20, d), cam.min, cam.max); placeCamera();
     const g = groundAt((a.x + b.x) / 2, (a.y + b.y) / 2); if (g && drag.g) { cam.x += drag.g.x - g.x; cam.z += drag.g.z - g.z; placeCamera(); }
   }
@@ -155,19 +189,18 @@ cvs.addEventListener('pointermove', e => {
 function endPointer(e) {
   const p = P.get(e.pointerId); if (!p) return; P.delete(e.pointerId);
   if (!drag) return;
-  if (drag.mode === 'box' && p) {
+  if (drag.mode === 'box') {
     box.style.display = 'none';
     const x0 = Math.min(p.x0, p.x), x1 = Math.max(p.x0, p.x), y0 = Math.min(p.y0, p.y), y1 = Math.max(p.y0, p.y);
-    const sp = scoutScreen(); select(sp.x >= x0 - 10 && sp.x <= x1 + 10 && sp.y >= y0 - 10 && sp.y <= y1 + 10 && sp.z < 1);
-  } else if (drag.mode === 'click') {
-    const hit = pickAt(p.x, p.y);
-    if (hit === 'scout') select(true); else if (hit) { select(false); showLandmark(hit); } else select(false);
-  } else if (drag.mode === 'tap' && performance.now() - p.t < 450) {
-    const hit = pickAt(p.x, p.y);
-    if (hit === 'scout') select(true);
-    else if (hit && hit.type !== 'base') { showLandmark(hit); S.sel = true; selRing.visible = true; }
-    else { const g = groundAt(p.x, p.y); if (g) { if (!S.sel) select(true); orderScout(g.x, g.z); } }
-  }
+    const inBox = game.units.filter(u => u.owner === 0 && !u.hidden && (s => s.ok && s.x >= x0 && s.x <= x1 && s.y >= y0 && s.y <= y1)(toScreen(u.x, u.mesh.position.y + 1.5, u.z)));
+    if (inBox.length) setSel(drag.shift ? sel.concat(inBox) : inBox);
+    else if (!drag.shift) {
+      const bs = game.buildings.filter(b => b.owner === 0 && (s => s.ok && s.x >= x0 && s.x <= x1 && s.y >= y0 && s.y <= y1)(toScreen(b.x, 4, b.z)));
+      setSel(bs);
+    }
+  } else if (drag.mode === 'click') clickSelect(p.x, p.y, drag.shift);
+  else if (drag.mode === 'modeclick') modeClick(p.x, p.y);
+  else if (drag.mode === 'tap' && performance.now() - p.t < 500) tap(p.x, p.y);
   if (P.size === 0) drag = null;
   else if (drag.mode === 'pinch') { const [a] = [...P.values()]; drag = { mode: 'pan', g: groundAt(a.x, a.y) }; }
 }
@@ -175,68 +208,122 @@ cvs.addEventListener('pointerup', endPointer);
 cvs.addEventListener('pointercancel', e => { P.delete(e.pointerId); box.style.display = 'none'; if (!P.size) drag = null; });
 cvs.addEventListener('wheel', e => { e.preventDefault(); cam.want = clamp(cam.want * Math.exp(e.deltaY * .0012), cam.min, cam.max); }, { passive: false });
 
-/* edge scrolling + arrow keys */
-const mouse = { x: innerWidth / 2, y: innerHeight / 2, in: false };
+function clickSelect(x, y, shift) {
+  const hit = pickAt(x, y);
+  const now = performance.now();
+  if (hit && hit.type === 'unit' && hit.owner === 0 && lastClick.id === hit && now - lastClick.t < 350) {   // double click: all of that kind on screen
+    setSel(game.units.filter(u => u.kind === hit.kind && !u.hidden && toScreen(u.x, 2, u.z).ok)); lastClick = { t: 0, id: null }; return;
+  }
+  lastClick = { t: now, id: hit };
+  if (hit && (hit.type === 'unit' || hit.type === 'building')) {
+    if (shift && hit.owner === 0) { if (sel.includes(hit)) setSel(sel.filter(e => e !== hit)); else setSel(sel.concat([hit])); }
+    else setSel([hit]);
+  } else if (hit) { setSel([]); focus = hit; hudDirty = true; }
+  else if (!shift) setSel([]);
+}
+function modeClick(x, y) {
+  if (mode.act === 'place') { updateGhost(x, y); confirmPlace(); return; }
+  const hit = pickAt(x, y), g = groundAt(x, y); if (!g) return;
+  if (mode.act === 'gather') { if (hit && (hit.type === 'mine' || hit.type === 'tree')) orderAt(x, y, hit); else toast('เลือกเหมืองทองหรือต้นไม้'); }
+  else if (mode.act === 'move') { game.moveTo(sel, g.x, g.z); ping(g, '#9be27a'); }
+  else if (mode.act === 'rally') orderAt(x, y, hit);
+  setMode(null);
+}
+function tap(x, y) {
+  if (mode) {
+    if (mode.act === 'place') {
+      const g = groundAt(x, y);
+      if (mode.ghost.visible && g && Math.abs(g.x - mode.x) <= BUILDINGS[mode.kind].size / 2 && Math.abs(g.z - mode.z) <= BUILDINGS[mode.kind].size / 2) confirmPlace();
+      else updateGhost(x, y);
+      return;
+    }
+    modeClick(x, y); return;
+  }
+  const hit = pickAt(x, y);
+  const mine = hit && (hit.type === 'unit' || hit.type === 'building') && hit.owner === 0;
+  if (mine) { const now = performance.now(); if (hit.type === 'unit' && lastClick.id === hit && now - lastClick.t < 350) { setSel(game.units.filter(u => u.kind === hit.kind && !u.hidden && toScreen(u.x, 2, u.z).ok)); lastClick = { t: 0, id: null }; return; } lastClick = { t: now, id: hit }; setSel([hit]); return; }
+  if (sel.some(e => e.type === 'unit') || sel.some(e => e.type === 'building' && e.def.trains)) { orderAt(x, y, hit); return; }
+  if (hit) { setSel([]); focus = hit; hudDirty = true; } else setSel([]);
+}
+
+/* edge scrolling, keys */
 document.addEventListener('mouseleave', () => { mouse.in = false; });
 document.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.in = true; });
 window.addEventListener('blur', () => { mouse.in = false; keys.clear(); });
 const keys = new Set();
+function centerOn(list) { if (!list.length) return; cam.x = list.reduce((s, e) => s + e.x, 0) / list.length; cam.z = list.reduce((s, e) => s + e.z, 0) / list.length + 8; placeCamera(); }
 const ACT = {
-  home() { cam.x = own.x + 20; cam.z = own.z + 30; cam.want = 125; placeCamera(); },
-  scout() { cam.x = S.x; cam.z = S.z; placeCamera(); select(true); },
-  stop() { S.tx = S.tz = null; },
+  home() { cam.x = game.hall.x; cam.z = game.hall.z + 14; cam.want = 120; placeCamera(); },
   fog() { fow.setOn(!fow.on); syncToggles(); toast(fow.on ? 'เปิดหมอกบังวิสัยทัศน์' : 'ปิดหมอก: เห็นทั้งแผนที่'); },
   labels() { $('#labels').classList.toggle('off'); syncToggles(); },
   time() { if (clock.h >= 6 && clock.h < 18.5) { clock.h = 18.6; toast('ข้ามไปช่วงค่ำ'); } else { if (clock.h >= 18.5) clock.day++; clock.h = 5.9; toast('ข้ามไปเช้าวันใหม่'); } },
-  overview() { cam.x = 0; cam.z = 70; cam.want = cam.want > 400 ? 125 : 540; },
-  zin() { cam.want = clamp(cam.want / 1.35, cam.min, cam.max); },
-  zout() { cam.want = clamp(cam.want * 1.35, cam.min, cam.max); },
+  overview() { cam.x = 0; cam.z = 70; cam.want = cam.want > 400 ? 120 : 540; },
   help() { $('#help').showModal(); },
-  full() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => toast('เบราว์เซอร์นี้เปิดเต็มจอไม่ได้')); },
+  idle() { const list = game.idleWorkers(); if (!list.length) { toast('ไม่มีคนงานว่าง'); return; } ACT.idleI = ((ACT.idleI || 0) + 1) % list.length; setSel([list[ACT.idleI]]); centerOn(sel); },
   drag() { dragSelect = !dragSelect; syncToggles(); toast(dragSelect ? 'ลากนิ้วเพื่อตีกรอบเลือก' : 'ลากนิ้วเพื่อเลื่อนกล้อง'); }
 };
 function syncToggles() {
-  const lab = !$('#labels').classList.contains('off');
-  for (const el of document.querySelectorAll('[data-act="fog"],#tbFog')) el.setAttribute('aria-pressed', fow.on);
-  for (const el of document.querySelectorAll('[data-act="labels"],#tbLabels')) el.setAttribute('aria-pressed', lab);
-  document.querySelector('[data-act="drag"]').setAttribute('aria-pressed', dragSelect);
+  $('#tbFog').setAttribute('aria-pressed', fow.on); $('#tbLabels').setAttribute('aria-pressed', !$('#labels').classList.contains('off')); $('#tbDrag').setAttribute('aria-pressed', dragSelect);
 }
-for (const b of document.querySelectorAll('[data-act]')) b.addEventListener('click', () => ACT[b.dataset.act]());
-$('#tbLabels').onclick = ACT.labels; $('#tbFog').onclick = ACT.fog; $('#tbHelp').onclick = ACT.help;
-if (!document.documentElement.requestFullscreen) document.querySelector('[data-act="full"]').remove();
-const HOT = { h: 'home', ' ': 'scout', s: 'stop', f: 'fog', l: 'labels', n: 'time', z: 'overview', '+': 'zin', '=': 'zin', '-': 'zout', F1: 'help' };
+$('#tbLabels').onclick = ACT.labels; $('#tbFog').onclick = ACT.fog; $('#tbHelp').onclick = ACT.help; $('#tbHome').onclick = ACT.home; $('#tbDrag').onclick = ACT.drag; $('#idle').onclick = ACT.idle;
+
+let cmdSlots = [];
+$('#cmds').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (!b) return; const s = cmdSlots[+b.dataset.i]; if (s && !s.disabled) doAct(s.act); });
+$('#info').addEventListener('click', e => {
+  const q = e.target.closest('[data-q]'); if (q && sel[0]) { game.cancelQueue(sel[0], +q.dataset.q); hudDirty = true; return; }
+  const m = e.target.closest('[data-pick]'); if (m) setSel([sel[+m.dataset.pick]]);
+});
 window.addEventListener('keydown', e => {
   if ($('#help').open) return;
   if (e.key.startsWith('Arrow')) { keys.add(e.key); e.preventDefault(); return; }
-  const a = HOT[e.key.length === 1 ? e.key.toLowerCase() : e.key];
-  if (a && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); ACT[a](); }
+  if (e.key === 'Escape') { if (mode) setMode(null); else if (menu !== 'main') { menu = 'main'; hudDirty = true; } else { const s = cmdSlots.find(s => s && s.key === 'Escape'); if (s) doAct(s.act); } return; }
+  if (/^[1-9]$/.test(e.key)) {
+    if (e.ctrlKey || e.metaKey) { groups[e.key] = sel.slice(); toast('ตั้งกลุ่ม ' + e.key); e.preventDefault(); }
+    else if (groups[e.key]) { const g = groups[e.key].filter(alive); const now = performance.now(); if (ACT.lastG === e.key && now - ACT.lastGT < 400) centerOn(g); ACT.lastG = e.key; ACT.lastGT = now; setSel(g); }
+    return;
+  }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const map = { F8: 'idle', F9: 'fog', F10: 'labels', F1: 'help', Backspace: 'home' };
+  if (map[e.key]) { e.preventDefault(); ACT[map[e.key]](); return; }
+  const k = e.key.length === 1 ? e.key.toUpperCase() : e.key;
+  const s = cmdSlots.find(s => s && s.key === k && !s.disabled);
+  if (s) { e.preventDefault(); doAct(s.act); return; }
+  if (k === ' ') { e.preventDefault(); centerOn(sel.length ? sel : [game.scout]); }
+  else if (k === 'N') ACT.time(); else if (k === 'Z') ACT.overview();
+  else if (k === '+' || k === '=') cam.want = clamp(cam.want / 1.35, cam.min, cam.max);
+  else if (k === '-') cam.want = clamp(cam.want * 1.35, cam.min, cam.max);
 });
 window.addEventListener('keyup', e => keys.delete(e.key));
 
 /* ---------- minimap ---------- */
 const mm = $('#mm'), mctx = mm.getContext('2d');
 const mmBg = document.createElement('canvas'); mmBg.width = mmBg.height = 300;
+const mbx = mmBg.getContext('2d');
 {
-  const b = mmBg.getContext('2d'), gc = world.groundCanvas, s = gc.width / 680;
-  b.drawImage(gc, 40 * s, 40 * s, 600 * s, 600 * s, 0, 0, 300, 300);
-  const W = 300, m = v => (v + 300) / 600 * W;
+  const gc = world.groundCanvas, s = gc.width / 680;
+  mbx.drawImage(gc, 40 * s, 40 * s, 600 * s, 600 * s, 0, 0, 300, 300);
+  const m = v => (v + 300) / 600 * 300;
   for (const l of world.landmarks) {
-    const x = m(l.x), y = m(l.z); b.lineWidth = 1.5; b.strokeStyle = '#1a1408';
-    if (l.type === 'mine') { b.fillStyle = '#f2c14e'; b.save(); b.translate(x, y); b.rotate(Math.PI / 4); b.fillRect(-4, -4, 8, 8); b.strokeRect(-4, -4, 8, 8); b.restore(); }
-    else if (l.type === 'camp') { b.fillStyle = '#e08a3f'; b.beginPath(); b.arc(x, y, 3.5, 0, 7); b.fill(); b.stroke(); }
-    else if (l.type === 'tower') { b.fillStyle = '#e8e4d8'; b.fillRect(x - 3.5, y - 3.5, 7, 7); b.strokeRect(x - 3.5, y - 3.5, 7, 7); }
-    else if (l.type === 'boss') { b.strokeStyle = '#d9a441'; b.lineWidth = 2.5; b.fillStyle = '#3b2a1a'; b.beginPath(); b.arc(x, y, 9, 0, 7); b.fill(); b.stroke(); }
-    else if (l.type === 'base') { b.fillStyle = RACES[l.race].color; b.fillRect(x - 13, y - 13, 26, 26); b.strokeStyle = 'rgba(255,255,255,.7)'; b.strokeRect(x - 13, y - 13, 26, 26); }
+    const x = m(l.x), y = m(l.z); mbx.lineWidth = 1.5; mbx.strokeStyle = '#1a1408';
+    if (l.type === 'camp') { mbx.fillStyle = '#e08a3f'; mbx.beginPath(); mbx.arc(x, y, 3.5, 0, 7); mbx.fill(); mbx.stroke(); }
+    else if (l.type === 'tower') { mbx.fillStyle = '#e8e4d8'; mbx.fillRect(x - 3.5, y - 3.5, 7, 7); mbx.strokeRect(x - 3.5, y - 3.5, 7, 7); }
+    else if (l.type === 'boss') { mbx.strokeStyle = '#d9a441'; mbx.lineWidth = 2.5; mbx.fillStyle = '#3b2a1a'; mbx.beginPath(); mbx.arc(x, y, 9, 0, 7); mbx.fill(); mbx.stroke(); }
+    else if (l.type === 'base') { mbx.fillStyle = RACES[l.race].color; mbx.globalAlpha = .55; mbx.fillRect(x - 10, y - 10, 20, 20); mbx.globalAlpha = 1; }
   }
 }
+game.onTreeFell = t => { const x = (t.x + 300) / 2, y = (t.z + 300) / 2; mbx.fillStyle = '#5f8a3e'; mbx.beginPath(); mbx.arc(x, y, 1.6, 0, 7); mbx.fill(); };
 function sizeMinimap() { const r = mm.getBoundingClientRect(), d = Math.min(devicePixelRatio, 2); mm.width = Math.round(r.width * d); mm.height = Math.round(r.height * d); }
 sizeMinimap();
 const corners = [[0, 0], [1, 0], [1, 1], [0, 1]], CV = new THREE.Vector3();
 function drawMinimap() {
   const W = mm.width, H = mm.height, m = v => (v + 300) / 600, c = mctx;
   c.clearRect(0, 0, W, H); c.drawImage(mmBg, 0, 0, W, H);
+  for (const mi of game.mines) { if (mi.gold <= 0) continue; const x = m(mi.x) * W, y = m(mi.z) * H, s = W / 60; c.fillStyle = '#f2c14e'; c.save(); c.translate(x, y); c.rotate(Math.PI / 4); c.fillRect(-s / 2, -s / 2, s, s); c.restore(); }
   fow.drawMinimap(c, W, H);
-  c.fillStyle = '#9be27a'; c.beginPath(); c.arc(m(S.x) * W, m(S.z) * H, Math.max(3, W / 60), 0, 7); c.fill();
+  c.fillStyle = RACES[PLAYER_RACE].color;
+  for (const b of game.buildings) { const s = Math.max(3, b.size / 600 * W * 1.4); c.fillRect(m(b.x) * W - s / 2, m(b.z) * H - s / 2, s, s); }
+  c.fillStyle = '#9be27a';
+  for (const u of game.units) if (!u.hidden) { const s = Math.max(2, W / 110) * (u.sel ? 1.6 : 1); c.fillRect(m(u.x) * W - s / 2, m(u.z) * H - s / 2, s, s); }
   c.strokeStyle = '#fff'; c.lineWidth = Math.max(1.5, W / 120); c.beginPath();
   corners.forEach(([u, v], i) => { const g = groundAt(u * innerWidth, v * (innerHeight - (innerWidth > 1000 && innerHeight > 560 ? 200 : 0)), CV); if (!g) return; const x = m(clamp(g.x, -300, 300)) * W, y = m(clamp(g.z, -300, 300)) * H; i ? c.lineTo(x, y) : c.moveTo(x, y); });
   c.closePath(); c.stroke();
@@ -246,18 +333,19 @@ let mmDrag = false;
 mm.addEventListener('contextmenu', e => e.preventDefault());
 mm.addEventListener('pointerdown', e => {
   const w = mmWorld(e);
-  if (e.button === 2) { if (S.sel) orderScout(w.x, w.z); return; }
+  if (e.button === 2) { if (sel.length) { game.smartOrder(sel, w.x, w.z, null); ping(w, '#9be27a'); } return; }
   mmDrag = true; mm.setPointerCapture(e.pointerId); cam.x = w.x; cam.z = w.z - cam.dist * .12; placeCamera();
 });
 mm.addEventListener('pointermove', e => { if (!mmDrag) return; const w = mmWorld(e); cam.x = w.x; cam.z = w.z - cam.dist * .12; placeCamera(); });
 mm.addEventListener('pointerup', () => { mmDrag = false; });
 
-/* ---------- labels ---------- */
-const LB = world.landmarks.map(l => {
-  const el = document.createElement('div'); el.className = 'lb ' + l.type; el.textContent = l.type === 'mine' ? 'เหมืองทอง' : l.type === 'camp' ? 'แคมป์ ระดับ ' + l.sub.match(/\d/)[0] : l.type === 'base' ? l.name : l.type === 'boss' ? 'บอส: อสูรอัสนี' : l.name;
+/* ---------- labels over landmarks ---------- */
+const LB = world.landmarks.filter(l => l.type !== 'mine').map(l => {
+  const el = document.createElement('div'); el.className = 'lb ' + l.type;
+  el.textContent = l.type === 'camp' ? 'แคมป์ ระดับ ' + l.sub.match(/\d/)[0] : l.type === 'boss' ? 'บอส: อสูรอัสนี' : l.name;
   if (l.type === 'base') el.style.borderColor = RACES[l.race].color;
   $('#labels').appendChild(el);
-  const lift = { mine: 9, camp: 7, tower: 22, boss: 16, base: 20 }[l.type];
+  const lift = { camp: 7, tower: 22, boss: 16, base: 20 }[l.type];
   return { l, el, p: new THREE.Vector3(l.x, heightAt(l.x, l.z) + lift, l.z), shown: true };
 });
 function updateLabels() {
@@ -266,14 +354,63 @@ function updateLabels() {
     const far = cam.dist > (o.l.type === 'base' || o.l.type === 'boss' ? 400 : 190);
     let ok = !far && fow.isExplored(o.l.x, o.l.z);
     if (ok) { CV.copy(o.p).project(camera); ok = CV.z < 1 && Math.abs(CV.x) < 1.1 && Math.abs(CV.y) < 1.1; }
-    if (ok) { o.el.style.transform = `translate(${(CV.x + 1) / 2 * innerWidth}px,${(1 - CV.y) / 2 * innerHeight}px) translate(-50%,-100%)`; }
+    if (ok) o.el.style.transform = `translate(${(CV.x + 1) / 2 * innerWidth}px,${(1 - CV.y) / 2 * innerHeight}px) translate(-50%,-100%)`;
     if (ok !== o.shown) { o.el.style.display = ok ? '' : 'none'; o.shown = ok; }
   }
 }
 
+/* ---------- health / progress bars and "+10" pop-ups ---------- */
+const barsEl = $('#bars'), popsEl = $('#pops'), barPool = [];
+function updateBars() {
+  const list = [];
+  for (const e of sel) list.push(e);
+  for (const b of game.buildings) if ((!b.done || b.queue.length) && !sel.includes(b)) list.push(b);
+  while (barPool.length < list.length) { const d = document.createElement('div'); d.className = 'bar3'; d.innerHTML = '<span></span>'; barsEl.appendChild(d); barPool.push(d); }
+  barPool.forEach((d, i) => {
+    const e = list[i]; if (!e || e.hidden) { d.style.display = 'none'; return; }
+    const isB = e.type === 'building', y = isB ? (e.final.userData.height || 10) * (e.done ? 1 : .6) + 2 : (e.def.flying ? e.mesh.position.y + 2 : 4.6);
+    const s = toScreen(e.x, isB ? heightAt(e.x, e.z) + y : (e.def.flying ? y : Math.max(heightAt(e.x, e.z), 0) + y), e.z);
+    if (!s.ok) { d.style.display = 'none'; return; }
+    const w = isB ? Math.max(40, e.size * 900 / cam.dist / 10) : Math.max(22, 300 / cam.dist * 6);
+    const prog = isB && (!e.done || (e.queue.length && !sel.includes(e)));
+    const v = isB && !e.done ? e.progress : prog ? e.queue[0].t / e.queue[0].total : e.hp / e.maxHp;
+    d.className = 'bar3' + (prog ? ' prog' : ''); d.style.display = ''; d.style.width = w + 'px';
+    d.style.transform = `translate(${s.x - w / 2}px,${s.y}px)`; d.firstChild.style.width = Math.round(v * 100) + '%';
+  });
+}
+const pops = [];
+game.onGain = (type, amt, x, z) => {
+  if (!fow.isVisible(x, z)) return;
+  const el = document.createElement('div'); el.className = 'pop'; el.style.color = type === 'gold' ? '#ffe08a' : '#e9c98a'; el.textContent = `+${amt} ${type === 'gold' ? 'ทอง' : 'ไม้'}`;
+  popsEl.appendChild(el); pops.push({ el, x: x + (Math.random() - .5) * 4, z, t: 0 });
+};
+function updatePops(dt) {
+  for (let i = pops.length - 1; i >= 0; i--) {
+    const p = pops[i]; p.t += dt;
+    const s = toScreen(p.x, Math.max(heightAt(p.x, p.z), 0) + 5 + p.t * 6, p.z);
+    p.el.style.transform = `translate(${s.x}px,${s.y}px) translate(-50%,-100%)`; p.el.style.opacity = Math.max(0, 1 - p.t / 1.2);
+    if (p.t > 1.2) { p.el.remove(); pops.splice(i, 1); }
+  }
+}
+
+/* ---------- HUD refresh ---------- */
+let lastRes = '';
+function updateHUD() {
+  sel = sel.filter(alive); if (focus && focus.type === 'tree' && focus.wood <= 0) focus = null;
+  const G = game.P, res = `${G.gold}|${G.wood}|${G.popUsed}|${G.popCap}`;
+  if (res !== lastRes) {
+    lastRes = res; $('#rGold').textContent = G.gold; $('#rWood').textContent = G.wood;
+    $('#rPop').textContent = `${G.popUsed}/${G.popCap}`; $('#rPopBox').style.color = G.popUsed >= G.popCap ? '#ff8a7a' : '';
+  }
+  cmdSlots = commands(game, sel, menu, mode); renderCommands($('#cmds'), cmdSlots);
+  renderInfo($('#info'), game, sel, focus);
+  const idle = game.idleWorkers().length; $('#idle').hidden = !idle; $('#idle').textContent = `คนงานว่าง ${idle}` + (touchUI ? '' : ' · F8');
+  hudDirty = false;
+}
+
 /* ---------- day / night ---------- */
 const clock = { h: 8, day: 1 };
-const C1 = new THREE.Color(), C2 = new THREE.Color(), SUN = new THREE.Vector3();
+const C1 = new THREE.Color(), SUN = new THREE.Vector3();
 const COL = { daySky: new THREE.Color('#9fc8e8'), nightSky: new THREE.Color('#0c1528'), sunDay: new THREE.Color('#fff1d6'), sunWarm: new THREE.Color('#ffb070'), moon: new THREE.Color('#8fa8ff'), hemiDay: new THREE.Color('#bfe3ff'), hemiNight: new THREE.Color('#2a3c6e'), gDay: new THREE.Color('#5b6b3a'), gNight: new THREE.Color('#141824') };
 function updateLight(dt) {
   clock.h += dt / 20; if (clock.h >= 24) { clock.h -= 24; clock.day++; }
@@ -291,15 +428,12 @@ function updateLight(dt) {
   if (txt !== updateLight.last) { $('#clockTxt').textContent = txt; updateLight.last = txt; }
 }
 
-/* ---------- resize ---------- */
-function onResize() { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); sizeMinimap(); placeCamera(); }
-addEventListener('resize', onResize);
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); sizeMinimap(); placeCamera(); });
 
 /* ---------- main loop ---------- */
-let last = performance.now(), T = 0, fowT = 0, mmT = 0, shadowSize = 0;
+let last = performance.now(), TT = 0, fowT = 0, mmT = 0, hudT = 0, shadowSize = 0;
 function frame(now) {
-  const dt = Math.min(.05, (now - last) / 1000); last = now; T += dt;
-  // camera pan from keys / screen edges
+  const dt = Math.min(.05, (now - last) / 1000); last = now; TT += dt;
   let px = 0, pz = 0;
   if (keys.has('ArrowLeft')) px--; if (keys.has('ArrowRight')) px++; if (keys.has('ArrowUp')) pz--; if (keys.has('ArrowDown')) pz++;
   if (mouse.in && !touchUI && !drag && !mmDrag && document.hasFocus() && !$('#help').open) { const E = 10; if (mouse.x < E) px--; if (mouse.x > innerWidth - E) px++; if (mouse.y < E) pz--; if (mouse.y > innerHeight - E) pz++; }
@@ -307,40 +441,31 @@ function frame(now) {
   cam.dist += (cam.want - cam.dist) * Math.min(1, dt * 10);
   scene.fog.near = cam.dist * 1.8; scene.fog.far = cam.dist * 3.6 + 200;
   placeCamera();
+  if ((px || pz) && mode && mode.act === 'place' && !touchUI) updateGhost(mouse.x, mouse.y);
 
-  // scout flight
-  if (S.tx !== null) {
-    const dx = S.tx - S.x, dz = S.tz - S.z, d = Math.hypot(dx, dz);
-    if (d < .6) S.tx = S.tz = null; else { const st = Math.min(d, S.speed * dt); S.x += dx / d * st; S.z += dz / d * st; scout.rotation.y = Math.atan2(dx, dz); }
-  }
-  const gy = Math.max(heightAt(S.x, S.z), 0);
-  scout.position.set(S.x, gy + 12 + Math.sin(T * 2.2) * .5, S.z);
-  const flap = S.tx !== null ? Math.sin(T * 12) * .55 : Math.sin(T * 3) * .15 + .1;
-  scout.userData.wl.rotation.z = flap; scout.userData.wr.rotation.z = -flap;
-  selRing.position.set(S.x, gy + .25, S.z); selRing.visible = S.sel;
-  if (S.mark > 0) { S.mark -= dt; markRing.scale.setScalar(1 + (1 - S.mark / .8) * 1.4); markRing.material.opacity = Math.max(0, S.mark / .8); if (S.mark <= 0) markRing.visible = false; }
-  if (hiRing.visible) hiRing.material.opacity = .6 + Math.sin(T * 4) * .25;
+  game.update(dt);
+  if (markT > 0) { markT -= dt; markRing.scale.setScalar(1 + (1 - markT / .7) * 1.2); markRing.material.opacity = Math.max(0, markT / .7); if (markT <= 0) markRing.visible = false; }
 
-  // fog of war + minimap
-  fowT -= dt; if (fowT <= 0) { fowT = .12; fow.update([{ x: own.x, z: own.z, r: 78 }, { x: S.x, z: S.z, r: S.vision }]); }
+  fowT -= dt; if (fowT <= 0) { fowT = .12; fow.update(game.visionSources()); }
   mmT -= dt; if (mmT <= 0) { mmT = .1; drawMinimap(); }
+  hudT -= dt; if (hudT <= 0 || hudDirty) { hudT = .25; updateHUD(); }
 
   updateLight(dt);
-  // shadows follow the camera
   if (sun.castShadow) {
     const sz = Math.ceil((cam.dist * 1.15 + 30) / 20) * 20;
     if (sz !== shadowSize) { shadowSize = sz; Object.assign(sun.shadow.camera, { left: -sz, right: sz, top: sz, bottom: -sz, near: 1, far: 700 }); sun.shadow.camera.updateProjectionMatrix(); }
     sun.target.position.set(cam.x, 0, cam.z - cam.dist * .15); sun.position.copy(sun.target.position).addScaledVector(SUN, 300);
-  } else { sun.position.copy(SUN).multiplyScalar(300); }
+  } else sun.position.copy(SUN).multiplyScalar(300);
 
-  world.tick(T);
+  world.tick(TT);
   renderer.render(scene, camera);
-  updateLabels();
+  updateLabels(); updateBars(); updatePops(dt);
   requestAnimationFrame(frame);
 }
 
 await progress('พร้อมแล้ว', 100);
-fow.update([{ x: own.x, z: own.z, r: 78 }, { x: S.x, z: S.z, r: S.vision }]);
-syncToggles();
+fow.update(game.visionSources());
+syncToggles(); updateHUD();
+window.__game = game; window.__t = { toScreen, doAct, setSel: l => setSel(l), sel: () => sel, cam, treeAt: (x, z) => grid.treeAt(x, z, 2) };   // handy for testing
 requestAnimationFrame(t => { last = t; frame(t); });
-setTimeout(() => { $('#load').classList.add('done'); toast(touchUI ? 'แตะพื้นเพื่อสั่งเหยี่ยวบินสำรวจ' : 'คลิกขวาที่พื้นเพื่อสั่งเหยี่ยวบินสำรวจ'); }, 250);
+setTimeout(() => { $('#load').classList.add('done'); toast(touchUI ? 'แตะชาวนาแล้วแตะเหมืองทองเพื่อเริ่มขุด' : 'ลากกรอบเลือกชาวนา แล้วคลิกขวาที่เหมืองทอง'); }, 250);

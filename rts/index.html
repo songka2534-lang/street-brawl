@@ -78,18 +78,53 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   .ri.dim{display:none}
   .tb{margin-left:auto}.tb button{height:40px;padding:0 12px}
   #tbLabels,#tbFog{display:none}
+  #tbDrag{display:inline-block!important}
   #toast{top:54px}
   #hud{height:auto;align-items:flex-end;gap:8px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
   #mmBox{width:128px;height:128px;padding:4px}
   #info{height:auto;max-width:300px;margin:0;padding:8px 10px;gap:10px;align-self:flex-end}
   #por{width:44px;height:44px;padding:0;font-size:0;border-width:2px}
   #infoTitle{font-size:14px}#infoSub{font-size:11px}#infoLines{display:none}
-  #cmds{width:auto;height:auto;margin-left:auto;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,48px);padding:6px;gap:5px;background:rgba(26,29,36,.82)}
-  .cmd{font-size:11px;padding:2px;line-height:1.15}.cmd b{display:none}
+  #cmds{width:auto;height:auto;margin-left:auto;grid-template-columns:repeat(4,50px);grid-template-rows:repeat(3,44px);padding:6px;gap:4px;background:rgba(26,29,36,.82)}
+  .cmd{font-size:10.5px;padding:2px;line-height:1.1}.cmd b,.cmd .cost{display:none}
+  .por{width:44px;height:44px}.itx h2{font-size:14px}.ili,.hpt,.queue,.multi{display:none}
+  #idle{bottom:150px;padding:8px 10px}
   .pc-only{display:none}
   .touch-only{display:block}
 }
-@media (max-width:1000px) and (min-height:561px) and (min-width:700px){#cmds{grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,56px)}}
+@media (max-width:1000px) and (min-height:561px) and (min-width:700px){#cmds{grid-template-columns:repeat(4,60px);grid-template-rows:repeat(3,52px)}}
+
+/* dynamic HUD pieces */
+.por{width:104px;height:120px;border-radius:8px;flex:none;border:2px solid var(--gold);background:#2a2f3a}
+.itx{display:flex;flex-direction:column;gap:4px;overflow:hidden;min-width:0}
+.itx h2{margin:0;font:600 19px Kanit,sans-serif}
+.isub{color:var(--gold);font:500 13px Kanit,sans-serif}
+.ili{margin:2px 0 0;padding:0;list-style:none;color:#cfd3dc;font-size:13px;display:flex;flex-direction:column;gap:2px}
+.ili b{color:var(--sel);font-weight:600}
+.hpt{font-size:12px;color:#b8bcc6}
+.hpb,.pbar{height:8px;border-radius:4px;background:#0d0f13;overflow:hidden;max-width:320px}
+.hpb span{display:block;height:100%;background:#5cc85c}.pbar span{display:block;height:100%;background:var(--gold)}
+.queue{display:flex;gap:6px;margin-top:4px}
+.qs{width:40px;height:40px;border-radius:6px;border:1px solid #474d5a;position:relative;overflow:hidden;padding:0}
+.qs:first-child{width:50px;height:50px;border-color:var(--sel)}
+.qs span{position:absolute;left:0;bottom:0;width:100%;background:rgba(0,0,0,.55)}
+.qs.empty{border-style:dashed;background:transparent}
+.multi{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;margin-top:6px;max-width:620px}
+.mp{height:36px;border-radius:5px;border:1px solid #474d5a;position:relative;padding:0}
+.mp span{position:absolute;left:2px;bottom:2px;height:3px;background:#5cc85c;border-radius:2px}
+i.gd,i.wd{display:inline-block;width:9px;height:9px;margin:0 3px 0 0;vertical-align:baseline}
+i.gd{border-radius:50%;background:#d9a441}i.wd{border-radius:2px;background:#9a6b3f;margin-left:6px}
+.cost{display:block;font:400 11px Sarabun,sans-serif;color:#b8bcc6;margin-top:2px}
+.cmd[aria-disabled="true"]{opacity:.42;cursor:default}
+#idle{position:fixed;left:max(12px,env(safe-area-inset-left));bottom:212px;padding:6px 12px;border-radius:8px;background:var(--panel);border:1px solid var(--btnl);font-weight:600;font-size:13px}
+#idle[hidden]{display:none}
+#bars,#pops{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.bar3{position:absolute;left:0;top:0;height:5px;border-radius:3px;background:#0d0f13;border:1px solid rgba(0,0,0,.6);will-change:transform}
+.bar3 span{display:block;height:100%;background:#5cc85c;border-radius:2px}
+.bar3.prog span{background:var(--gold)}
+.pop{position:absolute;left:0;top:0;font:600 13px Kanit,sans-serif;text-shadow:0 1px 2px #000;will-change:transform,opacity}
+#stage canvas.target{cursor:crosshair}
+@media (max-width:1000px),(max-height:560px){.por{width:44px;height:44px}.itx h2{font-size:14px}.ili,.hpt,.queue,.multi{display:none}.hpb{max-width:150px}#idle{bottom:150px;padding:8px 10px}.cmd .cost,.cmd b{display:none}}
 
 /* loading */
 #load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#0e1016;z-index:20;transition:opacity .5s}
@@ -122,64 +157,48 @@ dialog .close{margin-top:16px;background:var(--gold);color:#1a1408;border:0;bord
 <header id="top">
   <div id="logo">ASNI WARS</div>
   <div id="res">
-    <span class="ri dim" title="ระบบเศรษฐกิจมาในขั้นที่ 2"><i style="background:#d9a441"></i>ทอง 500</span>
-    <span class="ri dim" title="ระบบเศรษฐกิจมาในขั้นที่ 2"><i style="background:#9a6b3f;border-radius:2px"></i>ไม้ 150</span>
-    <span class="ri dim" title="ระบบเศรษฐกิจมาในขั้นที่ 2"><i style="background:#8aa6c9;border-radius:2px"></i>ประชากร 0/10</span>
+    <span class="ri"><i style="background:#d9a441"></i>ทอง <b id="rGold">500</b></span>
+    <span class="ri"><i style="background:#9a6b3f;border-radius:2px"></i>ไม้ <b id="rWood">150</b></span>
+    <span class="ri" id="rPopBox"><i style="background:#8aa6c9;border-radius:2px"></i>ประชากร <b id="rPop">5/12</b></span>
     <span class="ri" id="clock"><i style="background:#f3e19a"></i><span id="clockTxt">กลางวัน 08:00</span></span>
   </div>
   <div class="tb">
-    <button id="tbLabels" aria-pressed="true">ป้ายชื่อ L</button>
-    <button id="tbFog" aria-pressed="true">หมอก F</button>
+    <button id="tbDrag" aria-pressed="false" style="display:none">ลากเลือก</button>
+    <button id="tbHome">กลับฐาน</button>
+    <button id="tbLabels" aria-pressed="true">ป้ายชื่อ F10</button>
+    <button id="tbFog" aria-pressed="true">หมอก F9</button>
     <button id="tbHelp">วิธีเล่น</button>
   </div>
 </header>
 <p id="toast" role="status"></p>
 
+<div id="bars" aria-hidden="true"></div>
+<div id="pops" aria-hidden="true"></div>
+<button id="idle" hidden>คนงานว่าง 0 · F8</button>
 <footer id="hud">
-  <div id="mmBox" class="panel"><canvas id="mm" aria-label="มินิแมพ: คลิกเพื่อย้ายกล้อง"></canvas></div>
-  <section id="info" class="panel" aria-live="polite">
-    <div id="por"></div>
-    <div id="infoTxt">
-      <h2 id="infoTitle">แผนที่ Asni Wars</h2>
-      <div id="infoSub">ขั้นที่ 1 · สำรวจแผนที่</div>
-      <ul id="infoLines"></ul>
-    </div>
-  </section>
-  <section id="cmds" class="panel" aria-label="แผงคำสั่ง">
-    <button class="cmd" data-act="home">กลับฐาน<b>H</b></button>
-    <button class="cmd" data-act="scout">ไปที่เหยี่ยว<b>Space</b></button>
-    <button class="cmd" data-act="stop">หยุดบิน<b>S</b></button>
-    <button class="cmd touch-only" data-act="drag" aria-pressed="false">ลากเลือก</button>
-    <div class="cmd empty pc-only"></div>
-    <button class="cmd" data-act="fog" aria-pressed="true">หมอก<b>F</b></button>
-    <button class="cmd" data-act="labels" aria-pressed="true">ป้ายชื่อ<b>L</b></button>
-    <button class="cmd" data-act="time">ข้ามเวลา<b>N</b></button>
-    <button class="cmd pc-only" data-act="overview">ดูทั้งแผนที่<b>Z</b></button>
-    <button class="cmd pc-only" data-act="zin">ซูมเข้า<b>+</b></button>
-    <button class="cmd pc-only" data-act="zout">ซูมออก<b>−</b></button>
-    <button class="cmd" data-act="help">วิธีเล่น<b>F1</b></button>
-    <button class="cmd pc-only" data-act="full">เต็มจอ</button>
-  </section>
+  <div id="mmBox" class="panel"><canvas id="mm" aria-label="มินิแมพ: คลิกเพื่อย้ายกล้อง คลิกขวาเพื่อสั่งเดิน"></canvas></div>
+  <section id="info" class="panel" aria-live="polite"></section>
+  <section id="cmds" class="panel" aria-label="แผงคำสั่ง"></section>
 </footer>
 
 <dialog id="help">
-  <h2>วิธีเล่น (ขั้นที่ 1: แผนที่)</h2>
-  <p>ตอนนี้เป็นแผนที่เปล่าให้ลองเดินกล้องสำรวจ มีเหยี่ยวสอดแนมไว้ทดสอบหมอกบังวิสัยทัศน์ ยูนิต อาคาร และเผ่าต่างๆ จะตามมาในขั้นถัดไป</p>
+  <h2>วิธีเล่น (ขั้นที่ 2 · รอบที่ 1)</h2>
+  <p>เก็บทองและไม้ สร้างอาคาร และผลิตชาวนาเพิ่ม ทหาร การต่อสู้ และบอทจะมาในรอบถัดไป</p>
   <h3>บนคอม</h3>
   <ul>
-    <li>เลื่อนกล้อง: เอาเมาส์ชนขอบจอ, ปุ่มลูกศร หรือกดลูกกลิ้งเมาส์ค้างแล้วลาก</li>
-    <li>ซูม: หมุนลูกกลิ้งเมาส์ หรือ <kbd>+</kbd> <kbd>−</kbd></li>
-    <li>คลิกซ้าย: เลือก / ดูข้อมูลเหมือง แคมป์ หอ บอส · ลากคลุมเพื่อตีกรอบเลือก</li>
-    <li>คลิกขวาที่พื้น: สั่งเหยี่ยวบินไป</li>
-    <li>มินิแมพ: คลิกซ้ายย้ายกล้อง · คลิกขวาสั่งบิน</li>
-    <li><kbd>H</kbd> กลับฐาน · <kbd>Space</kbd> ไปที่เหยี่ยว · <kbd>S</kbd> หยุด · <kbd>F</kbd> หมอก · <kbd>L</kbd> ป้ายชื่อ · <kbd>N</kbd> ข้ามเวลา · <kbd>Z</kbd> ดูทั้งแผนที่</li>
+    <li>เลือก: คลิกซ้าย · ลากกรอบเลือกหลายตัว · Shift+คลิก เพิ่ม/เอาออก · ดับเบิลคลิก เลือกชนิดเดียวกันทั้งจอ</li>
+    <li>คลิกขวา: ที่เหมือง = ขุดทอง · ที่ต้นไม้ = ตัดไม้ · ที่อาคารกำลังสร้าง = ช่วยสร้าง · ที่พื้น = เดิน</li>
+    <li>เลือกศาลากลางแล้วคลิกขวา = ตั้งจุดรวมพล (คลิกที่เหมือง/ต้นไม้ คนใหม่จะไปทำงานเลย)</li>
+    <li>สร้างอาคาร: เลือกชาวนา → <kbd>B</kbd> → เลือกอาคาร → คลิกวาง (เขียว = วางได้) · คลิกขวาหรือ <kbd>Esc</kbd> ยกเลิก</li>
+    <li>กล้อง: เมาส์ชนขอบจอ / ลูกศร / ลากด้วยลูกกลิ้ง · ซูม: ลูกกลิ้ง</li>
+    <li><kbd>F8</kbd> คนงานว่าง · <kbd>Backspace</kbd> กลับฐาน · <kbd>Space</kbd> ไปที่ตัวที่เลือก · <kbd>Ctrl</kbd>+<kbd>1</kbd>–<kbd>9</kbd> ตั้งกลุ่ม · <kbd>1</kbd>–<kbd>9</kbd> เรียกกลุ่ม</li>
+    <li><kbd>F9</kbd> หมอก · <kbd>F10</kbd> ป้ายชื่อ · <kbd>N</kbd> ข้ามเวลา · <kbd>Z</kbd> ดูทั้งแผนที่</li>
   </ul>
   <h3>บนมือถือ (ถือแนวนอน)</h3>
   <ul>
-    <li>ลาก 1 นิ้ว: เลื่อนกล้อง · ถ่าง/บีบ 2 นิ้ว: ซูม</li>
-    <li>แตะพื้น: สั่งเหยี่ยวบินไป · แตะเหมือง/แคมป์: ดูข้อมูล</li>
-    <li>เปิดปุ่ม "ลากเลือก" แล้วลาก: ตีกรอบเลือก</li>
-    <li>แตะหรือลากบนมินิแมพ: ย้ายกล้อง</li>
+    <li>แตะเลือก · แตะพื้น/เหมือง/ต้นไม้ = สั่งตัวที่เลือก</li>
+    <li>ลาก 1 นิ้ว = เลื่อนกล้อง · เปิด "ลากเลือก" แล้วลาก = ตีกรอบ · 2 นิ้ว = ซูม</li>
+    <li>วางอาคาร: แตะตำแหน่ง แล้วแตะซ้ำที่เดิมเพื่อยืนยัน</li>
   </ul>
   <form method="dialog"><button class="close">เข้าใจแล้ว</button></form>
 </dialog>
@@ -199,6 +218,6 @@ dialog .close{margin-top:16px;background:var(--gold);color:#1a1408;border:0;bord
   window.addEventListener('error', e => { const el = document.getElementById('ldErr'); if (el && !document.getElementById('load').classList.contains('done')) { el.hidden = false; el.textContent = 'โหลดไม่สำเร็จ ลองรีเฟรชหน้านี้อีกครั้ง (' + (e.message || 'error') + ')'; } });
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="./main.js?v=4"></script>
+<script type="module" src="./main.js?v=5"></script>
 </body>
 </html>
