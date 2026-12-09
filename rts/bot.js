@@ -1,6 +1,6 @@
 /* Asni Wars — a human bot. Plays the same rules as you: gathers, builds, trains, attacks in waves, defends.
    difficulty: 'easy' | 'normal' | 'hard' */
-import { BUILDINGS, UNITS, HALLS } from './data.js?v=14';
+import { BUILDINGS, UNITS, HALLS } from './data.js?v=15';
 
 const LEVEL = {
   easy:   { workers: 12, goldWorkers: 6, firstWave: 300, waveEvery: 170, waveSize: 5, grow: 1, barracks: 1, towers: 0, think: 2.2, armyCap: 14, tier: 1 },

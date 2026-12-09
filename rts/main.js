@@ -1,23 +1,25 @@
 /* Asni Wars — step 2 round 1: economy. RTS camera, minimap, fog of war, day/night, selection, orders, building. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth } from './layout.js?v=14';
-import { createFow } from './fow.js?v=14';
-import { buildWorld } from './world.js?v=14';
-import { createGrid } from './grid.js?v=14';
-import { loadAssets, ghost as makeGhost } from './assets.js?v=14';
-import { loadPeople } from './people.js?v=14';
-import { createGame } from './game.js?v=14';
-import { createAudio } from './audio.js?v=14';
+import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth } from './layout.js?v=15';
+import { createFow } from './fow.js?v=15';
+import { buildWorld } from './world.js?v=15';
+import { createGrid } from './grid.js?v=15';
+import { loadAssets, ghost as makeGhost } from './assets.js?v=15';
+import { loadPeople } from './people.js?v=15';
+import { loadKay } from './kayhero.js?v=15';
+import { createSfx } from '../moba/sfx.js?v=1210d';
+import { createGame } from './game.js?v=15';
+import { createAudio } from './audio.js?v=15';
 const audio = createAudio();
 addEventListener('pointerdown', () => audio.unlock(), { capture: true }); addEventListener('keydown', () => audio.unlock(), { capture: true });
-import { BUILDINGS, ABILITIES, UNITS } from './data.js?v=14';
-import { makeOrcBuilding } from './orcbuild.js?v=14';
-import { makeDemonBuilding } from './demonbuild.js?v=14';
-import { makeElfBuilding } from './elfbuild.js?v=14';
-import { loadCreatures } from './creatures.js?v=14';
-import { commands, renderCommands, renderInfo } from './hud.js?v=14';
-import { createBot } from './bot.js?v=14';
+import { BUILDINGS, ABILITIES, UNITS } from './data.js?v=15';
+import { makeOrcBuilding } from './orcbuild.js?v=15';
+import { makeDemonBuilding } from './demonbuild.js?v=15';
+import { makeElfBuilding } from './elfbuild.js?v=15';
+import { loadCreatures } from './creatures.js?v=15';
+import { commands, renderCommands, renderInfo } from './hud.js?v=15';
+import { createBot } from './bot.js?v=15';
 
 const $ = s => document.querySelector(s);
 const touchUI = matchMedia('(pointer:coarse)').matches;
@@ -74,6 +76,7 @@ const MODELS = ['blue', 'red'].flatMap(c => BNAMES.map(n => `${c}/building_${n}_
 await loadAssets(THREE, fow, MODELS, p => progress('กำลังโหลดโมเดลอาคาร…', 96 + p * 2));
 await progress('กำลังโหลดตัวละคร…', 98);
 await Promise.all([loadPeople(THREE), loadCreatures(THREE, ['dragon', 'raptor', 'skeleton', 'bat'])]);
+loadKay(THREE); /* the three MOBA heroes load in the background */
 /* start menu: choose the bot's difficulty (or practise alone) */
 await progress('พร้อมแล้ว', 100);
 $('#load').classList.add('done');
@@ -89,7 +92,7 @@ const choice = await new Promise(res => {
     const od = e.target.closest('[data-ond]'); if (od && online && online.role === 'host' && online.partnerRace) { m.hidden = true; res('online:' + od.dataset.ond); return; }
     if (e.target.closest('#onHost') && !online) {
       lobby.hidden = false; msgEl.textContent = 'กำลังสร้างห้อง…';
-      const NET = await import('./net.js?v=14');
+      const NET = await import('./net.js?v=15');
       for (let tries = 0; tries < 3 && !online; tries++) {
         const code = NET.newCode();
         try { const api = await NET.host(code, {
@@ -104,7 +107,7 @@ const choice = await new Promise(res => {
     if (e.target.closest('#lbGo') && !online) {
       const code = $('#lbInput').value.trim().toUpperCase(); if (code.length !== 5) { msgEl.textContent = 'รหัสต้องมี 5 ตัว'; return; }
       msgEl.textContent = 'กำลังเข้าห้อง…';
-      const NET = await import('./net.js?v=14');
+      const NET = await import('./net.js?v=15');
       try { const api = await NET.join(code, { onData: d => { if (d.t === 'go') { m.hidden = true; online.setup = d.setup; res('guest'); } else if (online.onData) online.onData(d); }, onClose: () => { if (online.onClose) online.onClose(); else msgEl.textContent = 'ห้องปิดแล้ว'; } });
         online = { role: 'guest', api }; api.send({ t: 'hi', r: pickV('race') }); $('#lbJoinRow').hidden = true; msgEl.textContent = 'เข้าห้องแล้ว · เลือกเผ่าด้านบนได้ · รอเจ้าของห้องกดเริ่ม…';
       } catch (err) { msgEl.textContent = 'เข้าห้องไม่ได้ (รหัสผิด หรือห้องปิดแล้ว)'; }
@@ -131,7 +134,10 @@ const game = createGame(THREE, { scene, grid, world, fow, toast, shadows: !mobil
   onAlert: (x, z, bld) => { lastAlertPos = { x, z, t: performance.now() }; audio.play('alert'); toast(bld ? 'ฐานของคุณถูกโจมตี! (กด Space เพื่อไปดู)' : 'ทหารของคุณถูกโจมตี! (กด Space เพื่อไปดู)'); },
   onEnd: win => showEnd(win) });
 for (const m of game.mines) grid.stampRect(m.x, m.z, m.size, 2);
-game.onSound = (k, x, z) => audio.play(k, x, z, cam); audio.setBattle(true);
+/* hero skills and voices use the MOBA's own sound engine (same recipes and voice files); RTS distances are ~2.6x the MOBA's */
+const MX = createSfx({ vol: () => audio.on ? 85 : 0, listener: () => ({ x: cam.x / 2.6, z: cam.z / 2.6 }) });
+addEventListener('pointerdown', () => MX.unlock(), { capture: true }); addEventListener('keydown', () => MX.unlock(), { capture: true });
+game.onSound = (k, x, z) => { if (typeof k === 'string' && k.startsWith('mx:')) { try { MX.play(k.slice(3), x != null ? { x: x / 2.6, z: z / 2.6 } : null); } catch (e) { } return; } audio.play(k, x, z, cam); }; audio.setBattle(true);
 const bots = game.puppet ? [] : game.players.filter(p => p.ai).map(p => createBot(game, grid, p.id, p.difficulty));
 { const b0 = game.players[0].base; cam.x = b0.x + 10 * Math.sign(b0.x); cam.z = b0.z - 22 * Math.sign(b0.z); placeCamera(); }
 if (online && online.role === 'host') {

@@ -57,19 +57,35 @@ export const armorCut = a => a >= 0 ? (a * .06) / (1 + a * .06) : 0;
 /* ---------- heroes (Warcraft 3 style): level 1-10, mana, 4 abilities (R = ultimate at level 6) ---------- */
 const HERO = { gold: 425, wood: 100, time: 50, pop: 5, hero: true, radius: 1.8, height: 6.4 };
 Object.assign(UNITS, {
-  paladin:  { ...HERO, name: 'อัศวินศักดิ์สิทธิ์', key: 'P', role: 'paladin', hp: 650, armor: 4, speed: 10.5, vision: 32, mana: 255, regen: .6,
-    grow: { hp: 100, mana: 45, dmg: 3, armor: .3 }, attack: { dmg: [24, 34], range: 1.7, cd: 1.6, hit: .38, anim: ['Sword_Regular_A', 'Sword_Regular_C'] },
-    abilities: ['holy', 'shield', 'devotion', 'resurrect'], desc: 'ฮีโร่สายฮีลและป้องกัน เลือดหนา' },
-  archmage: { ...HERO, name: 'จอมปราชญ์', key: 'R', role: 'archmage', hp: 450, armor: 1, speed: 10.5, vision: 34, mana: 300, regen: .9,
-    grow: { hp: 70, mana: 60, dmg: 2.5, armor: .2 }, attack: { dmg: [20, 26], range: 24, cd: 1.7, hit: .35, anim: 'Punch_Jab', missile: 'orbB' },
-    abilities: ['blizzard', 'nova', 'brilliance', 'meteor'], desc: 'ฮีโร่เวทวงกว้าง ยิงไกล' },
-  mking:    { ...HERO, name: 'ราชันคนแคระ', key: 'M', role: 'mking', hp: 700, armor: 2, speed: 10.5, vision: 30, mana: 225, regen: .5, height: 5.2,
-    grow: { hp: 110, mana: 40, dmg: 3.5, armor: .3 }, attack: { dmg: [26, 36], range: 1.7, cd: 1.6, hit: .38, anim: ['Sword_Regular_A', 'Sword_Regular_B'] },
-    abilities: ['bolt', 'clap', 'bash', 'avatar'], desc: 'ฮีโร่สายบู๊ สตันและทุบวงกว้าง' }
+  paladin:  { ...HERO, name: 'ราชสีห์เหล็ก', key: 'P', role: 'paladin', kay: 'tank', passive: 'ironhide', hp: 720, armor: 5, speed: 10.5, vision: 32, mana: 240, regen: .6,
+    grow: { hp: 115, mana: 40, dmg: 3, armor: .35 }, attack: { dmg: [24, 34], range: 1.8, cd: 1.6, hit: .4, anim: ['Melee_2H_Attack_Chop', 'Melee_2H_Attack_Slice'] },
+    abilities: ['lcharge', 'fortress', 'lchain', 'lslam', 'lroar'], desc: 'แทงค์ ยั่วศัตรูมาตี เกี่ยวและสตั้นวงกว้าง · ติดตัว: เลือดต่ำกว่า 30% ได้โล่ 15% (ทุก 60 วิ)' },
+  archmage: { ...HERO, name: 'นางพญาเพลิง', key: 'R', role: 'archmage', kay: 'mage', passive: 'blaze', hp: 450, armor: 1, speed: 10.5, vision: 34, mana: 300, regen: .9,
+    grow: { hp: 70, mana: 60, dmg: 2.5, armor: .2 }, attack: { dmg: [20, 26], range: 24, cd: 1.7, hit: .35, anim: 'Ranged_Magic_Shoot', missile: 'orbF' },
+    abilities: ['fball', 'fwall', 'phoenix', 'frain', 'sunburst'], desc: 'เวทไฟวงกว้าง ยิงไกล · ติดตัว: ทุกสกิลทำให้ศัตรูไหม้ 3 วิ' },
+  mking:    { ...HERO, name: 'ขวานพายุ', key: 'M', role: 'mking', kay: 'fighter', passive: 'warblood', hp: 700, armor: 2, speed: 10.5, vision: 30, mana: 225, regen: .5,
+    grow: { hp: 110, mana: 40, dmg: 3.5, armor: .3 }, attack: { dmg: [26, 36], range: 1.8, cd: 1.6, hit: .4, anim: ['Melee_2H_Attack_Chop', 'Melee_2H_Attack_Slice', 'Melee_2H_Attack_Spin'] },
+    abilities: ['axespin', 'axeleap', 'boomer', 'stormcut', 'tornado'], desc: 'นักสู้ประชิด ฟันรอบตัว กระโจน ขว้างขวาน · ติดตัว: ยิ่งเลือดน้อยยิ่งตีแรง สูงสุด +30%' }
 });
 export const HERO_XP = [0, 200, 500, 900, 1400, 2000, 2700, 3500, 4400, 5400];
 /* target: 'ally' | 'enemy' | 'point' | 'self' | 'passive' */
 export const ABILITIES = {
+  /* ---- MOBA heroes (human race) — same skills as Asni Valley; R learns at level 6, T (second ultimate) at level 10 ---- */
+  axespin:  { name: 'ขวานหมุน', key: 'Q', target: 'self', mana: 70, cd: 8, radius: 8, dmg: [45, 75, 105], desc: 'หมุนตัวฟันรอบตัว 3 รอบ รอบละ 45/75/105' },
+  axeleap:  { name: 'กระโจนฟาด', key: 'W', target: 'point', range: 28, mana: 80, cd: 11, radius: 8, dmg: [90, 160, 230], desc: 'กระโดดไปจุดที่เลือก ฟาดพื้น 90/160/230 ศัตรูช้าลง 2 วิ' },
+  boomer:   { name: 'ขวานบูมเมอแรง', key: 'E', target: 'point', range: 32, mana: 75, cd: 9, dmg: [70, 120, 170], desc: 'ขว้างขวานหมุนไปแล้วกลับมา โดนได้ 2 ครั้ง ครั้งละ 70/120/170 และทำให้ช้า' },
+  stormcut: { name: 'ฟันสะบั้นพายุ', key: 'R', target: 'point', ult: true, range: 50, mana: 150, cd: 80, dmg: [420], desc: 'ฟันปล่อยคลื่นพายุพุ่งไกล ดาเมจ 420 ทุกตัวในแนว' },
+  tornado:  { name: 'พายุคลั่ง', key: 'T', target: 'self', ult2: true, mana: 175, cd: 120, radius: 10, dur: [6], dmg: [40], desc: 'กลายเป็นทอร์นาโด 6 วิ วิ่งเร็ว ดูดศัตรูเข้ามา ฟันรัว ดูดเลือด 25% (เรียนได้เลเวล 10)' },
+  fball:    { name: 'ลูกไฟ', key: 'Q', target: 'point', range: 36, mana: 70, cd: 5, radius: 6, dmg: [90, 160, 230], desc: 'ยิงลูกไฟ ระเบิดเป็นวงตอนโดนเป้า 90/160/230' },
+  fwall:    { name: 'กำแพงไฟ', key: 'W', target: 'point', range: 34, mana: 90, cd: 14, dur: 5, dmg: [25, 40, 55], desc: 'กำแพงไฟยาว 20 นาน 5 วิ ศัตรูที่เดินผ่านไหม้ 25/40/55 ต่อวิ และช้าลง' },
+  phoenix:  { name: 'หงส์เพลิง', key: 'E', target: 'point', range: 40, mana: 90, cd: 12, dmg: [100, 170, 240], desc: 'หงส์ไฟพุ่งทะลุเป็นเส้นตรง 100/170/240 ทิ้งทางไฟไหม้ 3 วิ' },
+  frain:    { name: 'ฝนอุกกาบาต', key: 'R', target: 'point', ult: true, range: 40, mana: 175, cd: 90, radius: 13, dmg: [55], desc: 'อุกกาบาต 12 ลูกตกถล่มพื้นที่กว้าง 3 วิ ลูกละ 55 (ทำลายอาคารได้)' },
+  sunburst: { name: 'สุริยะดับสูญ', key: 'T', target: 'point', ult2: true, range: 36, mana: 200, cd: 120, radius: 15, dmg: [480], desc: 'เรียกดวงอาทิตย์จิ๋ว ดูดศัตรูเข้าจุดกลาง 1.5 วิ แล้วระเบิด 480 (เรียนได้เลเวล 10)' },
+  lcharge:  { name: 'พุ่งชนสิงห์', key: 'Q', target: 'point', range: 24, mana: 60, cd: 8, dmg: [80, 140, 200], desc: 'พุ่งไปข้างหน้า ชนศัตรู 80/140/200 กระเด็นถอยหลัง' },
+  fortress: { name: 'โล่ป้อมปราการ', key: 'W', target: 'self', mana: 70, cd: 15, radius: 14, dur: [3, 4, 5], desc: 'ลดดาเมจที่รับ 40% นาน 3/4/5 วิ และยั่วศัตรูรอบตัวให้มาตีตัวเอง' },
+  lchain:   { name: 'โซ่ตรวนสิงห์', key: 'E', target: 'point', range: 30, mana: 75, cd: 12, dmg: [60, 110, 160], stun: [.75, 1, 1.25], desc: 'เหวี่ยงโซ่ เกี่ยวศัตรูตัวแรกดึงมาหาตัว 60/110/160 แล้วสตั้น 0.75/1/1.25 วิ' },
+  lslam:    { name: 'ทุบปฐพี', key: 'R', target: 'self', ult: true, mana: 150, cd: 90, radius: 13, dmg: [260], stun: [1.5], desc: 'กระโดดทุบพื้น คลื่นกระแทก 260 สตั้นศัตรูวงกว้าง 1.5 วิ' },
+  lroar:    { name: 'คำรามราชสีห์', key: 'T', target: 'self', ult2: true, mana: 175, cd: 120, radius: 16, dmg: [300], dur: [6], desc: 'คำรามคลื่นหัวสิงห์ทอง 300 ศัตรูรอบตัวลอยขึ้น 1 วิ ตัวเองรับดาเมจน้อยลง 30% นาน 6 วิ (เรียนได้เลเวล 10)' },
   holy:      { name: 'แสงศักดิ์สิทธิ์', key: 'Q', target: 'ally', range: 30, mana: 65, cd: 5, heal: [200, 400, 600], desc: 'ฮีลพวกเดียวกัน 200/400/600' },
   shield:    { name: 'โล่ศักดิ์สิทธิ์', key: 'W', target: 'self', mana: 25, cd: 35, dur: [10, 15, 20], desc: 'อมตะ 10/15/20 วิ' },
   devotion:  { name: 'ออร่าศรัทธา', key: 'E', target: 'passive', radius: 30, armor: [2, 4, 6], desc: 'พวกเดียวกันรอบตัวเกราะ +2/4/6' },

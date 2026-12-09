@@ -1,16 +1,18 @@
 /* Asni Wars — game simulation: economy, building, training, and combat for several players.
    Player 0 is you (blue, team 1); bots are other owners (red, team 2). */
-import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut } from './data.js?v=14';
-import { makeOrcBuilding } from './orcbuild.js?v=14';
-import { makeDemonBuilding } from './demonbuild.js?v=14';
-import { makeElfBuilding } from './elfbuild.js?v=14';
-import { makeCreature } from './creatures.js?v=14';
-import { makeCatapult, animateCatapult, makeGolem, animateGolem } from './siege.js?v=14';
-import { model } from './assets.js?v=14';
-import { makePerson } from './people.js?v=14';
-import { makeHawk, animateHawk } from './hawk.js?v=14';
-import { decorate, tickSmoke, BUILDING_FIT } from './decor.js?v=14';
-import { MINES, BASES, RACES, CAMPS, TOWERS, BOSS, heightAt } from './layout.js?v=14';
+import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut } from './data.js?v=15';
+import { makeOrcBuilding } from './orcbuild.js?v=15';
+import { makeDemonBuilding } from './demonbuild.js?v=15';
+import { makeElfBuilding } from './elfbuild.js?v=15';
+import { makeCreature } from './creatures.js?v=15';
+import { makeCatapult, animateCatapult, makeGolem, animateGolem } from './siege.js?v=15';
+import { model } from './assets.js?v=15';
+import { makePerson } from './people.js?v=15';
+import { makeVFX } from './vfx3d.js?v=15';
+import { kayReady, makeKayHero, kayWeapon } from './kayhero.js?v=15';
+import { makeHawk, animateHawk } from './hawk.js?v=15';
+import { decorate, tickSmoke, BUILDING_FIT } from './decor.js?v=15';
+import { MINES, BASES, RACES, CAMPS, TOWERS, BOSS, heightAt } from './layout.js?v=15';
 
 const MINE_SIZE = 14, MINE_TIME = 1.6, CHOP_TIME = 3.2, STAGES = ['neutral/building_scaffolding', 'neutral/building_stage_A', 'neutral/building_stage_B', 'neutral/building_stage_C'];
 const TEAMHEX = { blue: '#4f8fe6', red: '#e0533f' };
@@ -35,7 +37,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   function snd(k, x, z) { onSound && onSound(k, x, z); if (!puppet && x != null) EV.push(['s', k, Math.round(x), Math.round(z)]); }
   function burst(x, z, color, r = 2.5) { if (!puppet) EV.push(['b', Math.round(x), Math.round(z), color, Math.round(r * 10) / 10]); const m = new THREE.Mesh(healGeo, new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false })); m.position.set(x, Math.max(heightAt(x, z), 0) + .4, z); m.renderOrder = 7; scene.add(m); fx.push({ m, t: 0, r }); }
   const orbGeo = new THREE.IcosahedronGeometry(.45, 0), rockGeo = new THREE.DodecahedronGeometry(.7, 0);
-  const MIS = { arrow: [arrowGeoF(), new THREE.MeshBasicMaterial({ color: '#3a2a1a' })], orbW: [orbGeo, new THREE.MeshBasicMaterial({ color: '#fff4b0' })], orbP: [orbGeo, new THREE.MeshBasicMaterial({ color: '#c08aff' })], orbB: [orbGeo, new THREE.MeshBasicMaterial({ color: '#8fd8ff' })], hammer: [new THREE.BoxGeometry(.9, .9, 1.4), new THREE.MeshBasicMaterial({ color: '#9ad8ff' })], spear: [new THREE.CylinderGeometry(.08, .08, 3, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#4a3220' })], orbG: [orbGeo, new THREE.MeshBasicMaterial({ color: '#9aff8a' })], rock: [rockGeo, new THREE.MeshStandardMaterial({ color: '#8a8478', flatShading: true })] };
+  const MIS = { orbF: [new THREE.IcosahedronGeometry(.7, 1), new THREE.MeshBasicMaterial({ color: '#ff8a3a' })], arrow: [arrowGeoF(), new THREE.MeshBasicMaterial({ color: '#3a2a1a' })], orbW: [orbGeo, new THREE.MeshBasicMaterial({ color: '#fff4b0' })], orbP: [orbGeo, new THREE.MeshBasicMaterial({ color: '#c08aff' })], orbB: [orbGeo, new THREE.MeshBasicMaterial({ color: '#8fd8ff' })], hammer: [new THREE.BoxGeometry(.9, .9, 1.4), new THREE.MeshBasicMaterial({ color: '#9ad8ff' })], spear: [new THREE.CylinderGeometry(.08, .08, 3, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#4a3220' })], orbG: [orbGeo, new THREE.MeshBasicMaterial({ color: '#9aff8a' })], rock: [rockGeo, new THREE.MeshStandardMaterial({ color: '#8a8478', flatShading: true })] };
   function arrowGeoF() { return new THREE.CylinderGeometry(.05, .05, 2.2, 4).rotateX(Math.PI / 2); }
 
   /* ---------- shared meshes ---------- */
@@ -75,12 +77,12 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     pl.popUsed += def.pop || 0;
     if (def.hero) { u.level = 1; u.xp = 0; u.points = 1; u.ab = {}; for (const a of def.abilities) u.ab[a] = 0; u.cds = {}; u.items = [null, null, null, null, null, null]; heroStats(u); u.hp = u.maxHp; u.mana = u.maxMana;
       const glow = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.3, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#f2c14e', transparent: true, opacity: .55, depthWrite: false })); glow.position.y = .25; glow.renderOrder = 5; u.mesh.add(glow); }
-    units.push(u); placeUnit(u);
+    units.push(u); placeUnit(u); if (def.kay) kaySpawn(u);
     return u;
   }
   function placeUnit(u) {
     const gy = Math.max(heightAt(u.x, u.z), 0);
-    u.mesh.position.set(u.x, gy + (u.def.flying ? (u.kind === 'gryphon' ? 10 : 13) + Math.sin(u.anim * 1.1) * .6 : 0) - (u.sink || 0), u.z);
+    u.mesh.position.set(u.x, gy + (u.def.flying ? (u.kind === 'gryphon' ? 10 : 13) + Math.sin(u.anim * 1.1) * .6 : 0) - (u.sink || 0) + (u.hop ? hopY(u) : 0), u.z);
     u.mesh.rotation.y = u.rot;
     u.ring.position.set(u.x, gy + .2, u.z); u.ring.visible = u.sel && !u.hidden && !u.dead && u.mesh.visible;
   }
@@ -347,8 +349,12 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   function damage(t, amt, src) {
     if (t.dead || t.invulT > 0) return;
     if (t.camp && src && src.owner != null) for (const c of units) if (c.camp === t.camp && !c.dead && !c.leash && c.state !== 'attack' && enemy(c.owner, src.owner)) { c.target = src; c.after = 'idle'; c.state = 'attack'; c.chaseT = 0; }
-    const real = Math.max(1, Math.round(amt * (1 - armorCut(armorOf(t)))));
+    if (src && src.def && src.def.passive === 'warblood' && src.maxHp) amt *= 1 + .3 * (1 - src.hp / src.maxHp);
+    let real = Math.max(1, Math.round(amt * (1 - armorCut(armorOf(t))) * (t.redT > 0 ? 1 - t.redK : 1)));
+    if (t.shieldHp > 0) { const a = Math.min(real, t.shieldHp); t.shieldHp -= a; real -= a; if (real <= 0) return; }
     t.hp -= real; t.lastHit = T;
+    if (t.def.passive === 'ironhide' && t.hp > 0 && t.hp < t.maxHp * .3 && T - (t.ihT == null ? -99 : t.ihT) > 60) { t.ihT = T; t.shieldHp = Math.round(t.maxHp * .15); vx('shieldP', t.id); snd('mx:shield', t.x, t.z); }
+    if (t.def.kay && real > 25 && T - (t.voxT || -9) > 2.5) { t.voxT = T; snd('mx:vx_' + t.def.kay + '_hurt', t.x, t.z); }
     if (src && t.type === 'unit' && !t.dead && src.owner != null) {
       // fight back if idle, or if a soldier on hold/amove with nothing better to do
       const a = atk(t);
@@ -371,7 +377,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     PL(e.owner).popUsed -= e.def.pop || 0;
     if (e.hidden) { e.hidden = false; }
     if (e.cre) e.cre.play('death', 1, true);
-    if (e.rig) { e.rig.play('Death01', 1, true); if (e.nug) { e.nug.visible = false; e.log.visible = false; } }
+    if (e.rig) { e.rig.play('Death01', 1, true); if (e.nug) { e.nug.visible = false; e.log.visible = false; } } if (e.def.kay) snd('mx:vx_' + e.def.kay + '_die', e.x, e.z); e.burnT = 0; e.torT = 0; e.redT = 0; e.shieldHp = 0;
     checkEnd();
   }
   /* ---------- heroes: xp, skills, spells, items ---------- */
@@ -390,11 +396,12 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   function gainXp(h, xp) {
     if (h.level >= 10) return;
     h.xp += xp;
-    while (h.level < 10 && h.xp >= HERO_XP[h.level]) { h.level++; h.points++; heroStats(h); h.hp = Math.min(h.maxHp, h.hp + h.def.grow.hp); burst(h.x, h.z, '#f2c14e', 3); if (h.owner === 0) { toast(`${h.def.name} เลเวลอัป! ระดับ ${h.level}`); onSound && onSound('level'); } }
+    while (h.level < 10 && h.xp >= HERO_XP[h.level]) { h.level++; h.points++; if (h.level === 10 && h.def.abilities.some(a => ABILITIES[a].ult2)) h.points++; heroStats(h); h.hp = Math.min(h.maxHp, h.hp + h.def.grow.hp); burst(h.x, h.z, '#f2c14e', 3); if (h.owner === 0) { toast(`${h.def.name} เลเวลอัป! ระดับ ${h.level}`); onSound && onSound('level'); } }
   }
   function canLearn(h, id) {
     const A = ABILITIES[id], lv = h.ab[id];
     if (!h.points || A == null) return false;
+    if (A.ult2) return lv < 1 && h.level >= 10;
     if (A.ult) return lv < 1 && h.level >= 6;
     return lv < 3 && h.level >= lv * 2 + 1;
   }
@@ -412,7 +419,108 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     leaveBuild(h); h.res = null; h.target = null; h.cast = { id, target }; h.state = 'cast'; h.chaseT = 0; h.path = []; h.waiting = false;
     return true;
   }
+  /* ---------- MOBA heroes (ขวานพายุ · นางพญาเพลิง · ราชสีห์เหล็ก): KayKit look, MOBA skills, 3D smoke/light effects ---------- */
+  let VX = null; const gy = (x, z) => Math.max(heightAt(x, z), 0), V3 = (x, y, z) => new THREE.Vector3(x, y, z), UB = id => units.find(o => o.id === id);
+  const upos = (u, dy = 0) => V3(u.x, gy(u.x, u.z) + dy + hopY(u), u.z), ufol = (id, dy = 0) => { let last = null; return () => { const u = UB(id); if (u) last = upos(u, dy); return last || V3(0, 0, 0); }; };
+  function hopY(u) { if (!u.hop) return 0; const k = (performance.now() - u.hop.t0) / 1000 / u.hop.dur; if (k >= 1) { u.hop = null; return 0; } return Math.sin(k * Math.PI) * u.hop.h; }
+  const S = 2.6, FIRE = '#ff8a2a', GOLD = '#ffd36a', STORM = '#cfe8ff';
+  const VP = {
+    hop: (id, dur, h) => { const u = UB(id); if (u) u.hop = { t0: performance.now(), dur, h }; },
+    spin: (id, r) => { const f = ufol(id, 2.2); for (let k = 0; k < 3; k++) VX.after(k * .22, () => { VX.slash(f(), k * 2.1, k % 2 ? '#ffffff' : STORM, { r: r * .8, arc: 6.2, th: .35, dur: .3 }); VX.sparks(f(), STORM, { n: 8, speed: 9 }); }); VX.wave(upos(UB(id) || { x: 0, z: 0 }), STORM, { r, dur: .5, dc: '#a89a80' }); },
+    slamAt: (x, z, r, c) => { const g = V3(x, gy(x, z), z), col = c === 1 ? GOLD : c === 2 ? FIRE : STORM; VX.wave(g, col, { r, dur: .6, dc: '#a89a80', nd: 14 }); VX.pillar(g, col, { r: r * .25, h: 14, dur: .6 }); VX.debris(g, '#8a7a64', { n: 14, size: .55 }); VX.puff(g, '#9a8a74', { n: 16, size: 2.2, rise: 2.5, spread: r * .7, r: r * .3 }); },
+    axe: (x0, z0, x1, z1, dur) => { const a = V3(x0, gy(x0, z0) + 3, z0), b = V3(x1, gy(x1, z1) + 3, z1); let m = null;
+      try { const ww = KW('axe_2handed'); if (ww) { m = ww.clone(true); m.scale.setScalar(4.5); } } catch (e) { } if (!m) m = new THREE.Mesh(new THREE.OctahedronGeometry(1.2, 0), new THREE.MeshBasicMaterial({ color: '#dfe6ee' }));
+      let acc = 0; VX.custom(m, dur, (k, dt) => { const kk = k < .5 ? k * 2 : (1 - k) * 2, e = 1 - (1 - kk) * (1 - kk); m.position.lerpVectors(a, b, e); m.rotation.y += dt * 22; m.rotation.z = Math.PI / 2; acc += dt; if (acc > .04) { acc = 0; VX.glow(m.position.clone(), STORM, { size: 1, dur: .25, light: false }); } }); },
+    storm: (x0, z0, dx, dz, len) => { VX.jet(V3(x0, gy(x0, z0) + 2.5, z0), V3(dx, 0, dz), STORM, { len, w: 3, dur: .5, rate: 110, size: 2, speed: 90, smoke: '#8a9aa8', light: false }); for (let k = 1; k <= 8; k++) VX.after(k * .05, () => VX.slash(V3(x0 + dx * len * k / 8, gy(x0 + dx * len * k / 8, z0 + dz * len * k / 8) + 2.5, z0 + dz * len * k / 8), Math.atan2(dx, dz) + Math.PI / 2, '#ffffff', { r: 4, arc: 2.4, th: .3, dur: .25 })); },
+    tornado: (id, dur) => { const f = ufol(id, 0); let acc = 0; VX.custom(new THREE.Group(), dur, (k, dt) => { acc += dt; while (acc > .03) { acc -= .03; const p = f(), a = Math.random() * 6.28, h = Math.random() * 9, r = 2 + h * .45; VX.puff(V3(p.x + Math.cos(a) * r, p.y + h, p.z + Math.sin(a) * r), Math.random() < .5 ? '#c8d4dc' : '#9aa8b4', { n: 1, size: 1.4, rise: 1.5, spread: 0, vx: -Math.sin(a) * 14, vz: Math.cos(a) * 14, life: .5, r: 0, h: 0, op: .7 }); } }); VX.swirl(f, STORM, { n: 5, r: 4, dur, h: 4, size: .8, spd: 9 }); },
+    dashT: (id, dur, c) => { const f = ufol(id, 2), col = c === 1 ? GOLD : STORM; for (let k = 0; k < 8; k++) VX.after(k * dur / 8, () => { VX.puff(f(), '#a09080', { n: 2, size: 1.6, rise: .6, spread: .5, life: .7 }); VX.glow(f(), col, { size: 1.5, dur: .25, light: false }); }); },
+    fort: (id, dur) => { const f = ufol(id, 0); VX.shell(f, GOLD, { r: 4.2, dur }); VX.wave(f(), GOLD, { r: 14, dur: .6, dust: false }); VX.glow(ufol(id, 3), GOLD, { size: 3, dur: .5 }); },
+    chain: (id, x1, z1, dur) => { const tip = V3(x1, gy(x1, z1) + 3, z1), f = ufol(id, 3); let k0 = 0; VX.chain(f, () => { const a = f(); return a.clone().lerp(tip, Math.min(1, k0)); }, GOLD, { n: 16, dur: dur + .5 }); VX.custom(new THREE.Group(), dur + .5, k => { k0 = k * (dur + .5) / dur; }); VX.after(dur, () => { VX.glow(tip, GOLD, { size: 2.4, dur: .3 }); VX.sparks(tip, GOLD, { n: 10, speed: 9 }); }); },
+    roar: (id, r) => { const p = upos(UB(id) || { x: 0, z: 0 }); for (let k = 0; k < 3; k++) VX.after(k * .12, () => VX.wave(p, k === 1 ? '#ffffff' : GOLD, { r: r * (1 - k * .15), dur: .6, dust: k === 0, dc: '#c8a860' })); VX.glow(V3(p.x, p.y + 4, p.z), GOLD, { size: 5, dur: .6 }); VX.pillar(p, GOLD, { r: 3, h: 16, dur: .8 }); VX.sparks(V3(p.x, p.y + 3, p.z), GOLD, { n: 24, speed: 14, size: .3 }); },
+    shieldP: id => { VX.shell(ufol(id, 0), '#cfe0ff', { r: 3.6, dur: 2.2 }); VX.glow(ufol(id, 3), '#cfe0ff', { size: 2, dur: .4 }); },
+    fball: (x0, z0, x1, z1, dur) => VX.orb(V3(x0, gy(x0, z0) + 4, z0), V3(x1, gy(x1, z1) + 2.5, z1), FIRE, { dur, size: 1.1, arc: 1.5, trail: 'smoke', smoke: '#5a3a2a', boom: false }),
+    boomF: (x, z, r) => { const g = V3(x, gy(x, z) + 1, z); VX.glow(g, '#fff0b0', { size: r * .7, dur: .35 }); VX.puff(g, FIRE, { n: 12, size: 1.8, glow: true, spread: r * .8, rise: 2 }); VX.puff(g, '#3a2a24', { n: 8, size: 2, rise: 2.5, spread: r * .6, life: 1.6 }); VX.wave(V3(x, gy(x, z), z), FIRE, { r, dur: .45, dust: false }); VX.sparks(g, FIRE, { n: 14, speed: 10 }); },
+    fwall: (x0, z0, x1, z1, dur) => { let acc = 0; VX.custom(new THREE.Group(), dur, (k, dt) => { acc += dt; while (acc > .025) { acc -= .025; const f = Math.random(), x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f, hot = Math.random() < .65; VX.puff(V3(x, gy(x, z) + .3, z), hot ? (Math.random() < .4 ? '#ffe08a' : FIRE) : '#3a2a24', { n: 1, size: hot ? 1.3 : 1.6, rise: hot ? 5 : 3, spread: .3, life: hot ? .55 : 1, r: .3, h: 0, glow: hot, op: .6 }); } }); },
+    phx: (x0, z0, dx, dz, len) => { const a = V3(x0, gy(x0, z0) + 3.5, z0), b = V3(x0 + dx * len, gy(x0 + dx * len, z0 + dz * len) + 3.5, z0 + dz * len); VX.orb(a, b, FIRE, { dur: .55, size: 2, arc: .5, trail: 'glow', boom: false }); VX.jet(a, V3(dx, 0, dz), FIRE, { len, w: 3, dur: .5, rate: 90, size: 2.2, speed: len / .55, light: false });
+      VX.after(.4, () => VP.fwall(x0, z0, x0 + dx * len, z0 + dz * len, 3)); },
+    met: (x, z) => { const g = V3(x, gy(x, z) + .5, z); VX.orb(V3(x - 10, g.y + 36, z - 6), g, FIRE, { dur: .4, size: 1.4, arc: 0, trail: 'smoke', smoke: '#4a2a1a', boom: false }); VX.after(.4, () => VP.boomF(x, z, 6)); },
+    sun: (x, z, r, dur) => { const g = V3(x, gy(x, z) + 5, z); VX.glow(g, '#ffd06a', { size: 3, dur, hold: true, grow: 1.6, pulse: 30 }); VX.swirl(() => V3(x, gy(x, z), z), FIRE, { n: 8, r: r * .8, dur, h: 3, size: .9, spd: 6 }); VX.wave(V3(x, gy(x, z), z), FIRE, { r, dur: dur, dust: false }); },
+    sunB: (x, z, r) => { const g = V3(x, gy(x, z) + 3, z); VX.glow(g, '#fff4c8', { size: r * .8, dur: .55 }); for (let k = 0; k < 3; k++) VX.after(k * .1, () => VX.wave(V3(x, gy(x, z), z), k === 1 ? '#ffffff' : FIRE, { r: r * 1.2, dur: .6 })); VX.puff(g, FIRE, { n: 24, size: 3, glow: true, spread: r, rise: 4 }); VX.puff(g, '#2a1a14', { n: 16, size: 3.4, rise: 4, spread: r * .8, life: 2 }); VX.debris(V3(x, gy(x, z), z), '#5a4030', { n: 18, size: .6 }); },
+    burn: id => { const u = UB(id); if (u) VX.puff(upos(u, 2), FIRE, { n: 2, size: .9, glow: true, rise: 2, spread: .4 }); },
+    hit: (x, z, c) => VX.sparks(V3(x, gy(x, z) + 2.5, z), c === 1 ? GOLD : c === 2 ? FIRE : STORM, { n: 8, speed: 8, size: .22 }),
+    cast: (id, c) => { const u = UB(id); if (!u) return; const col = c === 1 ? GOLD : c === 2 ? FIRE : STORM; VX.glow(ufol(id, c === 2 ? 6.6 : 3), col, { size: 1.6, dur: .35, light: false }); }
+  };
+  const KW = n => kayWeapon(n);
+  function vx(name, ...a) { if (!puppet) EV.push(['v', name, ...a.map(x => typeof x === 'number' ? Math.round(x * 100) / 100 : x)]); if (!VX) return; try { VP[name] && VP[name](...a); } catch (e) { console.warn('vx', name, e); } }
+  /* movement driven by skills: dashes, leaps, pulls, knock-backs */
+  const MOV = [];
+  function moveU(u, x1, z1, dur, hop = 0, onEnd) { const f = grid.nearestFree(x1, z1, 10) || { x: u.x, z: u.z }; u.path = []; u.waiting = false; MOV.push({ u, x0: u.x, z0: u.z, x1: f.x, z1: f.z, t: 0, dur, onEnd }); if (hop) vx('hop', u.id, dur, hop); }
+  const foesAt = (h, x, z, r, air = false) => units.filter(e => !e.dead && !e.hidden && enemy(h.owner, e.owner) && (air || !e.def.flying) && Math.hypot(e.x - x, e.z - z) < r + e.def.radius);
+  const bldAt = (h, x, z, r) => buildings.filter(b => enemy(h.owner, b.owner) && b.done !== undefined && Math.hypot(b.x - x, b.z - z) < r + b.size / 2);
+  function onLine(h, x0, z0, dx, dz, len, w) { const out = []; for (const e of units) { if (e.dead || e.hidden || !enemy(h.owner, e.owner) || e.def.flying) continue; const ox = e.x - x0, oz = e.z - z0, a = ox * dx + oz * dz; if (a < 0 || a > len || Math.abs(-ox * dz + oz * dx) > w + e.def.radius) continue; out.push([e, a]); } return out.sort((p, q) => p[1] - q[1]); }
+  function burnU(e, h, dur = 3) { if (!h || h.def.passive !== 'blaze' || e.type !== 'unit') return; e.burnT = dur; e.burnD = 10 + 2 * (h.level || 1); e.burnSrc = h; }
+  const stunU = (e, d) => { if (e.type === 'unit') e.stunT = Math.max(e.stunT || 0, e.def.hero ? d * .6 : d); };
+  const knockUp = (e, d) => { stunU(e, d); vx('hop', e.id, d, 4); };
+  const dir = (h, t) => { const dx = t.x - h.x, dz = t.z - h.z, L = Math.hypot(dx, dz) || 1; return [dx / L, dz / L, L]; };
+  const KZ = [];
+  /* each mechanic: (hero, target, value(f), ability) → true */
+  const KM = {
+    axespin: (h, t, v, A) => { h.rig && h.rig.play('Melee_2H_Attack_Spinning', 1.8, true); vx('spin', h.id, A.radius); snd('mx:swing', h.x, h.z);
+      for (let k = 0; k < 3; k++) KZ.push({ t: k * .22, f: () => { for (const e of foesAt(h, h.x, h.z, A.radius)) damage(e, v('dmg'), h); for (const b of bldAt(h, h.x, h.z, A.radius)) damage(b, v('dmg') * .3, h); } }); },
+    axeleap: (h, t, v, A) => { h.rig && h.rig.play('Melee_2H_Attack_Chop', 1.2, true); h.invulT = Math.max(h.invulT || 0, .6); h.rot = Math.atan2(t.x - h.x, t.z - h.z); moveU(h, t.x, t.z, .6, 9); vx('dashT', h.id, .6, 0); snd('mx:dash', h.x, h.z);
+      KZ.push({ t: .6, f: () => { vx('slamAt', h.x, h.z, A.radius, 0); snd('mx:heavy', h.x, h.z); for (const e of foesAt(h, h.x, h.z, A.radius)) { damage(e, v('dmg'), h); e.slowT = 2; } } }); },
+    boomer: (h, t, v, A) => { h.rig && h.rig.play('Melee_2H_Attack_Slice', 1, true); const [dx, dz] = dir(h, t), L = A.range, x1 = h.x + dx * L, z1 = h.z + dz * L, dur = 1.1; h.rot = Math.atan2(dx, dz); vx('axe', h.x, h.z, x1, z1, dur); snd('mx:swing', h.x, h.z);
+      const sx = h.x, sz = h.z; for (const half of [0, 1]) KZ.push({ t: half ? dur * .55 : .1, f: () => { for (const [e] of onLine(h, sx, sz, dx, dz, L, 2.6)) { damage(e, v('dmg'), h); e.slowT = 2; vx('hit', e.x, e.z, 0); } } }); },
+    stormcut: (h, t, v, A) => { h.rig && h.rig.play('Melee_2H_Attack_Slice', 1, true); const [dx, dz] = dir(h, t), L = A.range; h.rot = Math.atan2(dx, dz); vx('storm', h.x, h.z, dx, dz, L); snd('mx:charge', h.x, h.z);
+      const sx = h.x, sz = h.z; KZ.push({ t: .15, f: () => { for (const [e, a] of onLine(h, sx, sz, dx, dz, L, 4)) KZ.push({ t: a / 90, f: () => { if (!e.dead) { damage(e, v('dmg'), h); vx('hit', e.x, e.z, 0); } } }); for (const b of buildings) if (enemy(h.owner, b.owner)) { const ox = b.x - sx, oz = b.z - sz, a = ox * dx + oz * dz; if (a > 0 && a < L && Math.abs(-ox * dz + oz * dx) < 4 + b.size / 2) damage(b, v('dmg') * .4, h); } } }); },
+    tornado: (h, t, v, A) => { const dur = v('dur'); h.torT = dur; h.invulT = Math.max(h.invulT || 0, .3); vx('tornado', h.id, dur); snd('mx:whoomp', h.x, h.z);
+      for (let k = 0; k < dur / .5; k++) KZ.push({ t: k * .5, f: () => { if (h.dead) return; h.rig && h.rig.play('Melee_2H_Attack_Spinning', 2, true); for (const e of foesAt(h, h.x, h.z, A.radius + 4)) { const d = Math.hypot(e.x - h.x, e.z - h.z); if (d > 2.5 && !e.def.hero) { e.x += (h.x - e.x) / d * 1.2; e.z += (h.z - e.z) / d * 1.2; } if (d < A.radius + e.def.radius) { damage(e, v('dmg'), h); h.hp = Math.min(h.maxHp, h.hp + v('dmg') * .25); } } } }); },
+    lcharge: (h, t, v, A) => { h.rig && h.rig.play('Running_A', 1.6); const [dx, dz, L0] = dir(h, t), L = Math.min(A.range, L0), x1 = h.x + dx * L, z1 = h.z + dz * L; h.rot = Math.atan2(dx, dz); moveU(h, x1, z1, .4); vx('dashT', h.id, .4, 1); snd('mx:dash', h.x, h.z);
+      const sx = h.x, sz = h.z; KZ.push({ t: .4, f: () => { for (const [e] of onLine(h, sx, sz, dx, dz, L + 2, 3)) { damage(e, v('dmg'), h); moveU(e, e.x + dx * 8, e.z + dz * 8, .3, 1.5); stunU(e, .5); vx('hit', e.x, e.z, 1); } snd('mx:clang', h.x, h.z); } }); },
+    fortress: (h, t, v, A) => { h.rig && h.rig.play('Melee_Blocking', 1, true); const dur = v('dur'); h.redT = dur; h.redK = .4; vx('fort', h.id, dur); snd('mx:shield', h.x, h.z);
+      for (const e of foesAt(h, h.x, h.z, A.radius)) if (atk(e) && !e.def.hero) { e.target = h; e.state = 'attack'; e.after = 'idle'; e.chaseT = 0; e.path = []; } },
+    lchain: (h, t, v, A) => { h.rig && h.rig.play('Melee_2H_Attack_Slice', 1, true); const [dx, dz] = dir(h, t); h.rot = Math.atan2(dx, dz); const hit = onLine(h, h.x, h.z, dx, dz, A.range, 2)[0], L = hit ? hit[1] : A.range, dur = Math.max(.15, L / 60);
+      vx('chain', h.id, h.x + dx * L, h.z + dz * L, dur); snd('mx:clang', h.x, h.z);
+      if (hit) KZ.push({ t: dur, f: () => { const e = hit[0]; if (e.dead) return; damage(e, v('dmg'), h); if (!e.def.siege) moveU(e, h.x + dx * 4, h.z + dz * 4, .3, 1); KZ.push({ t: .3, f: () => stunU(e, v('stun') / (e.def.hero ? .6 : 1)) }); } }); },
+    lslam: (h, t, v, A) => { h.rig && h.rig.play('Melee_2H_Attack_Chop', .9, true); vx('hop', h.id, .55, 8); snd('mx:charge', h.x, h.z);
+      KZ.push({ t: .55, f: () => { vx('slamAt', h.x, h.z, A.radius, 1); snd('mx:quake', h.x, h.z); for (const e of foesAt(h, h.x, h.z, A.radius)) { damage(e, v('dmg'), h); stunU(e, v('stun')); } } }); },
+    lroar: (h, t, v, A) => { h.rig && h.rig.play('Melee_2H_Attack_Chop', .9, true); h.redT = v('dur'); h.redK = .3; vx('roar', h.id, A.radius); snd('mx:quake', h.x, h.z);
+      for (const e of foesAt(h, h.x, h.z, A.radius)) { damage(e, v('dmg'), h); knockUp(e, 1); } },
+    fball: (h, t, v, A) => { h.rig && h.rig.play('Ranged_Magic_Shoot', 1, true); const [dx, dz, L0] = dir(h, t), L = Math.min(A.range, L0); let hx = h.x + dx * L, hz = h.z + dz * L; const first = onLine(h, h.x, h.z, dx, dz, L, 1.6)[0]; if (first) { hx = first[0].x; hz = first[0].z; }
+      const dur = Math.max(.2, Math.hypot(hx - h.x, hz - h.z) / 55); h.rot = Math.atan2(dx, dz); vx('fball', h.x, h.z, hx, hz, dur); snd('mx:fireCast', h.x, h.z);
+      KZ.push({ t: dur, f: () => { vx('boomF', hx, hz, A.radius); snd('mx:explode', hx, hz); for (const e of foesAt(h, hx, hz, A.radius)) { damage(e, v('dmg'), h); burnU(e, h); } } }); },
+    fwall: (h, t, v, A) => { h.rig && h.rig.play('Ranged_Magic_Raise', 1, true); const [dx, dz] = dir(h, t), px = -dz, pz = dx, half = 10, x0 = t.x - px * half, z0 = t.z - pz * half, x1 = t.x + px * half, z1 = t.z + pz * half, dur = A.dur;
+      vx('fwall', x0, z0, x1, z1, dur); snd('mx:fireCast', t.x, t.z);
+      for (let k = 0; k < dur * 2; k++) KZ.push({ t: k * .5, f: () => { for (const [e] of onLine(h, x0, z0, px, pz, half * 2, 2.2)) { damage(e, v('dmg') * .5, h); e.slowT = 1; burnU(e, h); } } }); },
+    phoenix: (h, t, v, A) => { h.rig && h.rig.play('Ranged_Magic_Shoot', 1, true); const [dx, dz] = dir(h, t), L = A.range, sx = h.x, sz = h.z; h.rot = Math.atan2(dx, dz); vx('phx', sx, sz, dx, dz, L); snd('mx:fireCast', h.x, h.z);
+      for (const [e, a] of onLine(h, sx, sz, dx, dz, L, 3)) KZ.push({ t: a / L * .55, f: () => { if (!e.dead) { damage(e, v('dmg'), h); burnU(e, h); } } });
+      for (let k = 1; k <= 6; k++) KZ.push({ t: .4 + k * .5, f: () => { for (const [e] of onLine(h, sx, sz, dx, dz, L, 2.2)) { damage(e, 10 + h.level * 2, h); burnU(e, h); } } }); },
+    frain: (h, t, v, A) => { h.rig && h.rig.play('Ranged_Magic_Spellcasting_Long', 1, true); h.state = 'idle'; snd('mx:meteor', t.x, t.z);
+      for (let k = 0; k < 12; k++) KZ.push({ t: .2 + k * .25, f: () => { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * A.radius, x = t.x + Math.cos(a) * r, z = t.z + Math.sin(a) * r; vx('met', x, z);
+        KZ.push({ t: .4, f: () => { snd('mx:explode', x, z); for (const e of foesAt(h, x, z, 6)) { damage(e, v('dmg'), h); burnU(e, h); e.stunT = Math.max(e.stunT || 0, .3); } for (const b of bldAt(h, x, z, 6)) damage(b, v('dmg'), h); } }); } }); },
+    sunburst: (h, t, v, A) => { h.rig && h.rig.play('Ranged_Magic_Spellcasting_Long', 1, true); vx('sun', t.x, t.z, A.radius, 1.5); snd('mx:charge', t.x, t.z);
+      for (let k = 0; k < 6; k++) KZ.push({ t: k * .25, f: () => { for (const e of foesAt(h, t.x, t.z, A.radius + 4)) { const d = Math.hypot(e.x - t.x, e.z - t.z); if (d > 2 && !e.def.siege) { const s = Math.min(d - 1, e.def.hero ? 1.2 : 2.4); e.x += (t.x - e.x) / d * s; e.z += (t.z - e.z) / d * s; e.slowT = 1; } } } });
+      KZ.push({ t: 1.5, f: () => { vx('sunB', t.x, t.z, A.radius); snd('mx:meteor', t.x, t.z); for (const e of foesAt(h, t.x, t.z, A.radius)) { damage(e, v('dmg'), h); burnU(e, h); } for (const b of bldAt(h, t.x, t.z, A.radius)) damage(b, v('dmg') * .5, h); } }); }
+  };
+  const KIT_COL = { tank: 1, mage: 2, fighter: 0 };
+  function kayCast(h, id, t) { const A = ABILITIES[id], lv = h.ab[id], v = f => abVal(A, f, lv), M = A.mech || id; if (!KM[M]) return false;
+    h.mana -= A.mana; h.cds[id] = A.cd; h.swingT = 0; h.hitDone = true; if (t && t.x != null && t !== h) h.rot = Math.atan2(t.x - h.x, t.z - h.z);
+    const kit = h.def.kay; KM[M](h, t || h, v, A); vx('cast', h.id, KIT_COL[kit] || 0); snd('mx:vx_' + kit + '_eff', h.x, h.z);
+    if (h.state === 'cast') { h.state = 'idle'; h.cast = null; } return true; }
+  /* per-frame (host): skill timers, skill movement, burning, tornado speed */
+  function kayTick(dt) {
+    for (let i = KZ.length - 1; i >= 0; i--) { const z = KZ[i]; z.t -= dt; if (z.t <= 0) { KZ.splice(i, 1); try { z.f(); } catch (e) { console.warn(e); } } }
+    for (let i = MOV.length - 1; i >= 0; i--) { const m = MOV[i], u = m.u; m.t += dt; const k = Math.min(1, m.t / m.dur); if (u.dead) { MOV.splice(i, 1); continue; } u.x = m.x0 + (m.x1 - m.x0) * k; u.z = m.z0 + (m.z1 - m.z0) * k; u.path = []; if (k >= 1) { MOV.splice(i, 1); m.onEnd && m.onEnd(); } }
+    for (const u of units) { if (u.dead) continue;
+      if (u.burnT > 0) { u.burnT -= dt; u.burnAcc = (u.burnAcc || 0) + u.burnD * dt; if (u.burnAcc >= 8) { const d = u.burnAcc; u.burnAcc = 0; damage(u, d, u.burnSrc && !u.burnSrc.dead ? u.burnSrc : null); if (Math.random() < .5) vx('burn', u.id); } }
+      if (u.redT > 0) u.redT -= dt; if (u.torT > 0) { u.torT -= dt; u.msB = (u.msB || 0) + .4; } }
+    if (VX) VX.tick(dt); }
+  function kaySpawn(u) { if (!u.def.kay || !kayReady() || u.kayOn) return; const old = u.mesh, p = makeKayHero(THREE, u.def.kay, { height: u.def.height || 6.4, inject: fow.inject, shadows, team: PL(u.owner).hex });
+    const keep = old.children.filter(c => c.geometry && c.geometry.type === 'RingGeometry'); for (const c of keep) p.root.add(c);
+    scene.remove(old); u.mesh = p.root; u.rig = p; u.tool = null; u.nug = null; u.log = null; u.kayOn = true; scene.add(u.mesh); placeUnit(u); if (u.dead) p.play('Death01', 1, true); }
+  try { VX = makeVFX(THREE, scene, { cap: 520 }); } catch (e) { console.warn('vfx', e); }
   function doCast(h, id, t) {
+    if (h.def.kay && kayCast(h, id, t)) return true;
     const A = ABILITIES[id], lv = h.ab[id], v = f => abVal(A, f, lv), M = A.mech || id;
     h.mana -= A.mana; h.cds[id] = A.cd;
     if (h.rig) h.rig.play('Punch_Jab', 1.2, true); h.swingT = 0; h.hitDone = true;
@@ -533,7 +641,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   }
   /* bots: learn skills and cast on their own */
   function heroAI(h) {
-    if (h.points) { const order = [h.def.abilities[3], h.def.abilities[0], h.def.abilities[1], h.def.abilities[2]]; for (const id of order) if (learn(h, id)) break; }
+    if (h.points) { const order = [h.def.abilities[4], h.def.abilities[3], h.def.abilities[0], h.def.abilities[1], h.def.abilities[2]].filter(Boolean); for (const id of order) if (learn(h, id)) break; }
     if (h.stunT > 0 || h.state === 'channel' || h.state === 'cast') return;
     const ok = id => h.ab[id] && (h.cds[id] || 0) <= 0 && h.mana >= ABILITIES[id].mana;
     let X = null; const ab = m => { X = h.def.abilities.find(id => (ABILITIES[id].mech || id) === m && ok(id)) || null; return !!X; };
@@ -545,6 +653,11 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     if (ab('tranq') && units.filter(a => !a.dead && a.owner === h.owner && a.hp < a.maxHp * .6 && Math.hypot(a.x - h.x, a.z - h.z) < 25).length >= 5) return cast(h, X);
     if (!near.length) return;
     const tgt = near.find(e => e.def.hero) || near.sort((a, b) => b.hp - a.hp)[0];
+    { const n = r => near.filter(e => Math.hypot(e.x - h.x, e.z - h.z) < r).length, P_ = { x: tgt.x, z: tgt.z };
+      if (ab('tornado') && n(12) >= 3) return cast(h, X); if (ab('lroar') && n(14) >= 3) return cast(h, X); if (ab('sunburst') && near.length >= 4) return cast(h, X, P_);
+      if (ab('stormcut') && near.length >= 3) return cast(h, X, P_); if (ab('lslam') && n(12) >= 3) return cast(h, X); if (ab('frain') && near.length >= 4) return cast(h, X, P_);
+      if (ab('fortress') && n(12) >= 3) return cast(h, X); if (ab('axespin') && n(9) >= 2) return cast(h, X); if (ab('axeleap')) return cast(h, X, P_); if (ab('boomer')) return cast(h, X, P_);
+      if (ab('lchain') && tgt.def.hero) return cast(h, X, P_); if (ab('lcharge')) return cast(h, X, P_); if (ab('fball')) return cast(h, X, P_); if (ab('phoenix') && near.length >= 2) return cast(h, X, P_); if (ab('fwall') && near.length >= 3) return cast(h, X, P_); if (ab('lchain')) return cast(h, X, P_); }
     if (ab('bolt')) return cast(h, X, tgt);
     if (ab('avatar') && near.length >= 4) return cast(h, X);
     if (ab('clap') && near.filter(e => Math.hypot(e.x - h.x, e.z - h.z) < 12).length >= 3) return cast(h, X);
@@ -826,7 +939,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       b.ring.visible = b.sel;
       if (b.done && b.smoke) tickSmoke(b.smoke, dt);
     }
-    updateMissiles(dt); updateZones(dt);
+    updateMissiles(dt); updateZones(dt); kayTick(dt); for (const u of units) if (u.def.kay && !u.kayOn) kaySpawn(u);
     auraT -= dt; if (auraT <= 0) { auraT = .5; auras(); updateTowers(.5); }
     for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dt; f.m.scale.setScalar(f.r * (.4 + f.t * 1.6)); f.m.material.opacity = Math.max(0, 1 - f.t / .6); if (f.t > .6) { scene.remove(f.m); fx.splice(i, 1); } }
     for (let i = rubble.length - 1; i >= 0; i--) { const r = rubble[i]; r.t -= dt; if (r.t <= 0) { scene.remove(r.mesh); rubble.splice(i, 1); } }
@@ -962,12 +1075,14 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     for (const e of s.E) {
       if (e[0] === 'b') burst(e[1], e[2], e[3], e[4]);
       else if (e[0] === 's') onSound && onSound(e[1], e[2], e[3]);
+      else if (e[0] === 'v') vx(e[1], ...e.slice(2));
       else if (e[0] === 'f') { const t = grid.treeAt(e[1], e[2], 4) || world.trees.find(t => Math.hypot(t.x - e[1], t.z - e[2]) < 3 && t.wood > 0); if (t && t.wood > 0) { t.wood = 0; world.fellTree(t); grid.stampTree(t, false); onTreeFell && onTreeFell(t); } }
       else if (e[0] === 'm') { const [geo, mat] = MIS[e[1]] || MIS.arrow; const m = new THREE.Mesh(geo, mat); m.position.set(e[2], e[3], e[4]); scene.add(m); pmis.push({ m, x0: e[2], y0: e[3], z0: e[4], tid: e[5], t: 0, slow: e[1] === 'rock' ? .7 : 1 }); }
     }
     if (s.end && !ended) { ended = true; onEnd && onEnd(s.end === 1); }
   }
   function puppetUpdate(dt) {
+    if (VX) VX.tick(dt); for (const u of units) if (u.def.kay && !u.kayOn) kaySpawn(u);
     for (let i = units.length - 1; i >= 0; i--) {
       const u = units[i]; u.anim += dt;
       if (u.tx != null) { const dx = u.tx - u.x, dz = u.tz - u.z; if (Math.hypot(dx, dz) > 25) { u.x = u.tx; u.z = u.tz; } else { const k = Math.min(1, dt * 7); u.x += dx * k; u.z += dz * k; } let dr = u.trot - u.rot; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); u.rot += dr * Math.min(1, dt * 10); }
