@@ -1,17 +1,18 @@
 /* Asni Wars — a human bot. Plays the same rules as you: gathers, builds, trains, attacks in waves, defends.
    difficulty: 'easy' | 'normal' | 'hard' */
-import { BUILDINGS, UNITS, HALLS } from './data.js?v=19';
+import { BUILDINGS, UNITS, HALLS } from './data.js?v=20';
 
 const LEVEL = {
-  easy:   { workers: 12, goldWorkers: 6, firstWave: 300, waveEvery: 170, waveSize: 5, grow: 1, barracks: 1, towers: 0, think: 2.2, armyCap: 14, tier: 1 },
-  normal: { workers: 16, goldWorkers: 8, firstWave: 230, waveEvery: 140, waveSize: 7, grow: 2, barracks: 1, towers: 1, think: 1.4, armyCap: 24, tier: 2 },
-  hard:   { workers: 20, goldWorkers: 10, firstWave: 190, waveEvery: 120, waveSize: 9, grow: 3, barracks: 2, towers: 2, think: .9, armyCap: 34, tier: 3 }
+  easy:   { creepParty: 3, boss: false, workers: 12, goldWorkers: 6, firstWave: 300, waveEvery: 170, waveSize: 5, grow: 1, barracks: 1, towers: 0, think: 2.2, armyCap: 14, tier: 1 },
+  normal: { creepParty: 4, boss: true, workers: 16, goldWorkers: 8, firstWave: 230, waveEvery: 140, waveSize: 7, grow: 2, barracks: 1, towers: 1, think: 1.4, armyCap: 24, tier: 2 },
+  hard:   { creepParty: 6, boss: true, workers: 20, goldWorkers: 10, firstWave: 190, waveEvery: 120, waveSize: 9, grow: 3, barracks: 2, towers: 2, think: .9, armyCap: 34, tier: 3 }
 };
 
 export function createBot(game, grid, owner, difficulty = 'normal') {
   const L = LEVEL[difficulty] || LEVEL.normal;
   const me = game.players[owner];
   let thinkT = 3, nextWave = L.firstWave, wave = 0, defendT = 0;
+  let creep = null;                                  // { camp, party[] } while the hero is out levelling on a neutral camp
   const mine = () => game.units.filter(u => u.owner === owner && !u.dead);
   const blds = () => game.buildings.filter(b => b.owner === owner);
   const count = k => blds().filter(b => b.kind === k).length;
@@ -21,7 +22,8 @@ export function createBot(game, grid, owner, difficulty = 'normal') {
   game.onHit((t, src) => {
     if (t.owner !== owner || !src || src.owner === owner || src.dead) return;
     if (game.time < defendT) return; defendT = game.time + 4;
-    const army = mine().filter(u => !u.def.worker && u.kind !== 'scout' && u.state !== 'attack');
+    if (creep && t.type === 'building') endCreep(false);     // base under attack: the creeping party comes home to fight
+    const army = mine().filter(u => !u.def.worker && u.kind !== 'scout' && u.state !== 'attack' && !u.creeping);
     const near = army.filter(u => Math.hypot(u.x - t.x, u.z - t.z) < 160);
     if (near.length) game.attackMove(near, src.x, src.z);
     if (t.type === 'building' && HALLK.includes(t.kind) && near.length < 3 && t.hp < t.maxHp * .5) { const h = hall(); if (h && !h.militiaUsed) { h.militiaUsed = game.time; game.callToArms(h); } }
@@ -56,9 +58,69 @@ export function createBot(game, grid, owner, difficulty = 'normal') {
   }
   function nearestTree(x, z) { return grid.nearestTree(x, z, 90); }
 
+  /* ---------- creeping: take the hero (plus a few soldiers) to the neutral camps on our side of the map for XP and gold ---------- */
+  function camps() {
+    const by = new Map();
+    for (const u of game.units) if (u.camp && !u.dead && u.owner === game.NEU) { let c = by.get(u.camp); if (!c) by.set(u.camp, c = { camp: u.camp, hp: 0, boss: false, n: 0 }); c.hp += u.hp; c.n++; if (u.def.boss) c.boss = true; }
+    return [...by.values()];
+  }
+  const campAlive = camp => game.units.some(u => u.camp === camp && !u.dead);
+  const halls = () => game.buildings.filter(b => HALLK.includes(b.kind));
+  function endCreep(goHome) {
+    if (!creep) return; const party = creep.party.filter(u => !u.dead); creep = null;
+    for (const u of party) u.creeping = false;
+    const h = hall(); if (goHome && h && party.length) game.moveTo(party, h.x + Math.sign(-h.x) * 26, h.z + Math.sign(-h.z) * 26);
+  }
+  function creepThink(heroes, army) {
+    const h = hall(); if (!h) return;
+    if (creep) {
+      creep.party = creep.party.filter(u => !u.dead);
+      const hero = creep.party.filter(u => u.def.hero).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];   // the most hurt hero decides
+      // hero gone, or hurt: pull back (drink a potion first if we have one)
+      if (!hero) return endCreep(true);
+      if (hero.hp < hero.maxHp * .4) { const slot = hero.items.indexOf('potion'); if (slot >= 0) game.useItem(hero, slot); }
+      if (hero.hp < hero.maxHp * .3) return endCreep(true);
+      if (!campAlive(creep.camp)) { const next = pickCamp(creep.party); if (!next || game.time > nextWave - 15) return endCreep(true); creep.camp = next.camp; game.attackMove(creep.party, next.camp.x, next.camp.z); return; }
+      // anyone standing about (creeps ran home on the leash, or the order got lost): go again
+      const lazy = creep.party.filter(u => u.state === 'idle' || (u.state === 'move' && Math.hypot(u.x - creep.camp.x, u.z - creep.camp.z) < 8));
+      if (lazy.length) game.attackMove(lazy, creep.camp.x, creep.camp.z);
+      if (game.time - creep.t0 > 150) endCreep(true);          // took too long: give up on this camp
+      return;
+    }
+    if (game.time > nextWave - 30) return;                     // the next attack wave is close: keep everyone for it
+    const hs = heroes.filter(u => u.hp > u.maxHp * .7 && u.state !== 'attack' && Math.hypot(u.x - h.x, u.z - h.z) < 110);
+    if (!hs.length) return;
+    const escort = army.filter(u => !u.def.hero && !u.def.siege && !u.def.flying && u.state !== 'attack' && u.hp > u.maxHp * .6)
+      .sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z)).slice(0, L.creepParty);
+    const party = [...hs, ...escort], c = pickCamp(party);
+    if (!c) return;
+    creep = { camp: c.camp, party, t0: game.time };
+    for (const u of party) u.creeping = true;
+    game.attackMove(party, c.camp.x, c.camp.z);
+  }
+  /* the nearest camp on our half of the map that this party can beat; the boss only with a big, levelled party */
+  function pickCamp(party) {
+    const h = hall(); if (!h) return null;
+    const power = party.reduce((s, u) => s + u.hp, 0), lvl = Math.max(...party.filter(u => u.def.hero).map(u => u.level), 0);
+    const foes = halls().filter(b => game.enemy(owner, b.owner));
+    let best = null, bd = 1e9;
+    for (const c of camps()) {
+      if (c.boss && !(L.boss && lvl >= 6 && party.length >= 8 && power > c.hp * 2.2)) continue;
+      if (!c.boss && power < c.hp * (lvl >= 3 ? 1.1 : 1.5)) continue;
+      const d = Math.hypot(c.camp.x - h.x, c.camp.z - h.z);
+      if (!c.boss && foes.some(f => Math.hypot(c.camp.x - f.x, c.camp.z - f.z) < d - 10)) continue;    // closer to an enemy base: theirs
+      if (d < bd) { bd = d; best = c; }
+    }
+    return best;
+  }
+
   function think() {
     const h = hall(); if (!h) return;
     const units = mine(), workers = units.filter(u => u.def.worker), army = units.filter(u => !u.def.worker && u.kind !== 'scout');
+    // creeping between waves (a bigger party for the boss once the hero is level 6+)
+    const heroes = army.filter(u => u.def.hero);
+    if (!creep && L.boss && heroes.some(u => u.level >= 6)) { const bossParty = army.filter(u => !u.def.siege && u.state !== 'attack' && u.hp > u.maxHp * .6); if (bossParty.length >= 8) { const c = pickCamp(bossParty); if (c && c.boss && game.time < nextWave - 40) { creep = { camp: c.camp, party: bossParty, t0: game.time }; for (const u of bossParty) u.creeping = true; game.attackMove(bossParty, c.camp.x, c.camp.z); } } }
+    creepThink(heroes, army);
     const sites = blds().filter(b => !b.done);
     // keep construction sites staffed
     for (const b of sites) if (!b.builders.size && !units.some(u => u.site === b)) { const w = builder(); if (w) game.build(w, b); }
@@ -116,13 +178,13 @@ export function createBot(game, grid, owner, difficulty = 'normal') {
 
     for (const b of blds().filter(b => b.def.trains && !b.rally)) b.rally = { x: h.x + (Math.sign(-h.x) * 30), z: h.z + Math.sign(-h.z) * 30 };
     // attack waves
-    const ready = army.filter(u => u.state === 'idle' || u.state === 'move');
+    const ready = army.filter(u => !u.creeping && (u.state === 'idle' || u.state === 'move'));
     if (game.time > nextWave && ready.length >= L.waveSize + wave * L.grow) {
       wave++; nextWave = game.time + L.waveEvery;
       const tgt = target(ready[0]); if (tgt) game.attackMove(ready, tgt.x, tgt.z);
     }
     // stragglers that finished an attack-move with nothing around: push on to the next enemy building
-    for (const u of army) if (u.state === 'idle' && Math.hypot(u.x - h.x, u.z - h.z) > 90) { const t = target(u); if (t) game.attackMove([u], t.x, t.z); }
+    for (const u of army) if (!u.creeping && u.state === 'idle' && Math.hypot(u.x - h.x, u.z - h.z) > 90) { const t = target(u); if (t) game.attackMove([u], t.x, t.z); }
   }
   function target(from) {
     let best = null, bd = 1e9;

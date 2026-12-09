@@ -1,19 +1,19 @@
 /* Asni Wars — game simulation: economy, building, training, and combat for several players.
    Player 0 is you (blue, team 1); bots are other owners (red, team 2). */
-import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut } from './data.js?v=19';
-import { makeOrcBuilding } from './orcbuild.js?v=19';
-import { makeDemonBuilding } from './demonbuild.js?v=19';
-import { makeElfBuilding } from './elfbuild.js?v=19';
-import { makeCreature } from './creatures.js?v=19';
-import { makeCatapult, animateCatapult, makeGolem, animateGolem } from './siege.js?v=19';
-import { model } from './assets.js?v=19';
-import { makePerson } from './people.js?v=19';
-import { makeVFX } from './vfx3d.js?v=19';
-import { kayReady, makeKayHero, kayWeapon } from './kayhero.js?v=19';
-import { KU, kuReady, makeKayUnit } from './kayunit.js?v=19';
-import { makeHawk, animateHawk } from './hawk.js?v=19';
-import { decorate, tickSmoke, BUILDING_FIT } from './decor.js?v=19';
-import { MINES, BASES, RACES, CAMPS, TOWERS, BOSS, heightAt } from './layout.js?v=19';
+import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut } from './data.js?v=20';
+import { makeOrcBuilding } from './orcbuild.js?v=20';
+import { makeDemonBuilding } from './demonbuild.js?v=20';
+import { makeElfBuilding } from './elfbuild.js?v=20';
+import { makeCreature } from './creatures.js?v=20';
+import { makeCatapult, animateCatapult, makeGolem, animateGolem } from './siege.js?v=20';
+import { model } from './assets.js?v=20';
+import { makePerson } from './people.js?v=20';
+import { makeVFX } from './vfx3d.js?v=20';
+import { kayReady, makeKayHero, kayWeapon } from './kayhero.js?v=20';
+import { KU, kuReady, makeKayUnit } from './kayunit.js?v=20';
+import { makeHawk, animateHawk } from './hawk.js?v=20';
+import { decorate, tickSmoke, BUILDING_FIT } from './decor.js?v=20';
+import { MINES, BASES, RACES, CAMPS, TOWERS, BOSS, heightAt } from './layout.js?v=20';
 
 const MINE_SIZE = 14, MINE_TIME = 1.6, CHOP_TIME = 3.2, STAGES = ['neutral/building_scaffolding', 'neutral/building_stage_A', 'neutral/building_stage_B', 'neutral/building_stage_C'];
 const TEAMHEX = { blue: '#4f8fe6', red: '#e0533f' };
@@ -49,6 +49,9 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   const goldMat = fow.patch(new THREE.MeshStandardMaterial({ color: '#f2c14e', emissive: '#7a5208', emissiveIntensity: .4, flatShading: true }));
   const nuggetGeo = new THREE.OctahedronGeometry(.5, 0);
   const arrowGeo = new THREE.CylinderGeometry(.05, .05, 2.2, 4).rotateX(Math.PI / 2), arrowMat = new THREE.MeshBasicMaterial({ color: '#3a2a1a' });
+  /* chibi soldiers are much smaller than their footprint: hug the model instead (heroes and other units keep def.radius) */
+  const fitRing = u => { if (u.kuOn && u.ring) u.ring.scale.setScalar(Math.max(1, (KU[u.kind].height || 2.8) * RING_K)); };
+  const RING_K = .42;
   function makeRing(r, square, owner) { const m = new THREE.Mesh(square ? squareGeo : ringGeo, owner === 0 ? ringMat : ringMatE); m.scale.setScalar(r); m.renderOrder = 6; m.visible = false; return m; }
 
   /* ---------- mines ---------- */
@@ -100,7 +103,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       const p = makePerson(THREE, def.role, { team: pl.hex, inject: fow.inject, shadows, height: def.height || 5.6 });
       u.mesh = p.root; u.rig = p; u.tool = p.tool; u.nug = p.gold; u.log = p.log;
     }
-    u.ring = makeRing(def.radius * (def.flying ? 1.7 : 2), false, owner); scene.add(u.ring);
+    u.ring = makeRing(def.radius * (def.flying ? 1.7 : 2), false, owner); scene.add(u.ring); fitRing(u);
     scene.add(u.mesh);
     pl.popUsed += def.pop || 0;
     if (def.hero) { u.level = 1; u.xp = 0; u.points = 1; u.ab = {}; for (const a of def.abilities) u.ab[a] = 0; u.cds = {}; u.items = [null, null, null, null, null, null]; heroStats(u); u.hp = u.maxHp; u.mana = u.maxMana;
@@ -615,7 +618,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     scene.remove(old); u.mesh = p.root; u.rig = p; u.tool = null; u.nug = null; u.log = null; u.kayOn = true; scene.add(u.mesh); placeUnit(u); if (u.dead) p.play('Death01', 1, true); }
   /* chibi soldiers (human + undead): swap the stand-in figure for the KayKit one once the models are in */
   function kuSpawn(u) { if (u.kuOn || !KU[u.kind] || !kuReady(u.kind)) return; const old = u.mesh, p = makeKayUnit(THREE, KU[u.kind], { inject: fow.inject, shadows, team: PL(u.owner).hex });
-    scene.remove(old); u.mesh = p.root; u.rig = p; u.cre = null; u.tool = p.tool; u.nug = p.gold; u.log = p.log; u.kuOn = true; p.root.visible = old.visible; scene.add(u.mesh); placeUnit(u);
+    scene.remove(old); u.mesh = p.root; u.rig = p; u.cre = null; u.tool = p.tool; u.nug = p.gold; u.log = p.log; u.kuOn = true; fitRing(u); p.root.visible = old.visible; scene.add(u.mesh); placeUnit(u);
     if (u.dead) p.play('Death01', 1, true); }
   let kuT = 0; const kuSweep = dt => { kuT -= dt; if (kuT > 0) return; kuT = .5; for (const u of units) if (!u.kuOn && KU[u.kind]) kuSpawn(u); };
   try { VX = makeVFX(THREE, scene, { cap: 520 }); } catch (e) { console.warn('vfx', e); }
