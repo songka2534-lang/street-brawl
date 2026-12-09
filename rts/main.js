@@ -74,21 +74,71 @@ await Promise.all([loadPeople(THREE), loadCreatures(THREE, ['dragon', 'raptor', 
 /* start menu: choose the bot's difficulty (or practise alone) */
 await progress('พร้อมแล้ว', 100);
 $('#load').classList.add('done');
+const pickV = g => $(`#menu [data-group=${g}] [aria-pressed=true]`).dataset.v;
+const RACES4 = ['human', 'orc', 'demon', 'elf'], RNAME = { human: 'มนุษย์', orc: 'ออร์ค', demon: 'ปีศาจ', elf: 'เอลฟ์' };
+let online = null;   // { role:'host'|'guest', api, partnerRace, setup }
 const choice = await new Promise(res => {
   const m = $('#menu'); m.hidden = false;
-  m.addEventListener('click', e => { const t = e.target.closest('.mtog'); if (t) { t.parentElement.querySelectorAll('.mtog').forEach(x => x.setAttribute('aria-pressed', x === t)); return; } const b = e.target.closest('[data-diff]'); if (b) { m.hidden = true; res(b.dataset.diff); } });
+  const lobby = $('#lobby'), msgEl = $('#lbMsg');
+  m.addEventListener('click', async e => {
+    const t = e.target.closest('.mtog'); if (t) { t.parentElement.querySelectorAll('.mtog').forEach(x => x.setAttribute('aria-pressed', x === t)); if (online && online.role === 'guest') online.api.send({ t: 'race', r: pickV('race') }); return; }
+    const b = e.target.closest('[data-diff]'); if (b && !online) { m.hidden = true; res(b.dataset.diff); return; }
+    const od = e.target.closest('[data-ond]'); if (od && online && online.role === 'host' && online.partnerRace) { m.hidden = true; res('online:' + od.dataset.ond); return; }
+    if (e.target.closest('#onHost') && !online) {
+      lobby.hidden = false; msgEl.textContent = 'กำลังสร้างห้อง…';
+      const NET = await import('./net.js?v=13');
+      for (let tries = 0; tries < 3 && !online; tries++) {
+        const code = NET.newCode();
+        try { const api = await NET.host(code, {
+            onJoin: () => { msgEl.textContent = 'เพื่อนเข้าห้องแล้ว · รอเพื่อนเลือกเผ่า…'; },
+            onData: (pid, d) => { if (d.t === 'hi' || d.t === 'race') { online.partnerRace = d.r; online.pid = pid; msgEl.textContent = `เพื่อนเลือกเผ่า${RNAME[d.r]} · กดเริ่มได้เลย`; $('#lbStart').hidden = false; } else if (online.onData) online.onData(pid, d); },
+            onLeave: () => { if (online.onLeave) online.onLeave(); else { online.partnerRace = null; $('#lbStart').hidden = true; msgEl.textContent = 'เพื่อนออกจากห้อง · รอคนใหม่…'; } } });
+          online = { role: 'host', api, code }; $('#lbCode').textContent = code; msgEl.textContent = 'ส่งรหัสนี้ให้เพื่อน แล้วรอเพื่อนเข้าห้อง';
+        } catch (err) { if (tries === 2) msgEl.textContent = 'สร้างห้องไม่ได้ (เช็กอินเทอร์เน็ต)'; }
+      }
+    }
+    if (e.target.closest('#onJoin') && !online) { lobby.hidden = false; $('#lbJoinRow').hidden = false; msgEl.textContent = 'ใส่รหัสห้องที่เพื่อนส่งมา'; $('#lbInput').focus(); }
+    if (e.target.closest('#lbGo') && !online) {
+      const code = $('#lbInput').value.trim().toUpperCase(); if (code.length !== 5) { msgEl.textContent = 'รหัสต้องมี 5 ตัว'; return; }
+      msgEl.textContent = 'กำลังเข้าห้อง…';
+      const NET = await import('./net.js?v=13');
+      try { const api = await NET.join(code, { onData: d => { if (d.t === 'go') { m.hidden = true; online.setup = d.setup; res('guest'); } else if (online.onData) online.onData(d); }, onClose: () => { if (online.onClose) online.onClose(); else msgEl.textContent = 'ห้องปิดแล้ว'; } });
+        online = { role: 'guest', api }; api.send({ t: 'hi', r: pickV('race') }); $('#lbJoinRow').hidden = true; msgEl.textContent = 'เข้าห้องแล้ว · เลือกเผ่าด้านบนได้ · รอเจ้าของห้องกดเริ่ม…';
+      } catch (err) { msgEl.textContent = 'เข้าห้องไม่ได้ (รหัสผิด หรือห้องปิดแล้ว)'; }
+    }
+  });
 });
 const MUL = { easy: .85, normal: 1, hard: 1.2 };
-const pickV = g => $(`#menu [data-group=${g}] [aria-pressed=true]`).dataset.v;
 const myRace = pickV('race'), botRace = pickV('brace') === 'random' ? ['human', 'orc', 'demon', 'elf'][Math.floor(Math.random() * 4)] : pickV('brace');
 const setup = { players: [{ corner: 'human', color: 'blue', team: 1, race: myRace }] };
-if (choice !== 'none') setup.players.push({ corner: 'orc', color: 'red', team: 2, ai: true, difficulty: choice, mul: MUL[choice], race: botRace });
+if (choice !== 'none' && !online) setup.players.push({ corner: 'orc', color: 'red', team: 2, ai: true, difficulty: choice, mul: MUL[choice], race: botRace });
+let perm = null;
+if (online && online.role === 'host') {
+  const d = choice.split(':')[1], rr = () => RACES4[Math.floor(Math.random() * 4)];
+  setup.players.push({ corner: 'elf', color: 'blue', hex: '#3ac8b0', team: 1, race: online.partnerRace, remote: true },
+    { corner: 'orc', color: 'red', team: 2, ai: true, difficulty: d, mul: MUL[d], race: rr() }, { corner: 'demon', color: 'red', hex: '#e0a03f', team: 2, ai: true, difficulty: d, mul: MUL[d], race: rr() });
+  online.api.send(online.pid, { t: 'go', setup });
+}
+if (online && online.role === 'guest') {
+  const S = online.setup.players; perm = { 0: 1, 1: 0 };
+  setup.players = [{ ...S[1], remote: false }, { ...S[0], remote: true }, ...S.slice(2).map(p => ({ ...p, ai: false, puppetAi: true }))];
+}
 let lastAlertPos = null;
-const game = createGame(THREE, { scene, grid, world, fow, toast, shadows: !mobile, setup,
+const game = createGame(THREE, { scene, grid, world, fow, toast, shadows: !mobile, setup, puppet: !!(online && online.role === 'guest'), send: online && online.role === 'guest' ? m => online.api.send(m) : null,
   onAlert: (x, z, bld) => { lastAlertPos = { x, z, t: performance.now() }; toast(bld ? 'ฐานของคุณถูกโจมตี! (กด Space เพื่อไปดู)' : 'ทหารของคุณถูกโจมตี! (กด Space เพื่อไปดู)'); },
   onEnd: win => showEnd(win) });
 for (const m of game.mines) grid.stampRect(m.x, m.z, m.size, 2);
-const bots = game.players.filter(p => p.ai).map(p => createBot(game, grid, p.id, p.difficulty));
+const bots = game.puppet ? [] : game.players.filter(p => p.ai).map(p => createBot(game, grid, p.id, p.difficulty));
+{ const b0 = game.players[0].base; cam.x = b0.x + 10 * Math.sign(b0.x); cam.z = b0.z - 22 * Math.sign(b0.z); placeCamera(); }
+if (online && online.role === 'host') {
+  let snapT = 0; online.tick = dt => { snapT -= dt; if (snapT <= 0) { snapT = 1 / 6; online.api.bcast(game.snapshot()); } };
+  online.onData = (pid, d) => { if (d.t === 'cmd') game.runRemote(1, d.op, d.a || []); };
+  online.onLeave = () => { toast('เพื่อนหลุดจากเกม — บอทเล่นแทนให้'); bots.push(createBot(game, grid, 1, 'normal')); };
+}
+if (online && online.role === 'guest') {
+  online.onData = d => { if (d.t === 's') game.applySnap(d, perm); };
+  online.onClose = () => toast('หลุดจากห้องของเพื่อน');
+}
 const startT = performance.now();
 function showEnd(win) {
   const el = $('#end'); el.hidden = false;
@@ -492,7 +542,7 @@ function frame(now) {
   placeCamera();
   if ((px || pz) && mode && mode.act === 'place' && !touchUI) updateGhost(mouse.x, mouse.y);
 
-  game.update(dt); for (const b of bots) b.update(dt);
+  game.update(dt); for (const b of bots) b.update(dt); if (online && online.tick) online.tick(dt);
   if (markT > 0) { markT -= dt; markRing.scale.setScalar(1 + (1 - markT / .7) * 1.2); markRing.material.opacity = Math.max(0, markT / .7); if (markT <= 0) markRing.visible = false; }
 
   fowT -= dt; if (fowT <= 0) { fowT = .12; fow.update(game.visionSources()); }

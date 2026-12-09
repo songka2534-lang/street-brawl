@@ -16,8 +16,8 @@ const MINE_SIZE = 14, MINE_TIME = 1.6, CHOP_TIME = 3.2, STAGES = ['neutral/build
 const TEAMHEX = { blue: '#4f8fe6', red: '#e0533f' };
 
 /* setup.players: [{ corner:'human'|'demon'|'elf'|'orc', color:'blue'|'red', team, ai, difficulty }] */
-export function createGame(THREE, { scene, grid, world, fow, toast, shadows = true, setup, onAlert, onEnd }) {
-  const players = setup.players.map((s, i) => ({ id: i, ...s, hex: TEAMHEX[s.color], gold: START.gold, wood: START.wood, popCap: 0, popUsed: 0, alive: true, tech: { weapon: 0, armor: 0, lumber: 0 }, base: BASES.find(b => b.race === s.corner), mul: s.mul || 1 }));
+export function createGame(THREE, { scene, grid, world, fow, toast, shadows = true, setup, onAlert, onEnd, puppet = false, send = null }) {
+  const players = setup.players.map((s, i) => ({ id: i, ...s, hex: s.hex || TEAMHEX[s.color], gold: START.gold, wood: START.wood, popCap: 0, popUsed: 0, alive: true, tech: { weapon: 0, armor: 0, lumber: 0 }, base: BASES.find(b => b.race === s.corner), mul: s.mul || 1 }));
   const NEU = players.length;
   players.push({ id: NEU, team: 0, color: 'neutral', hex: '#7a2a20', neutral: true, gold: 0, wood: 0, popCap: 0, popUsed: 0, alive: true, tech: { weapon: 0, armor: 0, lumber: 0 }, mul: 1, base: null });
   for (const p of players) { p.fallen = []; p.blessed = false; }
@@ -31,7 +31,8 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   const hasDone = (o, k) => buildings.some(b => b.owner === o && b.done && b.kind === k);
   const fx = [];
   const healGeo = new THREE.RingGeometry(.8, 1.3, 20).rotateX(-Math.PI / 2);
-  function burst(x, z, color, r = 2.5) { const m = new THREE.Mesh(healGeo, new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false })); m.position.set(x, Math.max(heightAt(x, z), 0) + .4, z); m.renderOrder = 7; scene.add(m); fx.push({ m, t: 0, r }); }
+  const EV = [];
+  function burst(x, z, color, r = 2.5) { if (!puppet) EV.push(['b', Math.round(x), Math.round(z), color, Math.round(r * 10) / 10]); const m = new THREE.Mesh(healGeo, new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false })); m.position.set(x, Math.max(heightAt(x, z), 0) + .4, z); m.renderOrder = 7; scene.add(m); fx.push({ m, t: 0, r }); }
   const orbGeo = new THREE.IcosahedronGeometry(.45, 0), rockGeo = new THREE.DodecahedronGeometry(.7, 0);
   const MIS = { arrow: [arrowGeoF(), new THREE.MeshBasicMaterial({ color: '#3a2a1a' })], orbW: [orbGeo, new THREE.MeshBasicMaterial({ color: '#fff4b0' })], orbP: [orbGeo, new THREE.MeshBasicMaterial({ color: '#c08aff' })], orbB: [orbGeo, new THREE.MeshBasicMaterial({ color: '#8fd8ff' })], hammer: [new THREE.BoxGeometry(.9, .9, 1.4), new THREE.MeshBasicMaterial({ color: '#9ad8ff' })], spear: [new THREE.CylinderGeometry(.08, .08, 3, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#4a3220' })], orbG: [orbGeo, new THREE.MeshBasicMaterial({ color: '#9aff8a' })], rock: [rockGeo, new THREE.MeshStandardMaterial({ color: '#8a8478', flatShading: true })] };
   function arrowGeoF() { return new THREE.CylinderGeometry(.05, .05, 2.2, 4).rotateX(Math.PI / 2); }
@@ -567,6 +568,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     const [geo, mat] = MIS[a.missile] || MIS.arrow; const m = new THREE.Mesh(geo, mat);
     const sy = (from.type === 'building' ? (from.final.userData.height || 10) * .85 : height) + heightAt(from.x, from.z);
     m.position.set(from.x, sy, from.z); scene.add(m);
+    EV.push(['m', a.missile || 'arrow', Math.round(from.x * 10) / 10, Math.round(sy * 10) / 10, Math.round(from.z * 10) / 10, target.id]);
     missiles.push({ m, x0: from.x, y0: sy, z0: from.z, target, dmg, src: from, t: 0, owner: from.owner, splash: a.splash || 0, bld: a.bld || 1, slow: a.missile === 'rock' ? .7 : 1, stun: a.stun || 0, chill: a.chill || 0 });
   }
   function updateMissiles(dt) {
@@ -622,13 +624,14 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   function stop(list) { for (const u of list) if (u.type === 'unit' && !u.dead) { leaveBuild(u); u.res = null; u.target = null; u.state = 'idle'; u.path = []; if (u.hidden) { u.hidden = false; u.mesh.visible = true; } } }
   /* right-click: target is an enemy, a mine, a tree, a building of yours, or plain ground */
   function smartOrder(list, x, z, target) {
-    const us = list.filter(u => u.type === 'unit' && u.owner === 0 && !u.dead);
+    const me = list.length ? list[0].owner : 0;
+    const us = list.filter(u => u.type === 'unit' && u.owner === me && !u.dead);
     if (!us.length) {
-      const trainers = list.filter(b => b.type === 'building' && b.def.trains && b.owner === 0);
+      const trainers = list.filter(b => b.type === 'building' && b.def.trains && b.owner === me);
       for (const b of trainers) b.rally = { x, z, res: target && (target.type === 'mine' || target.type === 'tree') ? target : null };
       return trainers.length ? 'rally' : null;
     }
-    if (target && (target.type === 'unit' || target.type === 'building') && !target.dead && enemy(0, target.owner)) {
+    if (target && (target.type === 'unit' || target.type === 'building') && !target.dead && enemy(me, target.owner)) {
       const fighters = us.filter(u => atk(u) && canHit(atk(u), target)); attack(fighters, target); const rest = us.filter(u => !fighters.includes(u)); if (rest.length) moveTo(rest, x, z); return 'attack';
     }
     const workers = us.filter(u => u.def.worker && !(u.militia > 0)), others = us.filter(u => !workers.includes(u));
@@ -637,7 +640,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       if (others.length) moveTo(others, x, z);
       return target.type === 'mine' ? 'gold' : 'wood';
     }
-    if (target && target.type === 'building' && target.owner === 0 && workers.length) {
+    if (target && target.type === 'building' && target.owner === me && workers.length) {
       if (!target.done) { workers.forEach(u => build(u, target)); if (others.length) moveTo(others, x, z); return 'build'; }
       const carriers = workers.filter(u => u.carry && target.def.drop && target.def.drop.includes(u.carry.type));
       if (carriers.length) { carriers.forEach(u => { u.drop = target; goTo(u, { x: target.x, z: target.z, half: target.size / 2 }, 'toDrop'); }); const rest = workers.filter(u => !carriers.includes(u)); if (rest.length) target.hp < target.maxHp ? rest.forEach(u => repair(u, target)) : moveTo(rest, x, z); return 'return'; }
@@ -650,6 +653,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   function update(dt) {
     if (ended) return;
     T += dt;
+    if (puppet) return puppetUpdate(dt);
     processPaths();
     for (let i = units.length - 1; i >= 0; i--) {
       const u = units[i];
@@ -738,7 +742,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
           if (t.wood <= 0) { if (u.carry && u.carry.amt > 0) returnCargo(u); else gather(u, t); break; }
           if (u.timer <= 0) {
             const amt = Math.min(CARRY + PL(u.owner).tech.lumber * 2, t.wood); t.wood -= amt; u.carry = { type: 'wood', amt };
-            if (t.wood <= 0) { world.fellTree(t); grid.stampTree(t, false); onTreeFell && onTreeFell(t); }
+            if (t.wood <= 0) { world.fellTree(t); grid.stampTree(t, false); onTreeFell && onTreeFell(t); EV.push(['f', Math.round(t.x * 10) / 10, Math.round(t.z * 10) / 10]); }
             returnCargo(u);
           }
           break;
@@ -846,7 +850,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     if (ended) return;
     for (const p of players) if (p.alive && !p.neutral && !buildings.some(b => b.owner === p.id)) { p.alive = false; if (p.id !== 0) toast('ฝ่ายศัตรูถูกกำจัดแล้ว!'); }
     const teamsLeft = new Set(players.filter(p => p.alive && !p.neutral).map(p => p.team));
-    if (teamsLeft.size <= 1 && players.length > 2) { ended = true; onEnd && onEnd(teamsLeft.has(PL(0).team)); }
+    if (teamsLeft.size <= 1 && players.length > 2) { ended = true; endWin = teamsLeft.has(PL(0).team); onEnd && onEnd(endWin); }
   }
 
   /* ---------- queries ---------- */
@@ -859,8 +863,9 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   }
   const visionSources = () => {
     const s = [];
-    for (const u of units) if (u.owner === 0 && !u.hidden && !u.dead) s.push({ x: u.x, z: u.z, r: u.def.vision });
-    for (const b of buildings) if (b.owner === 0) s.push({ x: b.x, z: b.z, r: b.done ? b.def.vision : 14 });
+    const ally = o => o === 0 || (!PL(o).neutral && PL(o).team === PL(0).team);
+    for (const u of units) if (ally(u.owner) && !u.hidden && !u.dead) s.push({ x: u.x, z: u.z, r: u.def.vision });
+    for (const b of buildings) if (ally(b.owner)) s.push({ x: b.x, z: b.z, r: b.done ? b.def.vision : 14 });
     for (const t of towers) if (t.team === PL(0).team) s.push({ x: t.x, z: t.z, r: 60 });
     for (const z of zones) if (z.kind === 'sight' && !enemy(z.owner, 0)) s.push({ x: z.x, z: z.z, r: z.r });
     return s;
@@ -868,7 +873,8 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
 
   /* ---------- start: each player gets a town hall + 5 peasants ---------- */
   for (const pl of players) {
-    if (pl.neutral) continue;
+    pl.race = pl.race || 'human'; pl.kit = RACE_KIT[pl.race];
+    if (pl.neutral || puppet) continue;
     const bx = pl.base.x, bz = pl.base.z, sx = Math.sign(bx), sz = Math.sign(bz);
     pl.race = pl.race || 'human'; pl.kit = RACE_KIT[pl.race];
     const hall = addBuilding(pl.kit.hall, bx - sx * 8, bz - sz * 10, true, pl.id);
@@ -880,9 +886,10 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       const u = spawnUnit(pl.kit.worker, f.x, f.z, pl.id); u.rot = mdx * Math.PI / 2;
     }
   }
-  const scout = spawnUnit('scout', PL(0).base.x + 34, PL(0).base.z + 30, 0);
-  for (const c of CAMPS) { const camp = { x: c.x, z: c.z }; CAMP_UNITS[c.level].forEach((k, i) => { const a = i / 3 * 6.28 + .5, f = grid.nearestFree(c.x + Math.cos(a) * 4.5, c.z + Math.sin(a) * 4.5, 6) || { x: c.x, z: c.z }; const u = spawnUnit(k, f.x, f.z, NEU); u.camp = camp; u.home = { x: f.x, z: f.z }; u.rot = Math.atan2(c.x - f.x, c.z - f.z) + Math.PI; }); }
-  { const f = grid.nearestFree(BOSS.x, BOSS.z + 12, 10) || { x: BOSS.x, z: BOSS.z + 12 }; const b = spawnUnit('golem', f.x, f.z, NEU); b.camp = { x: BOSS.x, z: BOSS.z }; b.home = { x: f.x, z: f.z }; }
+  let scout = null;
+  if (!puppet) for (const pl of players) if (!pl.ai && !pl.neutral) { const sc = spawnUnit('scout', pl.base.x - Math.sign(pl.base.x) * 34, pl.base.z - Math.sign(pl.base.z) * 30, pl.id); if (pl.id === 0) scout = sc; }
+  if (!puppet) for (const c of CAMPS) { const camp = { x: c.x, z: c.z }; CAMP_UNITS[c.level].forEach((k, i) => { const a = i / 3 * 6.28 + .5, f = grid.nearestFree(c.x + Math.cos(a) * 4.5, c.z + Math.sin(a) * 4.5, 6) || { x: c.x, z: c.z }; const u = spawnUnit(k, f.x, f.z, NEU); u.camp = camp; u.home = { x: f.x, z: f.z }; u.rot = Math.atan2(c.x - f.x, c.z - f.z) + Math.PI; }); }
+  if (!puppet) { const f = grid.nearestFree(BOSS.x, BOSS.z + 12, 10) || { x: BOSS.x, z: BOSS.z + 12 }; const b = spawnUnit('golem', f.x, f.z, NEU); b.camp = { x: BOSS.x, z: BOSS.z }; b.home = { x: f.x, z: f.z }; }
   const flagGeo = new THREE.PlaneGeometry(3.2, 2).translate(1.6, 0, 0);
   const towers = TOWERS.map(t => { const m = new THREE.Mesh(flagGeo, new THREE.MeshBasicMaterial({ color: '#ddd8c8', side: THREE.DoubleSide })); m.position.set(t.x, Math.max(heightAt(t.x, t.z), 0) + 21, t.z); m.visible = false; scene.add(m); return { x: t.x, z: t.z, team: 0, prog: 0, by: 0, flag: m }; });
   function updateTowers(dt) {
@@ -896,13 +903,129 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     }
   }
 
+
+  /* ================= online: the host simulates, the guest is a puppet that mirrors snapshots ================= */
+  const r1 = v => Math.round(v * 10) / 10;
+  const FL = u => (u.path && u.path.length && !u.waiting ? 1 : 0) | (u.swingT != null ? 2 : 0) | (u.hidden ? 4 : 0) | (u.dead ? 8 : 0) | (u.carry ? (u.carry.type === 'gold' ? 16 : 32) : 0) | (u.slowT > 0 ? 64 : 0) | (u.stunT > 0 ? 128 : 0) | (u.invisT > 0 ? 256 : 0) | (u.invulT > 0 ? 512 : 0) | (u.militia > 0 ? 1024 : 0);
+  function snapshot() {
+    const U = units.map(u => [u.id, u.kind, u.owner, r1(u.x), r1(u.z), Math.round(u.rot * 100) / 100, Math.round(u.hp), u.maxHp, u.state, FL(u),
+      u.def.hero ? [u.level, Math.floor(u.xp), u.points, Math.round(u.mana), u.items, u.def.abilities.map(a => u.ab[a]), u.def.abilities.map(a => Math.max(0, Math.round(u.cds[a] || 0)))] : 0]);
+    const B = buildings.map(b => [b.id, b.kind, b.owner, b.x, b.z, Math.round(b.hp), b.maxHp, b.done ? 1 : 0, Math.round(b.progress * 100), b.queue.map(q => [q.kind, Math.round(q.t), q.total, q.revive ? q.revive.id : 0]), b.upgrading ? [b.upgrading.to, Math.round(b.upgrading.t), b.upgrading.time] : 0, b.researching ? [b.researching.id, b.researching.name, b.researching.lvl, Math.round(b.researching.t), b.researching.time] : 0, b.rally ? 1 : 0]);
+    const Pl = players.map(p => [p.gold | 0, p.wood | 0, p.popCap, p.popUsed, p.tech, p.blessed ? 1 : 0, p.fallen.map(h => [h.id, h.kind, h.level, h.items, h.def.abilities.map(a => h.ab[a])]), p.alive ? 1 : 0]);
+    const out = { t: 's', T: r1(T), U, B, P: Pl, M: mines.map(m => m.gold), W: towers.map(t => t.team), E: EV.splice(0), end: ended ? (endWin ? 1 : 2) : 0 };
+    return out;
+  }
+  let endWin = null;
+  const pmis = [];
+  function applySnap(s, perm) {
+    const L = o => perm[o] != null ? perm[o] : o;
+    T = s.T;
+    const seenU = new Set(), seenB = new Set();
+    for (const a of s.B) {
+      const [id, kind, ho, x, z, hp, maxHp, done, prog, queue, up, res, rally] = a; const owner = L(ho); seenB.add(id);
+      let b = buildings.find(o => o.id === id);
+      if (!b) { b = addBuilding(kind, x, z, !!done, owner); b.id = id; if (owner === 0 && HALLS.includes(kind) && !PL(0).hall) PL(0).hall = b; }
+      if (b.kind !== kind) { b.kind = kind; b.def = BUILDINGS[kind]; setModel(b); b.final.visible = b.decor.visible = b.done; if (owner === 0) toast('ยกระดับเสร็จ: ' + b.def.name); }
+      b.hp = hp; b.maxHp = maxHp; b.progress = prog / 100;
+      if (done && !b.done) finish(b); else if (!b.done) setStage(b, Math.min(3, Math.floor(b.progress * 4)));
+      b.queue = queue.map(q => ({ kind: q[0], t: q[1], total: q[2], revive: q[3] ? { id: q[3] } : null }));
+      b.upgrading = up ? { to: up[0], t: up[1], time: up[2] } : null;
+      b.researching = res ? { id: res[0], name: res[1], lvl: res[2], t: res[3], time: res[4] } : null;
+      b.rally = rally ? (b.rally || { x: b.x, z: b.z + b.size }) : null;
+    }
+    for (const b of buildings.slice()) if (!seenB.has(b.id)) removeBuilding(b, b.hp <= b.maxHp * .05 || b.hp <= 5);
+    for (const a of s.U) {
+      const [id, kind, ho, x, z, rot, hp, maxHp, st, fl, ex] = a; const owner = L(ho); seenU.add(id);
+      let u = units.find(o => o.id === id);
+      if (!u) { u = spawnUnit(kind, x, z, owner); u.id = id; u.rot = rot; if (kind === 'scout' && owner === 0) scout = u; }
+      if (u.dead && !(fl & 8)) { u.dead = false; u.deadT = 0; u.sink = 0; if (u.rig) { u.rig.mixer.stopAllAction(); u.rig.play('Idle_Loop'); } }
+      u.tx = x; u.tz = z; u.trot = rot; u.hp = hp; u.maxHp = maxHp; u.state = st; u.fl = fl;
+      u.hidden = !!(fl & 4); u.slowT = fl & 64 ? 1 : 0; u.stunT = fl & 128 ? 1 : 0; u.invisT = fl & 256 ? 1 : 0; u.invulT = fl & 512 ? 1 : 0; u.militia = fl & 1024 ? 1 : 0;
+      u.carry = fl & 16 ? { type: 'gold', amt: 10 } : fl & 32 ? { type: 'wood', amt: 10 } : null;
+      if ((fl & 8) && !u.dead) { u.dead = true; u.deadT = 0; u.sel = false; if (u.cre) u.cre.play('death', 1, true); if (u.rig) { u.rig.play('Death01', 1, true); if (u.nug) { u.nug.visible = false; u.log.visible = false; } } }
+      if ((fl & 2) && u.swingT == null) { u.swingT = 0; const an = swingAnim(u); if (u.rig && an) u.rig.play(an, 1.15, true); if (u.cre) u.cre.play('attack', 1.2, true); if (u.def.siege) u.mesh.userData.fire = 1; }
+      if (!(fl & 2)) u.swingT = null;
+      if (ex) { const [lv, xp, pts, mana, items, abl, cds] = ex; const ch = lv !== u.level || items.join() !== u.items.join(); u.level = lv; u.xp = xp; u.points = pts; u.mana = mana; u.items = items; u.def.abilities.forEach((k, i) => { u.ab[k] = abl[i]; u.cds[k] = cds[i]; }); if (ch) heroStats(u); u.maxMana = Math.round(u.def.mana + u.def.grow.mana * (u.level - 1)); }
+    }
+    for (let i = units.length - 1; i >= 0; i--) { const u = units[i]; if (!seenU.has(u.id)) { scene.remove(u.mesh); scene.remove(u.ring); units.splice(i, 1); } }
+    s.P.forEach((p, hi) => { const pl = PL(L(hi)); if (!pl) return; [pl.gold, pl.wood, pl.popCap, pl.popUsed, pl.tech] = p; pl.blessed = !!p[5]; pl.alive = !!p[7];
+      pl.fallen = p[6].map(f => { const d = UNITS[f[1]], ab = {}; d.abilities.forEach((k, i) => ab[k] = f[4][i]); return { id: f[0], kind: f[1], def: d, level: f[2], items: f[3], ab }; }); });
+    s.M.forEach((g, i) => { if (mines[i]) { mines[i].gold = g; if (g <= 0 && !mines[i].gone) { mines[i].gone = true; exhaustMine(mines[i]); } } });
+    s.W.forEach((tm, i) => { const tw = towers[i]; if (tw.team !== tm) { tw.team = tm; const own = players.find(p => p.team === tm && !p.neutral); if (own) { tw.flag.material.color.set(own.hex); tw.flag.visible = true; } } });
+    for (const e of s.E) {
+      if (e[0] === 'b') burst(e[1], e[2], e[3], e[4]);
+      else if (e[0] === 'f') { const t = grid.treeAt(e[1], e[2], 4) || world.trees.find(t => Math.hypot(t.x - e[1], t.z - e[2]) < 3 && t.wood > 0); if (t && t.wood > 0) { t.wood = 0; world.fellTree(t); grid.stampTree(t, false); onTreeFell && onTreeFell(t); } }
+      else if (e[0] === 'm') { const [geo, mat] = MIS[e[1]] || MIS.arrow; const m = new THREE.Mesh(geo, mat); m.position.set(e[2], e[3], e[4]); scene.add(m); pmis.push({ m, x0: e[2], y0: e[3], z0: e[4], tid: e[5], t: 0, slow: e[1] === 'rock' ? .7 : 1 }); }
+    }
+    if (s.end && !ended) { ended = true; onEnd && onEnd(s.end === 1); }
+  }
+  function puppetUpdate(dt) {
+    for (let i = units.length - 1; i >= 0; i--) {
+      const u = units[i]; u.anim += dt;
+      if (u.tx != null) { const dx = u.tx - u.x, dz = u.tz - u.z; if (Math.hypot(dx, dz) > 25) { u.x = u.tx; u.z = u.tz; } else { const k = Math.min(1, dt * 7); u.x += dx * k; u.z += dz * k; } let dr = u.trot - u.rot; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); u.rot += dr * Math.min(1, dt * 10); }
+      if (u.dead) { u.deadT += dt; if (u.rig) u.rig.mixer.update(dt); if (u.cre) u.cre.mixer.update(dt); if (u.deadT > 3) u.sink = (u.deadT - 3) * 1.4; placeUnit(u); continue; }
+      if (u.swingT != null) u.swingT += dt;
+      const moving = !!(u.fl & 1);
+      u.mesh.visible = !u.hidden;
+      if (u.nug) { u.nug.visible = !!u.carry && u.carry.type === 'gold' && !u.hidden; u.log.visible = !!u.carry && u.carry.type === 'wood'; }
+      if (u.def.siege) animateCatapult(u.mesh, dt, moving, u.def.speed);
+      else if (u.cre) { if (u.swingT == null || u.swingT > .8) u.cre.play(u.def.flying ? 'fly' : moving ? 'run' : 'idle', moving ? 1.2 : 1); if (u.mesh.visible) u.cre.mixer.update(dt); }
+      else if (u.kind === 'golem') animateGolem(u.mesh, dt, moving, u.swingT != null);
+      else if (u.def.flying) { u.flap = moving ? .8 : (Math.sin(u.anim * .7) > .85 ? .6 : 0); animateHawk(u.mesh, u.anim, u.flap, 0); }
+      else if (u.rig) {
+        const st = u.state;
+        if (u.swingT == null || u.swingT > 1) u.rig.play(moving ? 'Jog_Fwd_Loop' : (st === 'chop' || st === 'building' || st === 'repairing') ? 'Sword_Regular_A' : 'Idle_Loop', moving ? 1.05 : 1);
+        if (u.def.worker && u.tool) u.tool.visible = st === 'chop' || st === 'building' || st === 'repairing' || u.militia > 0 || u.swingT != null;
+        if (u.tool && u.tool.userData.back) { const sh = st === 'attack' || st === 'hold'; u.tool.visible = sh; u.tool.userData.back.visible = !sh; }
+        if (!u.hidden) u.rig.mixer.update(dt);
+      }
+      if (u.bubble) u.bubble.visible = u.invulT > 0;
+      if (u.owner !== 0 && !u.hidden) u.mesh.visible = fow.isVisible(u.x, u.z) && !(u.invisT > 0 && enemy(0, u.owner));
+      placeUnit(u);
+    }
+    for (const b of buildings) {
+      if (b.owner !== 0) { if (!b.seen && fow.isVisible(b.x, b.z)) b.seen = true; const show = b.seen; b.final.visible = show && b.done; b.decor.visible = show && b.done; if (b.stage) b.stage.visible = show; }
+      if (b.smoke) tickSmoke(b.smoke, dt);
+    }
+    for (let i = pmis.length - 1; i >= 0; i--) { const s = pmis[i], t = units.find(u => u.id === s.tid) || buildings.find(b => b.id === s.tid);
+      const tx = t ? t.x : s.x0, tz = t ? t.z : s.z0, ty = (t ? heightAt(tx, tz) : 0) + 2.5, d = Math.hypot(tx - s.x0, tz - s.z0); s.t += dt / Math.max(.15, d / (75 * s.slow));
+      const k = Math.min(1, s.t); s.m.position.set(s.x0 + (tx - s.x0) * k, s.y0 + (ty - s.y0) * k + Math.sin(k * Math.PI) * d * .12, s.z0 + (tz - s.z0) * k); s.m.lookAt(tx, ty, tz);
+      if (k >= 1 || !t) { scene.remove(s.m); pmis.splice(i, 1); } }
+    for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dt; f.m.scale.setScalar(f.r * (.4 + f.t * 1.6)); f.m.material.opacity = Math.max(0, 1 - f.t / .6); if (f.t > .6) { scene.remove(f.m); fx.splice(i, 1); } }
+    for (let i = rubble.length - 1; i >= 0; i--) { const r = rubble[i]; r.t -= dt; if (r.t <= 0) { scene.remove(r.mesh); rubble.splice(i, 1); } }
+    for (const tw of towers) tw.flag.rotation.y = Math.sin(T * 1.3 + tw.x) * .3;
+  }
+  /* host: run a guest's command as its own player (index rp); returns nothing */
+  const OPS = ['smartOrder', 'moveTo', 'stop', 'gather', 'returnCargo', 'place', 'cancel', 'train', 'cancelQueue', 'build', 'repair', 'upgrade', 'research', 'callToArms', 'attack', 'attackMove', 'patrol', 'hold', 'learn', 'cast', 'buy', 'useItem', 'revive'];
+  function runRemote(rp, op, args) {
+    if (!OPS.includes(op)) return;
+    const find = id => units.find(u => u.id === id) || buildings.find(b => b.id === id) || PL(rp).fallen.find(h => h.id === id);
+    const de = a => a == null ? a : Array.isArray(a) ? a.map(de) : typeof a !== 'object' ? a : a.e != null ? find(a.e) : a.mi != null ? mines[a.mi] : a.tr ? (grid.treeAt(a.tr[0], a.tr[1], 4) || grid.nearestTree(a.tr[0], a.tr[1], 8)) : a;
+    let A = args.map(de);
+    const mine = e => e && e.owner === rp;
+    if (Array.isArray(A[0])) { A[0] = A[0].filter(mine); if (!A[0].length) return; }
+    else if (op !== 'place') { if (!mine(A[0])) return; }
+    if (op === 'place') { A[3] = (A[3] || []).filter(mine); A[4] = rp; }
+    if (op === 'revive' && !PL(rp).fallen.includes(A[1])) return;
+    API[op](...A);
+  }
   let onTreeFell = null, onGain = null;
-  return {
+  const API = {
     spawn: spawnUnit, players, P: players[0], units, buildings, mines, hall: players[0].hall, scout, mainMine: players[0].mine,
     update, smartOrder, moveTo, stop, gather, returnCargo, place, cancel, train, cancelQueue, build, repair, upgrade, callToArms,
     attack, attackMove, patrol, hold, enemy, alive, atk, research, tier, hasDone, canHit, _add: addBuilding, NEU, towers, learn, canLearn, cast, buy, useItem, revive, heroCount, hasHero, idleWorkers, status, visionSources, canAfford, findEnemy,
     get time() { return T; }, get ended() { return ended; },
     onHit: fn => hitListeners.push(fn),
-    set onTreeFell(f) { onTreeFell = f; }, set onGain(f) { onGain = f; }
+    set onTreeFell(f) { onTreeFell = f; }, set onGain(f) { onGain = f; },
+    snapshot, applySnap, runRemote, get puppet() { return puppet; }
   };
+  Object.defineProperty(API, 'hall', { get: () => PL(0).hall });
+  Object.defineProperty(API, 'scout', { get: () => scout || PL(0).hall });
+  if (puppet) {
+    const ser = a => a == null ? a : Array.isArray(a) ? a.map(ser) : typeof a !== 'object' ? a : a.type === 'tree' ? { tr: [r1(a.x), r1(a.z)] } : a.type === 'mine' ? { mi: mines.indexOf(a) } : (a.type === 'unit' || a.type === 'building' || a.def) && a.id != null ? { e: a.id } : a;
+    for (const op of OPS) { const local = API[op]; API[op] = (...args) => { send && send({ t: 'cmd', op, a: args.map(ser) });
+      if (op === 'smartOrder') { const tg = args[3]; return tg && tg.owner != null && enemy(0, tg.owner) ? 'attack' : 'move'; }
+      return true; }; }
+  }
+  return API;
 }
