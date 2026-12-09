@@ -163,6 +163,7 @@ export function forestDensity(x, z) {
 export function treeBlocked(x, z) {
   if (waterMask(x, z) > .02) return true;
   if (Math.max(Math.abs(x), Math.abs(z)) > 300) return true;
+  if (Math.hypot(x, z) < ISLAND_R + 8) return true;
   for (const m of MINES) if (Math.hypot(x - m.x, z - m.z) < 17) return true;
   for (const t of TOWERS) if (Math.hypot(x - t.x, z - t.z) < 14) return true;
   return false;

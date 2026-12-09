@@ -204,18 +204,49 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
 
   /* ---------- bridges ---------- */
   progress('กำลังสร้างสะพาน…', 82);
-  const plankMat = std('#8a6a44'), postMat = std('#4a3620');
+  /* old, rotting rope-and-plank bridges: sagging deck, missing and broken planks, leaning posts, mossy wood */
+  const postMat = std('#4a3620');
+  const rotMats = ['#7a6a55', '#6b5c48', '#5a4b3a', '#6a7048', '#827358'].map(c => std(c, { roughness: 1 }));
+  const wetMat = std('#2e261d', { roughness: 1 }), mossMat = std('#56703a', { roughness: 1 });
+  const plankG = new THREE.BoxGeometry(1.25, .22, 1), pileG = new THREE.CylinderGeometry(.35, .45, 1, 6), railG = new THREE.BoxGeometry(1, .26, .26);
   for (const b of BRIDGES) {
     let { x, z } = b;
     if (!b.diag) { if (b.rot === 0) x = riverX(z); else z = riverZ(x); }
-    const W = b.diag ? 7 : 10;
+    const W = b.diag ? 6.5 : 9, L = b.len, half = L / 2;
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = b.rot; scene.add(g);
-    const deck = mk(new THREE.BoxGeometry(b.len, .7, W), plankMat, 0, .55, 0, g);
-    for (let s = -1; s <= 1; s += 2) {
-      mk(new THREE.BoxGeometry(b.len, .35, .35), postMat, 0, 2, s * (W / 2 - .2), g);
-      for (let p = -b.len / 2 + 1; p <= b.len / 2 - 1; p += 5) mk(new THREE.BoxGeometry(.45, 2, .45), postMat, p, 1.1, s * (W / 2 - .2), g);
+    const sag = p => .62 - .38 * (1 - (p / half) ** 2);
+    // stringers under the planks (seen through the gaps)
+    for (const sz of [-1, 1]) { const st = mk(new THREE.BoxGeometry(L, .45, .5), wetMat, 0, .2, sz * (W / 2 - 1.1), g); st.rotation.x = (rand() - .5) * .05; }
+    // pilings standing in the water, some leaning
+    for (let p = -half + 4; p <= half - 4; p += 7 + rand() * 3) for (const sz of [-1, 1]) {
+      const pl = mk(pileG, wetMat, p, -1, sz * (W / 2 - .9), g); pl.scale.y = 3.4; pl.rotation.set((rand() - .5) * .25, 0, (rand() - .5) * .25);
     }
-    for (let p = -b.len / 2 + 1.5; p < b.len / 2; p += 1.6) mk(new THREE.BoxGeometry(.12, .05, W - .4), postMat, p, .92, 0, g).castShadow = false;
+    // deck planks
+    for (let p = -half + .7; p < half - .5; p += 1.38) {
+      const r = rand();
+      if (r < .13 && Math.abs(p) < half - 3) continue;                 // missing plank
+      const pk = mk(plankG, rotMats[Math.floor(rand() * rotMats.length)], p + (rand() - .5) * .2, sag(p) + (rand() - .5) * .08, 0, g);
+      let w = W - rand() * .8; if (r < .25) { w = W * (.35 + rand() * .3); pk.position.z = (rand() < .5 ? -1 : 1) * (W - w) / 2; }  // broken short plank
+      pk.scale.z = w; pk.rotation.set((rand() - .5) * .12, (rand() - .5) * .14, (rand() - .5) * .1);
+      if (rand() < .18) { const m = mk(new THREE.BoxGeometry(.9, .06, 1.2 + rand() * 1.5), mossMat, pk.position.x, pk.position.y + .13, (rand() - .5) * (W - 2), g); m.castShadow = false; }
+    }
+    // railings: posts every ~5, some missing or leaning; rails between them, some gone or hanging
+    for (const sz of [-1, 1]) {
+      let prev = null;
+      for (let p = -half + .8; p <= half - .5; p += 4.6 + rand() * 1.2) {
+        if (rand() < .22 && Math.abs(p) > 2 && Math.abs(p) < half - 2) { prev = null; continue; }
+        const lean = (rand() - .5) * .45, hgt = 1.6 + rand() * .7;
+        const post = mk(new THREE.BoxGeometry(.4, hgt, .4), rotMats[2], p, sag(p) + hgt / 2, sz * (W / 2 - .2), g); post.rotation.set(sz * Math.abs(lean) * .6, 0, lean * .5);
+        const top = { x: p, y: sag(p) + hgt - .15 };
+        if (prev && rand() > .28) {
+          const dx = top.x - prev.x, dy = top.y - prev.y, len = Math.hypot(dx, dy);
+          const rail = mk(railG, rotMats[Math.floor(rand() * 3)], (top.x + prev.x) / 2, (top.y + prev.y) / 2, sz * (W / 2 - .2), g);
+          rail.scale.x = len; rail.rotation.z = Math.atan2(dy, dx);
+          if (rand() < .25) { rail.scale.x = len * .55; rail.position.x = prev.x + len * .27; rail.position.y -= .5; rail.rotation.z -= .5 + rand() * .4; }   // snapped rail hanging down
+        }
+        prev = top;
+      }
+    }
   }
 
   /* ---------- watchtowers on river islets ---------- */
