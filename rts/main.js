@@ -1,20 +1,23 @@
 /* Asni Wars — step 2 round 1: economy. RTS camera, minimap, fog of war, day/night, selection, orders, building. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth } from './layout.js?v=13';
-import { createFow } from './fow.js?v=13';
-import { buildWorld } from './world.js?v=13';
-import { createGrid } from './grid.js?v=13';
-import { loadAssets, ghost as makeGhost } from './assets.js?v=13';
-import { loadPeople } from './people.js?v=13';
-import { createGame } from './game.js?v=13';
-import { BUILDINGS, ABILITIES, UNITS } from './data.js?v=13';
-import { makeOrcBuilding } from './orcbuild.js?v=13';
-import { makeDemonBuilding } from './demonbuild.js?v=13';
-import { makeElfBuilding } from './elfbuild.js?v=13';
-import { loadCreatures } from './creatures.js?v=13';
-import { commands, renderCommands, renderInfo } from './hud.js?v=13';
-import { createBot } from './bot.js?v=13';
+import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth } from './layout.js?v=14';
+import { createFow } from './fow.js?v=14';
+import { buildWorld } from './world.js?v=14';
+import { createGrid } from './grid.js?v=14';
+import { loadAssets, ghost as makeGhost } from './assets.js?v=14';
+import { loadPeople } from './people.js?v=14';
+import { createGame } from './game.js?v=14';
+import { createAudio } from './audio.js?v=14';
+const audio = createAudio();
+addEventListener('pointerdown', () => audio.unlock(), { capture: true }); addEventListener('keydown', () => audio.unlock(), { capture: true });
+import { BUILDINGS, ABILITIES, UNITS } from './data.js?v=14';
+import { makeOrcBuilding } from './orcbuild.js?v=14';
+import { makeDemonBuilding } from './demonbuild.js?v=14';
+import { makeElfBuilding } from './elfbuild.js?v=14';
+import { loadCreatures } from './creatures.js?v=14';
+import { commands, renderCommands, renderInfo } from './hud.js?v=14';
+import { createBot } from './bot.js?v=14';
 
 const $ = s => document.querySelector(s);
 const touchUI = matchMedia('(pointer:coarse)').matches;
@@ -86,7 +89,7 @@ const choice = await new Promise(res => {
     const od = e.target.closest('[data-ond]'); if (od && online && online.role === 'host' && online.partnerRace) { m.hidden = true; res('online:' + od.dataset.ond); return; }
     if (e.target.closest('#onHost') && !online) {
       lobby.hidden = false; msgEl.textContent = 'กำลังสร้างห้อง…';
-      const NET = await import('./net.js?v=13');
+      const NET = await import('./net.js?v=14');
       for (let tries = 0; tries < 3 && !online; tries++) {
         const code = NET.newCode();
         try { const api = await NET.host(code, {
@@ -101,7 +104,7 @@ const choice = await new Promise(res => {
     if (e.target.closest('#lbGo') && !online) {
       const code = $('#lbInput').value.trim().toUpperCase(); if (code.length !== 5) { msgEl.textContent = 'รหัสต้องมี 5 ตัว'; return; }
       msgEl.textContent = 'กำลังเข้าห้อง…';
-      const NET = await import('./net.js?v=13');
+      const NET = await import('./net.js?v=14');
       try { const api = await NET.join(code, { onData: d => { if (d.t === 'go') { m.hidden = true; online.setup = d.setup; res('guest'); } else if (online.onData) online.onData(d); }, onClose: () => { if (online.onClose) online.onClose(); else msgEl.textContent = 'ห้องปิดแล้ว'; } });
         online = { role: 'guest', api }; api.send({ t: 'hi', r: pickV('race') }); $('#lbJoinRow').hidden = true; msgEl.textContent = 'เข้าห้องแล้ว · เลือกเผ่าด้านบนได้ · รอเจ้าของห้องกดเริ่ม…';
       } catch (err) { msgEl.textContent = 'เข้าห้องไม่ได้ (รหัสผิด หรือห้องปิดแล้ว)'; }
@@ -125,9 +128,10 @@ if (online && online.role === 'guest') {
 }
 let lastAlertPos = null;
 const game = createGame(THREE, { scene, grid, world, fow, toast, shadows: !mobile, setup, puppet: !!(online && online.role === 'guest'), send: online && online.role === 'guest' ? m => online.api.send(m) : null,
-  onAlert: (x, z, bld) => { lastAlertPos = { x, z, t: performance.now() }; toast(bld ? 'ฐานของคุณถูกโจมตี! (กด Space เพื่อไปดู)' : 'ทหารของคุณถูกโจมตี! (กด Space เพื่อไปดู)'); },
+  onAlert: (x, z, bld) => { lastAlertPos = { x, z, t: performance.now() }; audio.play('alert'); toast(bld ? 'ฐานของคุณถูกโจมตี! (กด Space เพื่อไปดู)' : 'ทหารของคุณถูกโจมตี! (กด Space เพื่อไปดู)'); },
   onEnd: win => showEnd(win) });
 for (const m of game.mines) grid.stampRect(m.x, m.z, m.size, 2);
+game.onSound = (k, x, z) => audio.play(k, x, z, cam); audio.setBattle(true);
 const bots = game.puppet ? [] : game.players.filter(p => p.ai).map(p => createBot(game, grid, p.id, p.difficulty));
 { const b0 = game.players[0].base; cam.x = b0.x + 10 * Math.sign(b0.x); cam.z = b0.z - 22 * Math.sign(b0.z); placeCamera(); }
 if (online && online.role === 'host') {
@@ -365,7 +369,9 @@ function syncToggles() {
 $('#tbLabels').onclick = ACT.labels; $('#tbFog').onclick = ACT.fog; $('#tbHelp').onclick = ACT.help; $('#tbHome').onclick = ACT.home; $('#tbDrag').onclick = ACT.drag; $('#idle').onclick = ACT.idle;
 
 let cmdSlots = [];
-$('#cmds').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (!b) return; const s = cmdSlots[+b.dataset.i]; if (s && !s.disabled) doAct(s.act); });
+$('#cmds').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (!b) return; const s = cmdSlots[+b.dataset.i]; if (s && !s.disabled) { audio.play('ui'); doAct(s.act); } else audio.play('error'); });
+$('#tbSnd').onclick = () => { const on = audio.toggle(); $('#tbSnd').setAttribute('aria-pressed', on); toast(on ? 'เปิดเสียง' : 'ปิดเสียง'); };
+$('#tbSnd').setAttribute('aria-pressed', audio.on);
 $('#info').addEventListener('click', e => {
   const q = e.target.closest('[data-q]'); if (q && sel[0] && sel[0].owner === 0) { game.cancelQueue(sel[0], +q.dataset.q); hudDirty = true; return; }
   const m = e.target.closest('[data-pick]'); if (m) setSel([sel[+m.dataset.pick]]);
@@ -542,6 +548,7 @@ function frame(now) {
   placeCamera();
   if ((px || pz) && mode && mode.act === 'place' && !touchUI) updateGhost(mouse.x, mouse.y);
 
+  game.view = { x: cam.x, z: cam.z - cam.dist * .15, r: cam.dist * 1.25 + 40 };
   game.update(dt); for (const b of bots) b.update(dt); if (online && online.tick) online.tick(dt);
   if (markT > 0) { markT -= dt; markRing.scale.setScalar(1 + (1 - markT / .7) * 1.2); markRing.material.opacity = Math.max(0, markT / .7); if (markT <= 0) markRing.visible = false; }
 

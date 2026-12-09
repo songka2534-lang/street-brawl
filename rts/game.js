@@ -1,16 +1,16 @@
 /* Asni Wars — game simulation: economy, building, training, and combat for several players.
    Player 0 is you (blue, team 1); bots are other owners (red, team 2). */
-import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut } from './data.js?v=13';
-import { makeOrcBuilding } from './orcbuild.js?v=13';
-import { makeDemonBuilding } from './demonbuild.js?v=13';
-import { makeElfBuilding } from './elfbuild.js?v=13';
-import { makeCreature } from './creatures.js?v=13';
-import { makeCatapult, animateCatapult, makeGolem, animateGolem } from './siege.js?v=13';
-import { model } from './assets.js?v=13';
-import { makePerson } from './people.js?v=13';
-import { makeHawk, animateHawk } from './hawk.js?v=13';
-import { decorate, tickSmoke, BUILDING_FIT } from './decor.js?v=13';
-import { MINES, BASES, RACES, CAMPS, TOWERS, BOSS, heightAt } from './layout.js?v=13';
+import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut } from './data.js?v=14';
+import { makeOrcBuilding } from './orcbuild.js?v=14';
+import { makeDemonBuilding } from './demonbuild.js?v=14';
+import { makeElfBuilding } from './elfbuild.js?v=14';
+import { makeCreature } from './creatures.js?v=14';
+import { makeCatapult, animateCatapult, makeGolem, animateGolem } from './siege.js?v=14';
+import { model } from './assets.js?v=14';
+import { makePerson } from './people.js?v=14';
+import { makeHawk, animateHawk } from './hawk.js?v=14';
+import { decorate, tickSmoke, BUILDING_FIT } from './decor.js?v=14';
+import { MINES, BASES, RACES, CAMPS, TOWERS, BOSS, heightAt } from './layout.js?v=14';
 
 const MINE_SIZE = 14, MINE_TIME = 1.6, CHOP_TIME = 3.2, STAGES = ['neutral/building_scaffolding', 'neutral/building_stage_A', 'neutral/building_stage_B', 'neutral/building_stage_C'];
 const TEAMHEX = { blue: '#4f8fe6', red: '#e0533f' };
@@ -31,7 +31,8 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   const hasDone = (o, k) => buildings.some(b => b.owner === o && b.done && b.kind === k);
   const fx = [];
   const healGeo = new THREE.RingGeometry(.8, 1.3, 20).rotateX(-Math.PI / 2);
-  const EV = [];
+  const EV = []; let onSound = null, VIEW = null;
+  function snd(k, x, z) { onSound && onSound(k, x, z); if (!puppet && x != null) EV.push(['s', k, Math.round(x), Math.round(z)]); }
   function burst(x, z, color, r = 2.5) { if (!puppet) EV.push(['b', Math.round(x), Math.round(z), color, Math.round(r * 10) / 10]); const m = new THREE.Mesh(healGeo, new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false })); m.position.set(x, Math.max(heightAt(x, z), 0) + .4, z); m.renderOrder = 7; scene.add(m); fx.push({ m, t: 0, r }); }
   const orbGeo = new THREE.IcosahedronGeometry(.45, 0), rockGeo = new THREE.DodecahedronGeometry(.7, 0);
   const MIS = { arrow: [arrowGeoF(), new THREE.MeshBasicMaterial({ color: '#3a2a1a' })], orbW: [orbGeo, new THREE.MeshBasicMaterial({ color: '#fff4b0' })], orbP: [orbGeo, new THREE.MeshBasicMaterial({ color: '#c08aff' })], orbB: [orbGeo, new THREE.MeshBasicMaterial({ color: '#8fd8ff' })], hammer: [new THREE.BoxGeometry(.9, .9, 1.4), new THREE.MeshBasicMaterial({ color: '#9ad8ff' })], spear: [new THREE.CylinderGeometry(.08, .08, 3, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#4a3220' })], orbG: [orbGeo, new THREE.MeshBasicMaterial({ color: '#9aff8a' })], rock: [rockGeo, new THREE.MeshStandardMaterial({ color: '#8a8478', flatShading: true })] };
@@ -134,7 +135,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     if (b.stage) { scene.remove(b.stage); b.stage = null; }
     b.final.visible = true; b.decor.visible = true;
     const pl = PL(b.owner); pl.popCap = Math.min(POP_MAX, pl.popCap + (b.def.pop || 0));
-    if (b.owner === 0) toast('สร้างเสร็จ: ' + b.def.name);
+    if (b.owner === 0) { toast('สร้างเสร็จ: ' + b.def.name); onSound && onSound('done'); }
     for (const u of b.builders) if (u.state === 'building') { u.state = 'idle'; }
     b.builders.clear();
   }
@@ -147,6 +148,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     buildings.splice(buildings.indexOf(b), 1);
     b.dead = true;
     if (destroyed) {
+      snd(b.size >= 14 ? 'big' : 'explode', b.x, b.z);
       const r = model(THREE, 'neutral/building_destroyed', b.size * .9); r.position.set(b.x, heightAt(b.x, b.z), b.z); r.visible = b.final.visible || b.seen; scene.add(r); rubble.push({ mesh: r, t: 60 });
     }
     checkEnd();
@@ -388,7 +390,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   function gainXp(h, xp) {
     if (h.level >= 10) return;
     h.xp += xp;
-    while (h.level < 10 && h.xp >= HERO_XP[h.level]) { h.level++; h.points++; heroStats(h); h.hp = Math.min(h.maxHp, h.hp + h.def.grow.hp); burst(h.x, h.z, '#f2c14e', 3); if (h.owner === 0) toast(`${h.def.name} เลเวลอัป! ระดับ ${h.level}`); }
+    while (h.level < 10 && h.xp >= HERO_XP[h.level]) { h.level++; h.points++; heroStats(h); h.hp = Math.min(h.maxHp, h.hp + h.def.grow.hp); burst(h.x, h.z, '#f2c14e', 3); if (h.owner === 0) { toast(`${h.def.name} เลเวลอัป! ระดับ ${h.level}`); onSound && onSound('level'); } }
   }
   function canLearn(h, id) {
     const A = ABILITIES[id], lv = h.ab[id];
@@ -444,6 +446,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       for (let k = 1; k <= 8; k++) setTimeout(() => burst(h.x + Math.cos(ang) * k * 4, h.z + Math.sin(ang) * k * 4, '#d8b070', 1.6), k * 40); }
     else if (M === 'stomp') { const r = v('radius'); for (const e of foes(h.x, h.z, r)) { damage(e, v('dmg'), h); e.stunT = Math.max(e.stunT || 0, v('stun')); } burst(h.x, h.z, '#d8b070', r / 2); }
     else if (M === 'avatar') { h.avatarT = v('dur'); heroStats(h); h.hp = Math.min(h.maxHp, h.hp + 500); burst(h.x, h.z, '#f2c14e', 4); }
+    snd({ holy: 'heal', tranq: 'heal', resurrect: 'heal', shield: 'shield', avatar: 'shield', blizzard: 'magic', nova: 'magic', windwalk: 'magic', wolves: 'magic', farsight: 'magic', bolt: 'zap', coil: 'zap', clap: 'quake', stomp: 'quake', shockwave: 'quake', quake: 'quake', chain: 'thunder', bladestorm: 'slash', meteor: 'fire' }[M] || 'magic', t && t.x != null ? t.x : h.x, t && t.z != null ? t.z : h.z);
     if (h.state === 'cast') { h.state = 'idle'; h.cast = null; }
     return true;
   }
@@ -479,7 +482,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       } else if (z.kind === 'meteor') {
         z.delay -= dt; const k = Math.max(0, z.delay / 1.3);
         z.rock.position.set(z.x + k * 30, heightAt(z.x, z.z) + 2 + k * 60, z.z - k * 20);
-        if (z.delay <= 0) { done = true; burst(z.x, z.z, '#ff8a3a', z.r / 1.6);
+        if (z.delay <= 0) { done = true; burst(z.x, z.z, '#ff8a3a', z.r / 1.6); snd('big', z.x, z.z);
           for (const e of units) if (!e.dead && enemy(z.owner, e.owner) && !e.def.flying && Math.hypot(e.x - z.x, e.z - z.z) < z.r + e.def.radius) { damage(e, z.dmg, z.src); e.stunT = 2; }
           for (const b of buildings) if (enemy(z.owner, b.owner) && Math.hypot(b.x - z.x, b.z - z.z) < z.r + b.size / 2) damage(b, z.dmg, z.src); }
       }
@@ -568,6 +571,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     const [geo, mat] = MIS[a.missile] || MIS.arrow; const m = new THREE.Mesh(geo, mat);
     const sy = (from.type === 'building' ? (from.final.userData.height || 10) * .85 : height) + heightAt(from.x, from.z);
     m.position.set(from.x, sy, from.z); scene.add(m);
+    snd('shot', from.x, from.z);
     EV.push(['m', a.missile || 'arrow', Math.round(from.x * 10) / 10, Math.round(sy * 10) / 10, Math.round(from.z * 10) / 10, target.id]);
     missiles.push({ m, x0: from.x, y0: sy, z0: from.z, target, dmg, src: from, t: 0, owner: from.owner, splash: a.splash || 0, bld: a.bld || 1, slow: a.missile === 'rock' ? .7 : 1, stun: a.stun || 0, chill: a.chill || 0 });
   }
@@ -582,6 +586,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       s.m.visible = fow.isVisible(x, z);
       if (k >= 1) {
         if (alive(t) && !(pas(t, 'evasion') && !s.stun && Math.random() < ABILITIES.evasion.chance[pas(t, 'evasion') - 1])) { damage(t, s.dmg * (t.type === 'building' ? s.bld : 1), s.src); if (s.stun && t.type === 'unit') t.stunT = s.stun; if (s.chill && t.type === 'unit') t.slowT = s.chill; }
+        snd(s.splash || s.slow < 1 ? 'boom' : s.stun ? 'zap' : 'hit', tx, tz);
         if (s.splash) { burst(tx, tz, '#ffb347', s.splash * .7); for (const e of units) if (e !== t && !e.dead && !e.def.flying && enemy(s.owner, e.owner) && Math.hypot(e.x - tx, e.z - tz) < s.splash) damage(e, s.dmg * .5, s.src); for (const b of buildings) if (b !== t && enemy(s.owner, b.owner) && Math.hypot(b.x - tx, b.z - tz) < s.splash + b.size / 2) damage(b, s.dmg * .5 * s.bld, s.src); }
         scene.remove(s.m); missiles.splice(i, 1);
       }
@@ -595,7 +600,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     const a = atk(u), d = edgeDist(u, t);
     if (u.swingT != null) {   // mid-swing: finish it
       u.swingT += dt; face(u, Math.atan2(t.x - u.x, t.z - u.z), dt);
-      if (!u.hitDone && u.swingT >= a.hit) { u.hitDone = true; let dmg = (a.dmg[0] + Math.random() * (a.dmg[1] - a.dmg[0])) * (1 + (u.def.creep ? 0 : PL(u.owner).tech.weapon * .12)) * (PL(u.owner).blessed ? 1.1 : 1) * (1 + (u.dmgAura || 0)); if (pas(u, 'bash') && t.type === 'unit' && Math.random() < ABILITIES.bash.chance[pas(u, 'bash') - 1]) { dmg += ABILITIES.bash.bonus; t.stunT = Math.max(t.stunT || 0, ABILITIES.bash.stun); burst(t.x, t.z, '#e8d8a0', 1.5); } if (pas(u, 'crit') && Math.random() < ABILITIES.crit.chance) { dmg *= ABILITIES.crit.mult[pas(u, 'crit') - 1]; burst(t.x, t.z, '#ff4a3a', 1.6); } if (u.invisT > 0) { dmg += u.wwBonus || 0; u.invisT = 0; burst(t.x, t.z, '#ffffff', 1.6); } if (u.def.siege) u.mesh.userData.fire = 1; if (a.missile) shoot(u, t, dmg, 3.2, a); else if (pas(t, 'evasion') && Math.random() < ABILITIES.evasion.chance[pas(t, 'evasion') - 1]) { /* dodged */ } else if (d <= a.range + 1.2) { damage(t, dmg * (t.type === 'building' && a.bld ? a.bld : 1), u); if (u.lsAura > 0) u.hp = Math.min(u.maxHp, u.hp + dmg * u.lsAura); if (a.splash) { burst(t.x, t.z, '#c9a2ff', a.splash / 2); for (const e of units) if (e !== t && !e.dead && !e.def.flying && enemy(u.owner, e.owner) && Math.hypot(e.x - t.x, e.z - t.z) < a.splash) damage(e, dmg * .6, u); } } }
+      if (!u.hitDone && u.swingT >= a.hit) { u.hitDone = true; let dmg = (a.dmg[0] + Math.random() * (a.dmg[1] - a.dmg[0])) * (1 + (u.def.creep ? 0 : PL(u.owner).tech.weapon * .12)) * (PL(u.owner).blessed ? 1.1 : 1) * (1 + (u.dmgAura || 0)); if (pas(u, 'bash') && t.type === 'unit' && Math.random() < ABILITIES.bash.chance[pas(u, 'bash') - 1]) { dmg += ABILITIES.bash.bonus; t.stunT = Math.max(t.stunT || 0, ABILITIES.bash.stun); burst(t.x, t.z, '#e8d8a0', 1.5); } if (pas(u, 'crit') && Math.random() < ABILITIES.crit.chance) { dmg *= ABILITIES.crit.mult[pas(u, 'crit') - 1]; burst(t.x, t.z, '#ff4a3a', 1.6); } if (u.invisT > 0) { dmg += u.wwBonus || 0; u.invisT = 0; burst(t.x, t.z, '#ffffff', 1.6); } if (u.def.siege) u.mesh.userData.fire = 1; if (a.missile) shoot(u, t, dmg, 3.2, a); else if (pas(t, 'evasion') && Math.random() < ABILITIES.evasion.chance[pas(t, 'evasion') - 1]) { /* dodged */ } else if (d <= a.range + 1.2) { damage(t, dmg * (t.type === 'building' && a.bld ? a.bld : 1), u); if (u.lsAura > 0) u.hp = Math.min(u.maxHp, u.hp + dmg * u.lsAura); snd(dmg > 28 ? 'heavy' : u.def.worker ? 'hit' : 'slash', t.x, t.z); if (a.splash) { burst(t.x, t.z, '#c9a2ff', a.splash / 2); for (const e of units) if (e !== t && !e.dead && !e.def.flying && enemy(u.owner, e.owner) && Math.hypot(e.x - t.x, e.z - t.z) < a.splash) damage(e, dmg * .6, u); } } }
       if (u.swingT >= Math.min(a.cd * .9, .9)) u.swingT = null;
       return true;
     }
@@ -741,6 +746,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
           const t = u.res; u.timer -= dt;
           if (t.wood <= 0) { if (u.carry && u.carry.amt > 0) returnCargo(u); else gather(u, t); break; }
           if (u.timer <= 0) {
+            snd('chop', u.x, u.z);
             const amt = Math.min(CARRY + PL(u.owner).tech.lumber * 2, t.wood); t.wood -= amt; u.carry = { type: 'wood', amt };
             if (t.wood <= 0) { world.fellTree(t); grid.stampTree(t, false); onTreeFell && onTreeFell(t); EV.push(['f', Math.round(t.x * 10) / 10, Math.round(t.z * 10) / 10]); }
             returnCargo(u);
@@ -751,7 +757,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
           const s = step(u, dt);
           if (!u.drop || !buildings.includes(u.drop)) { returnCargo(u); break; }
           if (s === 'arrived') {
-            if (u.carry) { PL(u.owner)[u.carry.type] += u.carry.amt; if (u.owner === 0) onGain && onGain(u.carry.type, u.carry.amt, u.x, u.z); u.carry = null; }
+            if (u.carry) { PL(u.owner)[u.carry.type] += u.carry.amt; if (u.owner === 0) { onGain && onGain(u.carry.type, u.carry.amt, u.x, u.z); if (u.carry.type === 'gold') onSound && onSound('coin', u.x, u.z); } u.carry = null; }
             if (u.res) gather(u, u.res); else u.state = 'idle';
           } else if (s === 'stuck') u.state = 'idle';
           break;
@@ -792,7 +798,8 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
         if (!u.hidden && u.mesh.visible) u.rig.mixer.update(dt); else if (!u.hidden) u.rig.mixer.update(0);
       }
       // enemies are only drawn where you can see them
-      if (u.owner !== 0 && !u.hidden) u.mesh.visible = fow.isVisible(u.x, u.z);
+      if (u.owner !== 0 && !u.hidden) u.mesh.visible = fow.isVisible(u.x, u.z) && !(u.invisT > 0 && enemy(0, u.owner));
+      if (VIEW && (Math.abs(u.x - VIEW.x) > VIEW.r || Math.abs(u.z - VIEW.z) > VIEW.r * .8)) u.mesh.visible = false; else if (u.owner === 0 && !u.hidden && !u.mesh.visible) u.mesh.visible = true;
     }
     separate(dt);
     for (const u of units) if (!u.dead) placeUnit(u);
@@ -954,6 +961,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     s.W.forEach((tm, i) => { const tw = towers[i]; if (tw.team !== tm) { tw.team = tm; const own = players.find(p => p.team === tm && !p.neutral); if (own) { tw.flag.material.color.set(own.hex); tw.flag.visible = true; } } });
     for (const e of s.E) {
       if (e[0] === 'b') burst(e[1], e[2], e[3], e[4]);
+      else if (e[0] === 's') onSound && onSound(e[1], e[2], e[3]);
       else if (e[0] === 'f') { const t = grid.treeAt(e[1], e[2], 4) || world.trees.find(t => Math.hypot(t.x - e[1], t.z - e[2]) < 3 && t.wood > 0); if (t && t.wood > 0) { t.wood = 0; world.fellTree(t); grid.stampTree(t, false); onTreeFell && onTreeFell(t); } }
       else if (e[0] === 'm') { const [geo, mat] = MIS[e[1]] || MIS.arrow; const m = new THREE.Mesh(geo, mat); m.position.set(e[2], e[3], e[4]); scene.add(m); pmis.push({ m, x0: e[2], y0: e[3], z0: e[4], tid: e[5], t: 0, slow: e[1] === 'rock' ? .7 : 1 }); }
     }
@@ -981,6 +989,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       }
       if (u.bubble) u.bubble.visible = u.invulT > 0;
       if (u.owner !== 0 && !u.hidden) u.mesh.visible = fow.isVisible(u.x, u.z) && !(u.invisT > 0 && enemy(0, u.owner));
+      if (VIEW && (Math.abs(u.x - VIEW.x) > VIEW.r || Math.abs(u.z - VIEW.z) > VIEW.r * .8)) u.mesh.visible = false;
       placeUnit(u);
     }
     for (const b of buildings) {
@@ -1016,7 +1025,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     attack, attackMove, patrol, hold, enemy, alive, atk, research, tier, hasDone, canHit, _add: addBuilding, NEU, towers, learn, canLearn, cast, buy, useItem, revive, heroCount, hasHero, idleWorkers, status, visionSources, canAfford, findEnemy,
     get time() { return T; }, get ended() { return ended; },
     onHit: fn => hitListeners.push(fn),
-    set onTreeFell(f) { onTreeFell = f; }, set onGain(f) { onGain = f; },
+    set onTreeFell(f) { onTreeFell = f; }, set onGain(f) { onGain = f; }, set onSound(f) { onSound = f; }, set view(v) { VIEW = v; },
     snapshot, applySnap, runRemote, get puppet() { return puppet; }
   };
   Object.defineProperty(API, 'hall', { get: () => PL(0).hall });
