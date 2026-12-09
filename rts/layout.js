@@ -107,15 +107,31 @@ export function pathDist(x, z) {
   const fx = clamp((x + 340) / FS, 0, FG - 1.001), fz = clamp((z + 340) / FS, 0, FG - 1.001), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * FG + i;
   return (PD[k] * (1 - u) + PD[k + 1] * u) * (1 - v) + (PD[k + FG] * (1 - u) + PD[k + FG + 1] * u) * v;
 }
-/* corridor half-width wobbles so paths look natural */
-export const pathHalf = (x, z) => 8.5 + 4 * noise(x * .03 + 17, z * .03 - 4);
+/* corridors wander: sample the path field through a noise warp, held still near bridges so paths still meet them */
+const BRIDGE_PTS = [[0, -228], [0, 228], [-228, 0], [228, 0], [39, 39], [-39, 39], [39, -39], [-39, -39]];
+export const pathHalf = (x, z) => 6.5 + 8 * noise(x * .022 + 17, z * .022 - 4);
+export function pathOpen(x, z) {
+  let bd = 1e9; for (const [bx, bz] of BRIDGE_PTS) { const d = Math.hypot(x - bx, z - bz); if (d < bd) bd = d; }
+  const A = 30 * smooth(18, 60, bd);
+  const wx = x + A * (fbm(x * .011 + 3, z * .011 + 8, 2) - .5), wz = z + A * (fbm(x * .011 - 6, z * .011 + 1, 2) - .5);
+  return pathDist(wx, wz) - pathHalf(x, z);
+}
+/* clearing edge is a wobbly blob, not a circle */
+function blob(c, x, z) {
+  const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz) || 1e-6, ca = dx / d, sa = dz / d;
+  const k = .72 + .62 * fbm(ca * 1.6 + c.x * .37, sa * 1.6 + c.z * .37, 3);
+  return d / k;
+}
 /* 0 in the open, 1 deep in the woods */
 export function openness(x, z) {
-  let o = smooth(0, 4, pathDist(x, z) - pathHalf(x, z));
-  for (const c of CLEARINGS) { const d = Math.hypot(x - c.x, z - c.z); if (d < c.r + 5) o = Math.min(o, smooth(c.r, c.r + 5, d)); }
+  let o = smooth(0, 5, pathOpen(x, z));
+  for (const c of CLEARINGS) { const d = blob(c, x, z); if (d < c.r + 8) o = Math.min(o, smooth(c.r, c.r + 8, d)); }
   const r = Math.hypot(x, z); if (r < ISLAND_R + 24) o = Math.min(o, smooth(ISLAND_R + 16, ISLAND_R + 24, r));
   return o;
 }
+/* inner part of a base clearing kept free of trees for buildings */
+export const baseCore = (x, z) => BASES.some(b => Math.hypot(x - b.x, z - b.z) < 42);
+
 
 /* mountain rim outside the playable square */
 export const rimMask = (x, z) => smooth(282, 318, Math.max(Math.abs(x), Math.abs(z)));
@@ -124,7 +140,7 @@ export function heightAt(x, z) {
   let h = Math.max(-.2, (fbm(x * .018 + 11, z * .018 + 5, 3) - .5) * 1.8 + .15);
   const m = rimMask(x, z);
   if (m > 0) h += m * (9 + 26 * fbm(x * .03 + 7, z * .03 + 3, 3));
-  for (const b of BASES) { const d = Math.hypot(x - b.x, z - b.z); if (d < 72) h = lerp(h, .35, smooth(72, BASE_R, d)); }
+  for (const b of BASES) { const d = Math.hypot(x - b.x, z - b.z); if (d < 80) h = lerp(h, .35, smooth(62 + 18 * noise(x * .05, z * .05), 44, d)); }
   const r = Math.hypot(x, z);
   if (r < ISLAND_R + 4) h = lerp(h, .9, smooth(ISLAND_R + 4, ISLAND_R - 4, r));
   const w = waterMask(x, z);
@@ -132,11 +148,14 @@ export function heightAt(x, z) {
   return h;
 }
 
-/* 0..1 how much forest grows here: almost everywhere, except corridors, clearings and water */
+/* 0..1 how much forest grows here: ragged forest edges, glades inside the woods, odd trees in the open */
 export function forestDensity(x, z) {
-  let d = .96 * openness(x, z);
-  const g = fbm(x * .02 + 40, z * .02 - 20, 3); // a few small glades inside the woods
-  if (g > .74) d *= 1 - smooth(.74, .8, g) * .7;
+  const o = openness(x, z);
+  const jit = (fbm(x * .09 + 9, z * .09 - 3, 2) - .5) * 1.5 + (noise(x * .35, z * .35) - .5) * .35;
+  let d = smooth(.3, .7, o + jit) * .97;
+  const g = fbm(x * .018 + 40, z * .018 - 20, 3);
+  if (g > .66) d *= 1 - smooth(.66, .76, g) * .8;
+  if (d < .04 && !baseCore(x, z)) d = .035;   // a lone tree now and then
   return d;
 }
 

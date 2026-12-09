@@ -2,7 +2,7 @@
    gold mines, creep camps, bridges, watchtowers, boss island and the 4 base sites. */
 import {
   WORLD, WHALF, RACES, BASES, BASE_R, MINES, CAMPS, BRIDGES, TOWERS, ISLAND_R, BOSS,
-  heightAt, waterMask, pathDist, pathHalf, rimMask, forestDensity, treeBlocked, riverX, riverZ,
+  heightAt, waterMask, pathOpen, rimMask, forestDensity, treeBlocked, riverX, riverZ,
   smooth, lerp, fbm, noise, rng
 } from './layout.js';
 
@@ -24,6 +24,13 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
   await tick();
 
   /* ---------- painted ground texture ---------- */
+  // slow fields sampled on a coarse grid once, then read per pixel
+  const grid = (fn, N = 512) => { const a = new Float32Array(N * N), S = WORLD / (N - 1);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) a[j * N + i] = fn(-WHALF + i * S, -WHALF + j * S);
+    return (x, z) => { const fx = Math.min(N - 1.001, Math.max(0, (x + WHALF) / S)), fz = Math.min(N - 1.001, Math.max(0, (z + WHALF) / S)), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = j * N + i;
+      return (a[k] * (1 - u) + a[k + 1] * u) * (1 - v) + (a[k + N] * (1 - u) + a[k + N + 1] * u) * v; }; };
+  const fdAt = grid(forestDensity), poAt = grid(pathOpen), wAt = grid(waterMask), rimAt = grid(rimMask, 256);
+  await tick();
   const TEX = mobile ? 1024 : 2048;
   const gc = document.createElement('canvas'); gc.width = gc.height = TEX;
   const gx = gc.getContext('2d'), img = gx.createImageData(TEX, TEX), px = img.data;
@@ -51,31 +58,29 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
         if (wDemon > .2) { const c = Math.abs(fbm(x * .07 + 3, z * .07 + 9, 2) - .5); if (c < .014 * wDemon) { r = 196; g = 74; b = 34; } }
         if (n2 > .955) { if (wElf > .3) { r = 214; g = 168; b = 236; } else if (wHum > .3) { r = 236; g = 214; b = 96; } }
         // forest floor
-        const fd = forestDensity(x, z);
+        const fd = fdAt(x, z);
         if (fd > .2) { const t = smooth(.2, .85, fd); r *= 1 - t * .58; g *= 1 - t * .42; b *= 1 - t * .6; }
         // corridors: slightly worn, lighter grass (no road)
-        const pd = pathDist(x, z) - pathHalf(x, z) * .45;
-        if (pd < 0) { const t = smooth(0, -6, pd) * .18 * (.6 + .8 * n1); r = lerp(r, 150, t); g = lerp(g, 160, t); b = lerp(b, 96, t); }
-        // base plazas
+        const pd = poAt(x, z);
+        if (pd < 0) { const t = smooth(0, -8, pd) * .14 * (.4 + 1.2 * n1); r = lerp(r, 150, t); g = lerp(g, 160, t); b = lerp(b, 96, t); }
+        // base clearings: just trampled grass with bare-earth patches
         for (const T of tints) {
-          const d = Math.hypot(x - T.b.x, z - T.b.z); if (d > BASE_R + 3) continue;
-          const t = smooth(BASE_R + 3, BASE_R - 1, d);
-          const fx = ((x % 6) + 6) % 6, fz = ((z % 6) + 6) % 6;
-          let q = (fx < .35 || fz < .35) ? .8 : .95 + .1 * n2;
-          if (d > BASE_R - 4) q *= .78;
-          r = lerp(r, T.p[0] * q, t); g = lerp(g, T.p[1] * q, t); b = lerp(b, T.p[2] * q, t);
+          const d = Math.hypot(x - T.b.x, z - T.b.z); if (d > 60) continue;
+          const t = smooth(60, 20, d) * smooth(.52, .7, fbm(x * .05 + 2, z * .05 + 7, 3)) * .75;
+          r = lerp(r, 128 * (.9 + .2 * n2), t); g = lerp(g, 108 * (.9 + .2 * n2), t); b = lerp(b, 74 * (.9 + .2 * n2), t);
         }
         // mines & camps
-        for (const m of MINES) { const d = Math.hypot(x - m.x, z - m.z); if (d < 16) { const t = smooth(16, 10, d); r = lerp(r, 120, t); g = lerp(g, 104, t); b = lerp(b, 84, t); } }
-        for (const c of CAMPS) { const d = Math.hypot(x - c.x, z - c.z); if (d < 12) { const t = smooth(12, 8, d); r = lerp(r, 112, t); g = lerp(g, 96, t); b = lerp(b, 72, t); } }
+        const wob = .7 + .6 * fbm(x * .12 + 4, z * .12 - 2, 2);
+        for (const m of MINES) { const d = Math.hypot(x - m.x, z - m.z) / wob; if (d < 16) { const t = smooth(16, 9, d); r = lerp(r, 120, t); g = lerp(g, 104, t); b = lerp(b, 84, t); } }
+        for (const c of CAMPS) { const d = Math.hypot(x - c.x, z - c.z) / wob; if (d < 12) { const t = smooth(12, 7, d); r = lerp(r, 112, t); g = lerp(g, 96, t); b = lerp(b, 72, t); } }
         // boss island stone circle
         const rr = Math.hypot(x, z);
         if (rr < ISLAND_R + 1) { const t = smooth(ISLAND_R + 1, ISLAND_R - 3, rr), q = (((rr % 7) + 7) % 7 < .5) ? .72 : .92 + .12 * n2; r = lerp(r, 128 * q, t); g = lerp(g, 122 * q, t); b = lerp(b, 112 * q, t); }
         // river banks and bed
-        const w = waterMask(x, z);
+        const w = wAt(x, z);
         if (w > 0) { const s = smooth(0, .3, w) * (1 - smooth(.55, .85, w)); r = lerp(r, 204, s); g = lerp(g, 188, s); b = lerp(b, 138, s); const bed = smooth(.5, .9, w); r = lerp(r, 62, bed); g = lerp(g, 92, bed); b = lerp(b, 84, bed); }
         // mountain rim
-        const m = rimMask(x, z);
+        const m = rimAt(x, z);
         if (m > .1) { const t = smooth(.1, .45, m), q = .78 + .4 * n1; r = lerp(r, 124 * q, t); g = lerp(g, 118 * q, t); b = lerp(b, 104 * q, t); }
         const k = (j * TEX + i) * 4;
         px[k] = r; px[k + 1] = g; px[k + 2] = b; px[k + 3] = 255;
@@ -121,17 +126,17 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
   };
   const ROUND = { neutral: .35, human: .5, demon: .1, elf: .7, orc: .45 };
   const trees = [];
-  const STEP = mobile ? 7 : 5.6;
-  for (let z = -300; z <= 300; z += STEP) for (let x = -300; x <= 300; x += STEP) {
-    const tx = x + (rand() - .5) * STEP * .9, tz = z + (rand() - .5) * STEP * .9;
-    const d = forestDensity(tx, tz); if (d < .05) continue;
-    if (rand() > d) continue;
+  const STEP = mobile ? 7 : 5.6, TRIES = Math.round(600 * 600 / (STEP * STEP) * 1.35);
+  for (let n = 0; n < TRIES; n++) {
+    const tx = (rand() - .5) * 600, tz = (rand() - .5) * 600;   // fully random spots: natural clumps and gaps
+    const d = forestDensity(tx, tz); if (d < .02) continue;
+    if (rand() > d * .78) continue;
     if (treeBlocked(tx, tz)) continue;
     let best = 'neutral', bw = .35;
     for (const b of BASES) { const w = smooth(210, 80, Math.hypot(tx - b.x, tz - b.z)); if (w > bw) { bw = w; best = b.race; } }
     if (best !== 'neutral' && rand() > bw + .25) best = 'neutral';
-    const pal = PAL[best];
-    trees.push({ x: tx, z: tz, s: (mobile ? 1.05 : .9) + rand() * .55, ry: rand() * 6.28, round: rand() < ROUND[best], col: pal[Math.floor(rand() * pal.length)], dead: best === 'demon' });
+    const pal = PAL[best], big = rand();
+    trees.push({ x: tx, z: tz, s: (mobile ? .95 : .8) + big * big * .9, ry: rand() * 6.28, round: rand() < ROUND[best], col: pal[Math.floor(rand() * pal.length)], dead: best === 'demon' });
   }
   const trunkG = new THREE.CylinderGeometry(.28, .44, 2.4, 5).translate(0, 1.2, 0);
   const coneG = mergeGeometries([new THREE.ConeGeometry(2.1, 3.6, 7).translate(0, 3.3, 0), new THREE.ConeGeometry(1.5, 2.8, 7).translate(0, 5.1, 0)]);
@@ -158,7 +163,7 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
     const x = (rand() - .5) * 640, z = (rand() - .5) * 640;
     const edge = Math.max(Math.abs(x), Math.abs(z));
     if (edge < 270 && rand() < .7) continue;
-    if (edge < 300 && (pathDist(x, z) < 14 || BASES.some(b => Math.hypot(x - b.x, z - b.z) < BASE_R + 6) || MINES.some(m => Math.hypot(x - m.x, z - m.z) < 16) || Math.hypot(x, z) < ISLAND_R + 12)) continue;
+    if (edge < 300 && (pathOpen(x, z) < 2 || BASES.some(b => Math.hypot(x - b.x, z - b.z) < 44) || MINES.some(m => Math.hypot(x - m.x, z - m.z) < 16) || Math.hypot(x, z) < ISLAND_R + 12)) continue;
     if (waterMask(x, z) > .3) continue;
     rocks.push({ x, z });
   }
@@ -238,7 +243,7 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
   crystal.position.y = 7; crystal.scale.set(1, 1.7, 1); scene.add(crystal);
   anim.push(t => { crystal.rotation.y = t * .6; crystal.position.y = 7 + Math.sin(t * 1.4) * .6; runeMat.opacity = .35 + Math.sin(t * 2) * .2; });
 
-  /* ---------- base sites: plaza markers, banner, braziers ---------- */
+  /* ---------- base sites: just a banner marking where you start ---------- */
   const flags = [];
   for (const b of BASES) {
     const R = RACES[b.race], col = new THREE.Color(R.color);
@@ -247,14 +252,6 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
     const fg = new THREE.PlaneGeometry(7, 4.2, 10, 4).translate(3.5, 0, 0);
     const flag = new THREE.Mesh(fg, fow.patch(new THREE.MeshStandardMaterial({ color: col, side: THREE.DoubleSide, roughness: .7 })));
     flag.position.y = 13.4; flag.castShadow = true; g.add(flag); flags.push({ flag, base: fg.attributes.position.array.slice(), ph: b.x * .1 });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(15, 16.4, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .5 }));
-    ring.position.y = .12; g.add(ring);
-    const glow = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.2 });
-    for (let k = 0; k < 4; k++) {
-      const a = k / 4 * 6.28 + .785, x = Math.cos(a) * 38, z = Math.sin(a) * 38;
-      mk(new THREE.CylinderGeometry(.6, .9, 3.4, 6), towerStone, x, 1.7, z, g);
-      const s = new THREE.Mesh(new THREE.IcosahedronGeometry(.9, 0), glow); s.position.set(x, 4, z); g.add(s);
-    }
   }
   anim.push(t => {
     for (const f of flags) {
