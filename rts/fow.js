@@ -15,19 +15,20 @@ export function createFow(THREE) {
   let on = true;
 
   /* make a built-in three.js material darken by the fog grid */
-  function patch(mat) {
-    mat.onBeforeCompile = sh => {
-      sh.uniforms.uFow = U.uFow; sh.uniforms.uFowOn = U.uFowOn;
-      sh.vertexShader = 'varying vec3 vFowW;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+  function inject(sh) {
+    sh.uniforms.uFow = U.uFow; sh.uniforms.uFowOn = U.uFowOn;
+    sh.vertexShader = 'varying vec3 vFowW;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
   vec4 fowP = vec4(transformed, 1.0);
   #ifdef USE_INSTANCING
     fowP = instanceMatrix * fowP;
   #endif
   vFowW = (modelMatrix * fowP).xyz;`);
-      sh.fragmentShader = 'varying vec3 vFowW;\nuniform sampler2D uFow;\nuniform float uFowOn;\n' + sh.fragmentShader.replace('#include <tonemapping_fragment>',
-        `gl_FragColor.rgb *= mix(1.0, texture2D(uFow, (vFowW.xz + 300.0) / 600.0).r, uFowOn);
+    sh.fragmentShader = 'varying vec3 vFowW;\nuniform sampler2D uFow;\nuniform float uFowOn;\n' + sh.fragmentShader.replace('#include <tonemapping_fragment>',
+      `gl_FragColor.rgb *= mix(1.0, texture2D(uFow, (vFowW.xz + 300.0) / 600.0).r, uFowOn);
   #include <tonemapping_fragment>`);
-    };
+  }
+  function patch(mat) {
+    mat.onBeforeCompile = inject;
     mat.customProgramCacheKey = () => 'fow1';
     return mat;
   }
@@ -70,5 +71,5 @@ export function createFow(THREE) {
   }
 
   function setOn(v) { on = v; U.uFowOn.value = v ? 1 : 0; }
-  return { uniforms: U, patch, update, isExplored, isVisible, drawMinimap, setOn, get on() { return on; } };
+  return { uniforms: U, inject, patch, update, isExplored, isVisible, drawMinimap, setOn, get on() { return on; } };
 }

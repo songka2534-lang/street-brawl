@@ -1,14 +1,15 @@
 /* Asni Wars — step 2 round 1: economy. RTS camera, minimap, fog of war, day/night, selection, orders, building. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth } from './layout.js?v=5';
-import { createFow } from './fow.js?v=5';
-import { buildWorld } from './world.js?v=5';
-import { createGrid } from './grid.js?v=5';
-import { loadAssets, ghost as makeGhost } from './assets.js?v=5';
-import { createGame } from './game.js?v=5';
-import { BUILDINGS } from './data.js?v=5';
-import { commands, renderCommands, renderInfo } from './hud.js?v=5';
+import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth } from './layout.js?v=6';
+import { createFow } from './fow.js?v=6';
+import { buildWorld } from './world.js?v=6';
+import { createGrid } from './grid.js?v=6';
+import { loadAssets, ghost as makeGhost } from './assets.js?v=6';
+import { loadPeople } from './people.js?v=6';
+import { createGame } from './game.js?v=6';
+import { BUILDINGS } from './data.js?v=6';
+import { commands, renderCommands, renderInfo } from './hud.js?v=6';
 
 const $ = s => document.querySelector(s);
 const touchUI = matchMedia('(pointer:coarse)').matches;
@@ -59,9 +60,12 @@ await progress('กำลังคำนวณทางเดิน…', 95);
 const grid = createGrid({ waterMask, bridges: world.bridges, trees: world.trees, mines: [] });
 await progress('กำลังโหลดโมเดลอาคาร…', 96);
 const T = 'blue', MODELS = ['barracks', 'castle', 'home_A', 'home_B', 'archeryrange', 'lumbermill', 'blacksmith', 'tower_base', 'tower_A', 'tower_B', 'tower_catapult', 'well', 'market', 'church', 'tavern', 'mine'].map(n => `${T}/building_${n}_${T}`)
-  .concat(['neutral/building_scaffolding', 'neutral/building_stage_A', 'neutral/building_stage_B', 'neutral/building_stage_C', 'neutral/building_destroyed']);
-await loadAssets(THREE, fow, MODELS, p => progress('กำลังโหลดโมเดลอาคาร…', 96 + p * 3));
-const game = createGame(THREE, { scene, grid, world, fow, mergeGeometries, toast, team: T });
+  .concat(['neutral/building_scaffolding', 'neutral/building_stage_A', 'neutral/building_stage_B', 'neutral/building_stage_C', 'neutral/building_destroyed'])
+  .concat(['barrel', 'flag_blue', 'flag_red', 'wheelbarrow', 'resource_lumber', 'resource_stone', 'crate_A_big', 'crate_A_small', 'crate_B_big', 'crate_long_A', 'crate_open', 'sack', 'pallet', 'bucket_water', 'bucket_arrows', 'ladder', 'weaponrack', 'target'].map(n => 'props/' + n));
+await loadAssets(THREE, fow, MODELS, p => progress('กำลังโหลดโมเดลอาคาร…', 96 + p * 2));
+await progress('กำลังโหลดตัวละคร…', 98);
+await loadPeople(THREE);
+const game = createGame(THREE, { scene, grid, world, fow, mergeGeometries, toast, team: T, shadows: !mobile });
 for (const m of game.mines) grid.stampRect(m.x, m.z, m.size, 2);
 
 /* ---------- selection state ---------- */

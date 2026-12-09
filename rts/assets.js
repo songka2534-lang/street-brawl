@@ -34,6 +34,14 @@ export function model(THREE, path, size) {
   return g;
 }
 
+/* clone at a fixed scale (props), sitting on y = 0, centred */
+export function scaled(THREE, path, s) {
+  const c = cache.get(path); if (!c) throw new Error('model not loaded: ' + path);
+  const ctr = c.box.getCenter(new THREE.Vector3());
+  const inner = c.root.clone(true); inner.position.set(-ctr.x * s, -c.box.min.y * s, -ctr.z * s); inner.scale.setScalar(s);
+  const g = new THREE.Group(); g.add(inner); return g;
+}
+
 /* a see-through copy for placement previews */
 export function ghost(THREE, path, size) {
   const g = model(THREE, path, size);

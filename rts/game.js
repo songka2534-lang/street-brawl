@@ -1,12 +1,15 @@
 /* Asni Wars — game simulation (step 2, round 1): peasants gather gold and wood, build, the town hall trains.
    One human player (owner 0). Combat and bots come in later rounds. */
-import { BUILDINGS, UNITS, START, CARRY, POP_MAX } from './data.js?v=5';
-import { model } from './assets.js?v=5';
-import { MINES, BASES, PLAYER_RACE, RACES, heightAt } from './layout.js?v=5';
+import { BUILDINGS, UNITS, START, CARRY, POP_MAX } from './data.js?v=6';
+import { model } from './assets.js?v=6';
+import { makePeasant } from './people.js?v=6';
+import { makeHawk, animateHawk } from './hawk.js?v=6';
+import { decorate, tickSmoke, BUILDING_FIT } from './decor.js?v=6';
+import { MINES, BASES, PLAYER_RACE, RACES, heightAt } from './layout.js?v=6';
 
 const MINE_SIZE = 14, MINE_TIME = 1.6, CHOP_TIME = 3.2, STAGES = ['neutral/building_scaffolding', 'neutral/building_stage_A', 'neutral/building_stage_B', 'neutral/building_stage_C'];
 
-export function createGame(THREE, { scene, grid, world, fow, mergeGeometries, toast, team = 'blue' }) {
+export function createGame(THREE, { scene, grid, world, fow, mergeGeometries, toast, team = 'blue', shadows = true }) {
   const P = { gold: START.gold, wood: START.wood, popCap: 0, popUsed: 0 };
   const units = [], buildings = [], mines = [];
   let nextId = 1;
@@ -54,32 +57,18 @@ export function createGame(THREE, { scene, grid, world, fow, mergeGeometries, to
     const def = UNITS[kind];
     const u = { id: nextId++, type: 'unit', kind, def, owner, x, z, rot: 0, hp: def.hp, maxHp: def.hp, path: [], state: 'idle', carry: null, timer: 0, hidden: false, sel: false, anim: Math.random() * 6 };
     if (kind === 'peasant') {
-      const g = new THREE.Group(); const body = new THREE.Mesh(peasantGeo, unitMat); body.castShadow = true; g.add(body); u.body = body;
-      const nug = new THREE.Mesh(nuggetGeo, goldMat); nug.position.set(0, 3.6, 0); nug.visible = false; g.add(nug); u.nug = nug;
-      const log = new THREE.Mesh(logGeo, woodMat); log.position.set(0, 2.1, -.7); log.visible = false; g.add(log); u.log = log;
-      const tool = new THREE.Mesh(toolGeo, toolMat); tool.position.set(.85, 1.3, .2); tool.visible = false; g.add(tool); u.tool = tool;
-      g.scale.setScalar(1.45); u.mesh = g;
-    } else u.mesh = scoutMesh();
+      const p = makePeasant(THREE, { team: teamCol, inject: fow.inject, shadows });
+      u.mesh = p.root; u.rig = p; u.tool = p.tool; u.nug = p.gold; u.log = p.log;
+    } else { u.mesh = makeHawk(THREE, m => fow.patch(m)); u.mesh.scale.setScalar(.95); u.bank = 0; }
     u.ring = makeRing(def.radius * (def.flying ? 1.7 : 2)); scene.add(u.ring);
     scene.add(u.mesh);
     P.popUsed += def.pop || 0;
     units.push(u); placeUnit(u);
     return u;
   }
-  function scoutMesh() {
-    const g = new THREE.Group(), white = fow.patch(new THREE.MeshStandardMaterial({ color: '#e9eef7', flatShading: true })), blue = fow.patch(new THREE.MeshStandardMaterial({ color: teamCol, flatShading: true }));
-    const body = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), white); body.scale.set(1, .8, 2.2); g.add(body);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(.75, 8, 6), white); head.position.set(0, .4, 2); g.add(head);
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(.3, .8, 5), goldMat); beak.rotation.x = Math.PI / 2; beak.position.set(0, .3, 2.9); g.add(beak);
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(1.4, .15, 1.4), blue); tail.position.set(0, 0, -2.4); g.add(tail);
-    for (const s of [-1, 1]) { const p = new THREE.Group(); p.position.set(s * .8, .2, 0); const w = new THREE.Mesh(new THREE.BoxGeometry(3.6, .14, 1.5), blue); w.position.x = s * 1.8; p.add(w); g.add(p); g.userData[s < 0 ? 'wl' : 'wr'] = p; }
-    g.traverse(o => { o.castShadow = true; }); g.scale.setScalar(1.5);
-    return g;
-  }
   function placeUnit(u) {
     const gy = Math.max(heightAt(u.x, u.z), 0);
-    const bob = u.state === 'move' || u.state === 'toRes' || u.state === 'toDrop' || u.state === 'toBuild' ? Math.abs(Math.sin(u.anim * 9)) * .35 : 0;
-    u.mesh.position.set(u.x, gy + (u.def.flying ? 12 + Math.sin(u.anim * 2.2) * .5 : bob), u.z);
+    u.mesh.position.set(u.x, gy + (u.def.flying ? 13 + Math.sin(u.anim * 1.1) * .6 : 0), u.z);
     u.mesh.rotation.y = u.rot;
     u.ring.position.set(u.x, gy + .2, u.z); u.ring.visible = u.sel && !u.hidden;
   }
@@ -89,9 +78,11 @@ export function createGame(THREE, { scene, grid, world, fow, mergeGeometries, to
     const def = BUILDINGS[kind];
     const b = { id: nextId++, type: 'building', kind, def, owner, x, z, size: def.size, hp: done ? def.hp : def.hp * .1, maxHp: def.hp, progress: done ? 1 : 0, done, queue: [], rally: null, builders: new Set(), sel: false, stageIdx: -1 };
     const mdl = Array.isArray(def.model) ? def.model[Math.floor(Math.random() * def.model.length)] : def.model;
-    b.final = model(THREE, team + '/building_' + mdl + '_' + team, def.size);
+    b.final = model(THREE, team + '/building_' + mdl + '_' + team, def.size * BUILDING_FIT);
     b.final.position.set(x, heightAt(x, z), z); scene.add(b.final);
     b.final.visible = done;
+    const dec = decorate(THREE, { kind, size: def.size, height: b.final.userData.height, team, patch: m => fow.patch(m) });
+    b.decor = dec.group; b.smoke = dec.smoke; b.decor.position.copy(b.final.position); b.decor.visible = done; scene.add(b.decor);
     b.ring = makeRing(def.size / 2 + 1, true); b.ring.position.set(x, heightAt(x, z) + .25, z); scene.add(b.ring);
     grid.stampRect(x, z, def.size, 2);
     buildings.push(b);
@@ -110,14 +101,14 @@ export function createGame(THREE, { scene, grid, world, fow, mergeGeometries, to
   function finish(b) {
     b.done = true; b.progress = 1; b.hp = b.maxHp;
     if (b.stage) { scene.remove(b.stage); b.stage = null; }
-    b.final.visible = true;
+    b.final.visible = true; b.decor.visible = true;
     P.popCap = Math.min(POP_MAX, P.popCap + (b.def.pop || 0));
     toast('สร้างเสร็จ: ' + b.def.name);
     for (const u of b.builders) if (u.state === 'building') { u.state = 'idle'; u.tool.visible = false; }
     b.builders.clear();
   }
   function removeBuilding(b) {
-    scene.remove(b.final); if (b.stage) scene.remove(b.stage); scene.remove(b.ring);
+    scene.remove(b.final); scene.remove(b.decor); if (b.stage) scene.remove(b.stage); scene.remove(b.ring);
     grid.stampRect(b.x, b.z, b.size, 0);
     if (b.done) P.popCap -= b.def.pop || 0;
     buildings.splice(buildings.indexOf(b), 1);
@@ -286,7 +277,6 @@ export function createGame(THREE, { scene, grid, world, fow, mergeGeometries, to
         }
         case 'chop': {
           const t = u.res; u.timer -= dt;
-          u.tool.rotation.x = -Math.abs(Math.sin(u.anim * 6)) * 1.4;
           if (t.wood <= 0) { u.tool.visible = false; if (u.carry && u.carry.amt > 0) returnCargo(u); else gather(u, t); break; }
           if (u.timer <= 0) {
             const amt = Math.min(CARRY, t.wood); t.wood -= amt; u.carry = { type: 'wood', amt }; u.tool.visible = false;
@@ -311,11 +301,20 @@ export function createGame(THREE, { scene, grid, world, fow, mergeGeometries, to
           else if (s === 'stuck') u.state = 'idle';
           break;
         }
-        case 'building': { u.tool.rotation.x = -Math.abs(Math.sin(u.anim * 7)) * 1.2; if (!u.site || u.site.done) { u.state = 'idle'; u.tool.visible = false; } break; }
+        case 'building': { if (!u.site || u.site.done) { u.state = 'idle'; u.tool.visible = false; } break; }
       }
       if (u.state === 'idle' && u.tool) u.tool.visible = false;
       if (u.nug) { u.nug.visible = !!u.carry && u.carry.type === 'gold' && !u.hidden; u.log.visible = !!u.carry && u.carry.type === 'wood'; }
-      if (u.def.flying) { const fl = u.state === 'move' ? Math.sin(u.anim * 12) * .55 : Math.sin(u.anim * 3) * .15 + .1; u.mesh.userData.wl.rotation.z = fl; u.mesh.userData.wr.rotation.z = -fl; }
+      if (u.def.flying) {
+        const turn = u.prevRot != null ? Math.atan2(Math.sin(u.rot - u.prevRot), Math.cos(u.rot - u.prevRot)) / Math.max(dt, 1e-3) : 0; u.prevRot = u.rot;
+        u.bank += (Math.max(-.6, Math.min(.6, -turn * .25)) - u.bank) * Math.min(1, dt * 4);
+        u.flap = (u.flap || 0) + ((u.state === 'move' && u.path && u.path.length && Math.hypot(u.path[0].x - u.x, u.path[0].z - u.z) > 30 ? .25 : u.state === 'move' ? .8 : (Math.sin(u.anim * .7) > .85 ? .6 : 0)) - (u.flap || 0)) * Math.min(1, dt * 2);
+        animateHawk(u.mesh, u.anim, u.flap, u.bank);
+      } else if (u.rig) {
+        const st = u.state, moving = (st === 'move' || st === 'toRes' || st === 'toDrop' || st === 'toBuild') && !u.waiting && u.path && u.path.length;
+        u.rig.play(moving ? 'Jog_Fwd_Loop' : (st === 'chop' || st === 'building') ? 'Sword_Regular_A' : 'Idle_Loop', moving ? 1.05 : 1);
+        if (!u.hidden) u.rig.mixer.update(dt);
+      }
     }
     separate(dt);
     for (const u of units) placeUnit(u);
@@ -329,6 +328,7 @@ export function createGame(THREE, { scene, grid, world, fow, mergeGeometries, to
         if (q.t >= q.total) { b.queue.shift(); spawnFrom(b, q.kind); }
       }
       b.ring.visible = b.sel;
+      if (b.done && b.smoke) tickSmoke(b.smoke, dt);
     }
   }
   /* soft push between walking units */
