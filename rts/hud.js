@@ -1,17 +1,19 @@
 /* Asni Wars — bottom HUD: info panel + command card (4 x 3), rebuilt from the current selection. */
-import { BUILDINGS, BUILD_MENU, UNITS } from './data.js?v=6';
+import { BUILDINGS, BUILD_MENU, UNITS } from './data.js?v=8';
 
-const PORTRAIT = { peasant: '#e8d9a0', scout: '#e9eef7', hall: '#c9b48a', house: '#d8c09a', barracks: '#b9a07a', lumber: '#a0784e', smith: '#8f939c', tower: '#9a948a', altar: '#9fb6d8', shop: '#d6a65a', church: '#e2d6c0', workshop: '#9a7a5a', aviary: '#b0a090', mine: '#f2c14e', tree: '#3f7a34' };
+const PORTRAIT = { footman: '#9aa6b8', archer: '#6b8a4a', guard: '#9a948a', peasant: '#e8d9a0', scout: '#e9eef7', hall: '#c9b48a', house: '#d8c09a', barracks: '#b9a07a', lumber: '#a0784e', smith: '#8f939c', tower: '#9a948a', altar: '#9fb6d8', shop: '#d6a65a', church: '#e2d6c0', workshop: '#9a7a5a', aviary: '#b0a090', mine: '#f2c14e', tree: '#3f7a34' };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const cost = (g, w) => `<span class="cost"><i class="gd"></i>${g}${w ? `<i class="wd"></i>${w}` : ''}</span>`;
 
 /* which buttons to show; returns [{label,key,act,cost,disabled,pressed,title}] (12 slots, nulls are empty) */
 export function commands(game, sel, menu, mode) {
   const slots = Array(12).fill(null);
-  if (!sel.length) return slots;
+  if (!sel.length || sel.every(e => e.owner !== 0)) return slots;
+  sel = sel.filter(e => e.owner === 0);
   const units = sel.filter(e => e.type === 'unit'), blds = sel.filter(e => e.type === 'building');
+  const pm = act => !!(mode && mode.act === act);
   if (units.length) {
-    const workers = units.some(u => u.def.worker);
+    const workers = units.some(u => u.def.worker), fighters = units.some(u => game.atk(u));
     if (workers && menu === 'build') {
       BUILD_MENU.forEach((k, i) => {
         const d = BUILDINGS[k], locked = d.tier > 1;
@@ -20,22 +22,33 @@ export function commands(game, sel, menu, mode) {
       slots[11] = { label: 'ย้อนกลับ', key: 'Escape', keyLabel: 'Esc', act: 'menu:main' };
       return slots;
     }
-    slots[0] = { label: 'เดิน', key: 'M', act: 'target:move', pressed: mode && mode.act === 'move', title: 'คลิกที่พื้นเพื่อเดินไป (หรือคลิกขวาที่พื้นก็ได้)' };
+    slots[0] = { label: 'เดิน', key: 'M', act: 'target:move', pressed: pm('move'), title: 'คลิกที่พื้นเพื่อเดินไป (ไม่สนศัตรู) · คลิกขวาที่พื้นก็ได้' };
     slots[1] = { label: 'หยุด', key: 'S', act: 'stop' };
+    if (fighters) {
+      slots[2] = { label: 'ยืนเฝ้า', key: 'H', act: 'hold', title: 'ยืนอยู่กับที่ ตีเฉพาะศัตรูที่เข้ามาในระยะ' };
+      slots[3] = { label: 'โจมตี', key: 'A', act: 'target:attack', pressed: pm('attack'), title: 'คลิกที่ศัตรูเพื่อโจมตี · คลิกที่พื้นเพื่อเดินบุก (ตีทุกอย่างที่เจอระหว่างทาง)' };
+      slots[4] = { label: 'ลาดตระเวน', key: 'P', act: 'target:patrol', pressed: pm('patrol'), title: 'เดินไปกลับระหว่างจุดนี้กับจุดที่คลิก และตีศัตรูที่เจอ' };
+    }
     if (workers) {
-      slots[4] = { label: 'เก็บทรัพยากร', key: 'G', act: 'target:gather', pressed: mode && mode.act === 'gather', title: 'คลิกที่เหมืองทองหรือต้นไม้ (หรือคลิกขวาที่มันเลยก็ได้)' };
-      slots[5] = { label: 'ส่งของกลับ', key: 'C', act: 'return', disabled: !units.some(u => u.carry), title: 'นำทองหรือไม้ที่ถืออยู่ไปส่งที่อาคารที่ใกล้ที่สุด' };
+      slots[5] = { label: 'เก็บทรัพยากร', key: 'G', act: 'target:gather', pressed: pm('gather'), title: 'คลิกที่เหมืองทองหรือต้นไม้ (หรือคลิกขวาที่มันเลยก็ได้)' };
+      slots[6] = { label: 'ส่งของกลับ', key: 'C', act: 'return', disabled: !units.some(u => u.carry), title: 'นำทองหรือไม้ที่ถืออยู่ไปส่งที่อาคารที่ใกล้ที่สุด' };
+      slots[7] = { label: 'ซ่อม', key: 'R', act: 'target:repair', pressed: pm('repair'), title: 'คลิกที่อาคารที่เสียหาย (ใช้ทองและไม้เล็กน้อย)' };
       slots[8] = { label: 'สร้างอาคาร', key: 'B', act: 'menu:build', title: 'เปิดเมนูสร้างอาคาร' };
     }
     return slots;
   }
   const b = blds[0];
   if (!b.done) { slots[11] = { label: 'ยกเลิกการสร้าง', key: 'Escape', keyLabel: 'Esc', act: 'cancel', title: 'ยกเลิกแล้วได้เงินคืน 75%' }; return slots; }
+  if (b.upgrading) { slots[11] = { label: 'ยกเลิกยกระดับ', key: 'Escape', keyLabel: 'Esc', act: 'cancel', title: 'ยกเลิกแล้วได้เงินคืนเต็ม' }; return slots; }
   if (b.def.trains) {
-    b.def.trains.forEach((k, i) => { const d = UNITS[k]; slots[i] = { label: d.name, key: d.key, act: 'train:' + k, cost: `<span class="cost"><i class="gd"></i>${d.gold}${d.wood ? `<i class="wd"></i>${d.wood}` : ''} · ${d.pop} คน</span>`, title: `${d.name} · ทอง ${d.gold} · ${d.time} วิ — ${d.desc}` }; });
-    slots[1] = { label: 'ยกระดับ', key: 'U', act: 'none', disabled: true, cost: '<span class="cost">รอบที่ 4</span>', title: 'ยกระดับเป็น Tier 2 จะเปิดในรอบที่ 4' };
-    slots[2] = { label: 'จุดรวมพล', key: 'Y', act: 'target:rally', pressed: mode && mode.act === 'rally', title: 'คลิกที่พื้น เหมือง หรือต้นไม้ ให้คนที่ผลิตเสร็จไปรอ/ไปทำงานทันที' };
+    b.def.trains.forEach((k, i) => { const d = UNITS[k]; slots[i] = { label: d.name, key: d.key, act: 'train:' + k, cost: `<span class="cost"><i class="gd"></i>${d.gold}${d.wood ? `<i class="wd"></i>${d.wood}` : ''} · ${d.pop} คน</span>`, title: `${d.name} · ทอง ${d.gold}${d.wood ? ' ไม้ ' + d.wood : ''} · ${d.time} วิ — ${d.desc}` }; });
+    slots[3] = { label: 'จุดรวมพล', key: 'Y', act: 'target:rally', pressed: pm('rally'), title: 'คลิกที่พื้น เหมือง หรือต้นไม้ ให้ตัวที่ผลิตเสร็จไปรอ/ไปทำงานทันที' };
   }
+  if (b.kind === 'hall') {
+    slots[2] = { label: 'ยกระดับ', key: 'U', act: 'none', disabled: true, cost: '<span class="cost">รอบที่ 4</span>', title: 'ยกระดับเป็น Tier 2 จะเปิดในรอบที่ 4' };
+    slots[4] = { label: 'ระฆังเรียกอาสา', key: 'R', act: 'arms', title: 'ชาวนาใกล้ศาลากลางจับอาวุธช่วยสู้ 45 วิ แล้วกลับไปทำงานเดิม' };
+  }
+  if (b.def.upgrades) b.def.upgrades.forEach((u, i) => { const d = BUILDINGS[u.to]; slots[i] = { label: 'ยกระดับ ' + d.name, key: u.key, act: 'upgrade:' + i, cost: cost(u.gold, u.wood), title: `${d.name} · ทอง ${u.gold} ไม้ ${u.wood} · ${u.time} วิ — ${d.desc}` }; });
   return slots;
 }
 
@@ -48,7 +61,7 @@ export function renderCommands(el, slots) {
 export function renderInfo(el, game, sel, focus) {
   const P = game.P;
   if (!sel.length && !focus) {
-    el.innerHTML = `<div class="por" style="background:#27301f"></div><div class="itx"><h2>Asni Wars</h2><div class="isub">ขั้นที่ 2 · รอบที่ 1: เศรษฐกิจ</div><ul class="ili">
+    el.innerHTML = `<div class="por" style="background:#27301f"></div><div class="itx"><h2>Asni Wars</h2><div class="isub">ขั้นที่ 2 · เศรษฐกิจและการต่อสู้</div><ul class="ili">
       <li>ลากกรอบหรือคลิกเพื่อเลือกชาวนา</li><li>คลิกขวาที่เหมืองทองหรือต้นไม้เพื่อเก็บทรัพยากร</li><li>เลือกชาวนาแล้วกด "สร้างอาคาร" (B)</li></ul></div>`;
     return;
   }
@@ -67,10 +80,14 @@ export function renderInfo(el, game, sel, focus) {
   const e = sel[0], hp = Math.round(e.hp), pct = Math.round(e.hp / e.maxHp * 100);
   let lines = [];
   if (e.type === 'unit') {
+    if (e.owner !== 0) lines.push('<b style="color:#ff8a7a">ศัตรู</b>');
     lines.push(`สถานะ: <b>${esc(game.status(e))}</b>`);
+    const a = game.atk(e); if (a) lines.push(`โจมตี ${a.dmg[0]}–${a.dmg[1]}${a.range > 5 ? ' (ยิงไกล)' : ''} · เกราะ ${e.militia > 0 ? 4 : e.def.armor || 0}`);
     if (e.carry) lines.push(`ถืออยู่: ${e.carry.type === 'gold' ? '<i class="gd"></i>ทอง' : '<i class="wd"></i>ไม้'} ${e.carry.amt}`);
-    lines.push(esc(e.def.desc));
   } else {
+    if (e.owner !== 0) lines.push('<b style="color:#ff8a7a">อาคารศัตรู</b>');
+    if (e.upgrading) lines.push(`กำลังยกระดับ ${Math.floor(e.upgrading.t / e.upgrading.time * 100)}%`);
+    if (e.done && e.def.attack) lines.push(`โจมตี ${e.def.attack.dmg[0]}–${e.def.attack.dmg[1]} · ระยะ ${e.def.attack.range}`);
     if (!e.done) lines.push(`กำลังสร้าง ${Math.floor(e.progress * 100)}% · คนงาน ${e.builders.size} คน${e.builders.size ? '' : ' (สั่งชาวนาคลิกขวาที่อาคารเพื่อช่วยสร้าง)'}`);
     else {
       if (e.def.pop) lines.push(`ให้ประชากร +${e.def.pop} · ตอนนี้ใช้ ${P.popUsed}/${P.popCap}`);
@@ -80,6 +97,7 @@ export function renderInfo(el, game, sel, focus) {
     if (!(e.done && e.def.trains)) lines.push(esc(e.def.desc));
   }
   let extra = '';
+  if (e.type === 'building' && e.upgrading) extra = `<div class="pbar"><span style="width:${Math.floor(e.upgrading.t / e.upgrading.time * 100)}%"></span></div>`;
   if (e.type === 'building' && !e.done) extra = `<div class="pbar"><span style="width:${Math.floor(e.progress * 100)}%"></span></div>`;
   if (e.type === 'building' && e.done && e.def.trains) {
     extra = `<div class="queue">${[0, 1, 2, 3, 4].map(i => { const q = e.queue[i]; return q ? `<button class="qs" data-q="${i}" title="คลิกเพื่อยกเลิก (คืนเงิน)" style="background:${PORTRAIT[q.kind]}">${i === 0 ? `<span style="height:${Math.round((1 - q.t / q.total) * 100)}%"></span>` : ''}</button>` : '<div class="qs empty"></div>'; }).join('')}</div>` +

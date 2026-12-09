@@ -1,10 +1,11 @@
-/* Realistic-proportion humans (Quaternius Universal Base Characters, CC0) dressed as peasants:
-   linen shirt, leather vest, brown trousers, team-coloured belt, straw hat; skeletal animation. */
+/* Realistic-proportion humans (Quaternius Universal Base Characters, CC0), dressed per role:
+   peasant (linen shirt, vest, straw hat, axe), footman (mail shirt, team tabard, helmet, sword + shield),
+   archer (green tunic, leather jerkin, team hood, bow + quiver). Skeletal animation. */
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkU from 'three/addons/utils/SkeletonUtils.js';
 
 const DIR = '../assets/3d/';
-let BASE = null, HAIR = {}, CLIPS = {};
+let BASE = null; const HAIR = {}, CLIPS = {};
 const mats = new Map();
 
 export async function loadPeople(THREE) {
@@ -20,102 +21,156 @@ export async function loadPeople(THREE) {
   HAIR.beard = first(beard.scene); HAIR.buzz = first(buzz.scene);
 }
 
-/* clothes painted by height on the body in its rest pose (metres) */
-function clothesMat(THREE, orig, team, skin, inject) {
-  const key = orig.uuid + team + skin;
+/* outfit = clothes painted onto the body by height (metres, rest pose): [r,g,b] or 'team' */
+const OUTFITS = {
+  peasant: { shirt: [.8, .75, .62], shirtR: [.97, 1.53, .52], over: [.24, .15, .08], overR: [1.0, 1.42, .19], pants: [.17, .15, .13], belt: 'team' },
+  footman: { shirt: [.47, .49, .53], shirtR: [.97, 1.56, .62], over: 'team', overR: [.99, 1.46, .215], pants: [.36, .37, .4], belt: [.18, .12, .07] },
+  archer:  { shirt: [.3, .4, .22], shirtR: [.97, 1.53, .52], over: [.38, .25, .13], overR: [.84, 1.43, .205], pants: [.24, .2, .15], belt: [.18, .12, .07] }
+};
+const vec = (THREE, c, team) => c === 'team' ? team.clone() : new THREE.Color(c[0], c[1], c[2]);
+
+function clothesMat(THREE, orig, role, teamHex, skin, inject) {
+  const key = role + teamHex + skin;
   if (mats.has(key)) return mats.get(key);
+  const O = OUTFITS[role], team = new THREE.Color(teamHex);
   const m = orig.clone(); m.color = new THREE.Color(skin);
-  const tc = new THREE.Color(team);
+  const U = {
+    cShirt: { value: vec(THREE, O.shirt, team) }, rShirt: { value: new THREE.Vector3(...O.shirtR) },
+    cOver: { value: vec(THREE, O.over, team) }, rOver: { value: new THREE.Vector3(...O.overR) },
+    cPants: { value: vec(THREE, O.pants, team) }, cBelt: { value: vec(THREE, O.belt, team) }
+  };
   m.onBeforeCompile = sh => {
-    sh.uniforms.uTeam = { value: tc };
+    Object.assign(sh.uniforms, U);
     sh.vertexShader = 'varying vec3 vBP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vBP = position;');
-    sh.fragmentShader = 'varying vec3 vBP;\nuniform vec3 uTeam;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    sh.fragmentShader = 'varying vec3 vBP;\nuniform vec3 cShirt, cOver, cPants, cBelt, rShirt, rOver;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
   {
     float y = vBP.y, ax = abs(vBP.x);
     float lum = dot(diffuseColor.rgb, vec3(.3, .59, .11)), k = .8 + .25 * lum;
-    float shirt = step(.97, y) * step(y, 1.53) * step(ax, .52);
-    float vest  = step(1.0, y) * step(y, 1.42) * step(ax, .19);
+    float shirt = step(rShirt.x, y) * step(y, rShirt.y) * step(ax, rShirt.z);
+    float over  = step(rOver.x, y) * step(y, rOver.y) * step(ax, rOver.z);
     float pants = step(.09, y) * step(y, 1.0) * step(ax, .3);
     float shoes = step(y, .1);
-    float belt  = step(.96, y) * step(y, 1.03) * step(ax, .21);
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8, .75, .62) * k, shirt);
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.24, .15, .08) * k, vest);
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.17, .15, .13) * k, pants);
+    float belt  = step(.96, y) * step(y, 1.03) * step(ax, .22);
+    diffuseColor.rgb = mix(diffuseColor.rgb, cShirt * k, shirt);
+    diffuseColor.rgb = mix(diffuseColor.rgb, cPants * k, pants);
+    diffuseColor.rgb = mix(diffuseColor.rgb, cOver * k, over);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.1, .07, .05), shoes);
-    diffuseColor.rgb = mix(diffuseColor.rgb, uTeam, belt);
+    diffuseColor.rgb = mix(diffuseColor.rgb, cBelt, belt);
   }`);
     inject(sh);
   };
-  m.customProgramCacheKey = () => 'peasant-clothes';
+  m.customProgramCacheKey = () => 'clothes-' + role;
   mats.set(key, m);
   return m;
 }
 
 const SKINS = ['#ffffff', '#f2d6c4', '#d9b49a', '#b88a6a'];
-const HATG = { brim: null, crown: null, band: null };
+const G = {};   // shared gear geometry
+function gearGeo(THREE) {
+  if (G.brim) return;
+  G.brim = new THREE.CylinderGeometry(.27, .29, .025, 14);
+  G.crown = new THREE.CylinderGeometry(.1, .135, .13, 12).translate(0, .075, 0);
+  G.band = new THREE.CylinderGeometry(.137, .137, .03, 12).translate(0, .03, 0);
+  G.helm = new THREE.SphereGeometry(.135, 12, 8, 0, Math.PI * 2, 0, Math.PI * .55).scale(1, 1.05, 1.12);
+  G.nose = new THREE.BoxGeometry(.025, .12, .02).translate(0, -.02, .16);
+  G.rim = new THREE.TorusGeometry(.134, .011, 5, 16).rotateX(Math.PI / 2).scale(1, 1, 1.12);
+  G.hood = new THREE.SphereGeometry(.145, 12, 9, 0, Math.PI * 2, 0, Math.PI * .62).scale(1, 1.08, 1.15);
+  G.hoodTip = new THREE.ConeGeometry(.09, .2, 8).rotateX(-1.9).translate(0, .02, -.2);
+  G.handle = new THREE.CylinderGeometry(.018, .022, .75, 6).rotateX(Math.PI / 2).translate(0, 0, .22);
+  G.axe = new THREE.BoxGeometry(.03, .16, .13).translate(0, .06, .55);
+  G.blade = new THREE.BoxGeometry(.012, .05, .75).translate(0, 0, .5);
+  G.guard = new THREE.BoxGeometry(.03, .16, .03).translate(0, 0, .12);
+  G.grip = new THREE.CylinderGeometry(.018, .018, .16, 6).rotateX(Math.PI / 2).translate(0, 0, .04);
+  G.shield = new THREE.CylinderGeometry(.27, .27, .03, 18);
+  G.boss = new THREE.SphereGeometry(.06, 8, 6).scale(.6, 1, 1);
+  G.srim = new THREE.TorusGeometry(.27, .016, 5, 22).rotateX(Math.PI / 2);
+  G.bow = new THREE.TorusGeometry(.5, .016, 5, 18, Math.PI * .78).rotateZ(Math.PI / 2 - Math.PI * .39).rotateY(Math.PI / 2);
+  G.quiver = new THREE.CylinderGeometry(.065, .055, .5, 8);
+  G.fletch = new THREE.ConeGeometry(.02, .08, 4);
+}
 
-/* height in world units; returns { root, mixer, play(name), tool, gold, log } */
-export function makePeasant(THREE, { team = '#4f8fe6', height = 5.6, inject, shadows = true, rand = Math.random }) {
+/* role: 'peasant' | 'footman' | 'archer'; height in world units.
+   returns { root, mixer, play(name, speed), tool, gold, log, has(name) } */
+export function makePerson(THREE, role, { team = '#4f8fe6', height = 5.6, inject, shadows = true, rand = Math.random }) {
+  gearGeo(THREE);
   const root = new THREE.Group();
   const body = SkU.clone(BASE);
   const skin = SKINS[Math.floor(rand() * SKINS.length)];
+  const teamC = new THREE.Color(team);
   let sk = null;
   body.traverse(o => {
     if (!o.isMesh) return;
     o.castShadow = shadows; o.frustumCulled = false;
     if (o.isSkinnedMesh && !sk) sk = o;
-    if (o.material && o.material.name === 'MI_Superhero_Male') o.material = clothesMat(THREE, o.material, team, skin, inject);
-    else if (!o.material.userData.fow) { const m = o.material.clone(); m.onBeforeCompile = inject; m.customProgramCacheKey = () => 'fow1'; m.userData.fow = 1; o.material = m; }
+    if (o.material && o.material.name === 'MI_Superhero_Male') o.material = clothesMat(THREE, o.material, role, team, skin, inject);
+    else { const m = o.material.clone(); m.onBeforeCompile = inject; m.customProgramCacheKey = () => 'fow1'; o.material = m; }
   });
-  // hair: beard for most, buzz cut for some
   const hm = rand() < .65 ? HAIR.beard : HAIR.buzz;
   const hair = hm.clone(); hair.bind(sk.skeleton, hm.bindMatrix);
   hair.material = hm.material.clone(); hair.material.color = new THREE.Color(['#3a2a1e', '#5a3e28', '#2a2420', '#7a5a3a'][Math.floor(rand() * 4)]); hair.material.onBeforeCompile = inject;
   hair.castShadow = shadows; hair.frustumCulled = false; sk.parent.add(hair);
-  root.add(body);
-  body.updateMatrixWorld(true);
+  root.add(body); body.updateMatrixWorld(true);
 
-  // straw hat on the head bone (placed in rest pose, then attached so it follows the head)
-  if (!HATG.brim) {
-    HATG.brim = new THREE.CylinderGeometry(.27, .29, .025, 14);
-    HATG.crown = new THREE.CylinderGeometry(.1, .135, .13, 12).translate(0, .075, 0);
-    HATG.band = new THREE.CylinderGeometry(.137, .137, .03, 12).translate(0, .03, 0);
+  const M = (c, o = {}) => { const m = new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .85, flatShading: true }, o)); m.onBeforeCompile = inject; return m; };
+  const steel = M('#a9b0b8', { metalness: .65, roughness: .4 }), wood = M('#7a5634'), leather = M('#5a3a20'), straw = M('#d8b860', { roughness: .95 }), teamM = M(teamC);
+  const mesh = (geo, mat) => { const x = new THREE.Mesh(geo, mat); x.castShadow = shadows; return x; };
+  const head = body.getObjectByName('Head'), handR = body.getObjectByName('hand_r'), handL = body.getObjectByName('hand_l'), armL = body.getObjectByName('lowerarm_l'), spine = body.getObjectByName('spine_03');
+  const wp = o => { const v = new THREE.Vector3(); o.getWorldPosition(v); return v; };
+  const hp = wp(head);
+  const onHead = g => { g.position.set(hp.x, hp.y + .16, hp.z + .01); body.add(g); head.attach(g); };
+
+  // headgear
+  if (role === 'peasant') { const h = new THREE.Group(); h.add(mesh(G.brim, straw), mesh(G.crown, straw), mesh(G.band, leather)); h.rotation.x = -.08; onHead(h); }
+  if (role === 'footman') { const h = new THREE.Group(); h.add(mesh(G.helm, steel), mesh(G.nose, steel), mesh(G.rim, steel)); h.position.y = -.07; const w = new THREE.Group(); w.add(h); onHead(w); }
+  if (role === 'archer') { const h = new THREE.Group(); h.add(mesh(G.hood, teamM), mesh(G.hoodTip, teamM)); h.position.y = -.08; const w = new THREE.Group(); w.add(h); onHead(w); }
+
+  // right hand: axe (peasant) or sword (footman)
+  let tool = null;
+  if (role === 'peasant' || role === 'footman') {
+    tool = new THREE.Group();
+    if (role === 'peasant') tool.add(mesh(G.handle, wood), mesh(G.axe, steel));
+    else tool.add(mesh(G.blade, steel), mesh(G.guard, steel), mesh(G.grip, leather));
+    tool.position.copy(wp(handR)); body.add(tool); handR.attach(tool);
+    if (role === 'peasant') tool.visible = false;
   }
-  const straw = new THREE.MeshStandardMaterial({ color: '#d8b860', roughness: .95, flatShading: true }); straw.onBeforeCompile = inject;
-  const bandM = new THREE.MeshStandardMaterial({ color: '#6b4a2a', roughness: .9 }); bandM.onBeforeCompile = inject;
-  const hat = new THREE.Group();
-  hat.add(new THREE.Mesh(HATG.brim, straw), new THREE.Mesh(HATG.crown, straw), new THREE.Mesh(HATG.band, bandM));
-  hat.traverse(o => { if (o.isMesh) o.castShadow = shadows; });
-  const head = body.getObjectByName('Head'), hand = body.getObjectByName('hand_r');
-  const hp = new THREE.Vector3(); head.getWorldPosition(hp);
-  hat.position.set(hp.x, hp.y + .16, hp.z + .01); hat.rotation.x = -.08; body.add(hat); head.attach(hat);
+  // left: shield on the forearm (footman) or bow in the hand (archer)
+  if (role === 'footman') {
+    const s = new THREE.Group(); s.add(mesh(G.shield, teamM), mesh(G.srim, steel)); const b = mesh(G.boss, steel); b.scale.set(1, .6, 1); b.position.y = .02; s.add(b);
+    const a = wp(armL); s.position.set(a.x, a.y + .07, a.z);
+    body.add(s); armL.attach(s);
+  }
+  if (role === 'archer') {
+    const bow = new THREE.Group(); bow.add(mesh(G.bow, wood));
+    const str = new THREE.Mesh(new THREE.CylinderGeometry(.004, .004, .64, 3), M('#e8e0c8')); str.position.z = -.12; bow.add(str);
+    bow.position.copy(wp(handL)); body.add(bow); handL.attach(bow); tool = bow; bow.visible = false;
+    const back = new THREE.Group(); back.add(mesh(G.bow, wood)); const sp0 = wp(spine); back.position.set(sp0.x, sp0.y + .02, sp0.z - .16); back.rotation.set(0, Math.PI / 2, .5); body.add(back); spine.attach(back);
+    bow.userData.back = back;
+    const q = new THREE.Group(); q.add(mesh(G.quiver, leather)); for (let i = 0; i < 4; i++) { const f = mesh(G.fletch, M('#e8e4d8')); f.position.set((i % 2 - .5) * .05, .29, (i > 1 ? .02 : -.02)); q.add(f); }
+    const sp = wp(spine); q.position.set(sp.x + .08, sp.y - .02, sp.z - .17); q.rotation.z = -.35; body.add(q); spine.attach(q);
+  }
 
-  // tool in the right hand (axe head at the end of the handle)
-  const wood = new THREE.MeshStandardMaterial({ color: '#7a5634', roughness: .9 }); wood.onBeforeCompile = inject;
-  const steel = new THREE.MeshStandardMaterial({ color: '#9aa0a8', metalness: .6, roughness: .45 }); steel.onBeforeCompile = inject;
-  const tool = new THREE.Group();
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(.018, .022, .75, 6), wood); handle.rotation.x = Math.PI / 2; handle.position.z = .22; tool.add(handle);
-  const blade = new THREE.Mesh(new THREE.BoxGeometry(.03, .16, .13), steel); blade.position.set(0, .06, .55); tool.add(blade);
-  const hw = new THREE.Vector3(); hand.getWorldPosition(hw);
-  tool.position.copy(hw); body.add(tool); hand.attach(tool); tool.visible = false;
-
-  // carried goods (in world units, on the root so they don't scale with the body)
   const s = height / 1.8;
   body.scale.setScalar(s);
-  const gold = new THREE.Mesh(new THREE.DodecahedronGeometry(.42 * s / 3, 0), new THREE.MeshStandardMaterial({ color: '#f2c14e', emissive: '#7a5208', emissiveIntensity: .4, flatShading: true }));
-  gold.material.onBeforeCompile = inject; gold.position.set(0, height * .58, height * .1); gold.visible = false; root.add(gold);
-  const log = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, 2.2, 7).rotateZ(Math.PI / 2), wood);
-  log.position.set(0, height * .78, -height * .06); log.visible = false; root.add(log);
+  let gold = null, log = null;
+  if (role === 'peasant') {
+    gold = new THREE.Mesh(new THREE.DodecahedronGeometry(.75, 0), M('#f2c14e', { emissive: '#7a5208', emissiveIntensity: .4 }));
+    gold.position.set(0, height * .58, height * .12); gold.visible = false; root.add(gold);
+    log = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, 2.2, 7).rotateZ(Math.PI / 2), wood);
+    log.position.set(0, height * .78, -height * .06); log.visible = false; root.add(log);
+  }
 
   const mixer = new THREE.AnimationMixer(body);
   const acts = {}; let cur = null;
-  for (const n of ['Idle_Loop', 'Jog_Fwd_Loop', 'Walk_Loop', 'Sword_Regular_A', 'Push_Loop']) if (CLIPS[n]) acts[n] = mixer.clipAction(CLIPS[n]);
-  function play(name, speed = 1) {
-    const a = acts[name]; if (!a || cur === a) { if (a) a.timeScale = speed; return; }
-    a.reset(); a.timeScale = speed; a.enabled = true; a.play();
-    if (cur) cur.crossFadeTo(a, .18, false);
+  function play(name, speed = 1, once = false) {
+    let a = acts[name]; if (!a && CLIPS[name]) a = acts[name] = mixer.clipAction(CLIPS[name]);
+    if (!a) return;
+    if (cur === a && !once) { a.timeScale = speed; return; }
+    a.reset(); a.timeScale = speed; a.enabled = true; a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat); a.clampWhenFinished = once; a.play();
+    if (cur && cur !== a) cur.crossFadeTo(a, .15, false);
     cur = a;
   }
   play('Idle_Loop'); mixer.update(rand() * 2);
-  return { root, mixer, play, tool, gold, log };
+  return { root, body, mixer, play, tool, gold, log, has: n => !!CLIPS[n] };
 }
+
+export const makePeasant = (THREE, opts) => makePerson(THREE, 'peasant', opts);

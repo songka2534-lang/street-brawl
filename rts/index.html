@@ -139,6 +139,17 @@ i.gd{border-radius:50%;background:#d9a441}i.wd{border-radius:2px;background:#9a6
 #rotate{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#0e1016;text-align:center;padding:24px;font:600 18px Kanit,sans-serif}
 @media (orientation:portrait) and (pointer:coarse){#rotate{display:flex}}
 
+/* start menu + end screen */
+#menu,#end{position:fixed;inset:0;z-index:25;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:rgba(10,12,18,.88);text-align:center;padding:24px}
+#menu[hidden],#end[hidden]{display:none}
+#menu h1,#end h2{margin:0;font:600 46px Kanit,sans-serif;color:var(--gold);letter-spacing:2px}
+#menu p,#end p{margin:0;color:var(--mut);max-width:520px}
+.mrow{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.mbtn{min-width:150px;padding:14px 20px;border-radius:12px;border:1px solid var(--btnl);background:var(--btn);font:600 18px Kanit,sans-serif}
+.mbtn small{display:block;font:400 12px Sarabun,sans-serif;color:var(--mut);margin-top:2px}
+.mbtn.go{background:var(--gold);color:#1a1408;border-color:var(--gold)}.mbtn.go small{color:#4a3a14}
+.mbtn:hover{border-color:var(--gold)}
+
 /* help dialog */
 dialog{background:#1a1d24;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:20px 24px;max-width:min(620px,92vw);max-height:86vh;overflow:auto}
 dialog::backdrop{background:rgba(0,0,0,.6)}
@@ -181,13 +192,31 @@ dialog .close{margin-top:16px;background:var(--gold);color:#1a1408;border:0;bord
   <section id="cmds" class="panel" aria-label="แผงคำสั่ง"></section>
 </footer>
 
+<div id="menu" hidden>
+  <h1>ASNI WARS</h1>
+  <p>คุณคือมนุษย์ฝ่ายน้ำเงิน (มุมซ้ายบน) · ศัตรูคือบอทมนุษย์ฝ่ายแดง (มุมขวาล่าง) · ทำลายอาคารศัตรูให้หมดเพื่อชนะ</p>
+  <div class="mrow">
+    <button class="mbtn" data-diff="easy">ง่าย<small>บอทช้า บุกน้อย</small></button>
+    <button class="mbtn go" data-diff="normal">ปกติ<small>แนะนำ</small></button>
+    <button class="mbtn" data-diff="hard">ยาก<small>เก็บของเร็ว บุกหนัก</small></button>
+  </div>
+  <button class="mbtn" data-diff="none" style="min-width:auto">ฝึกเล่นคนเดียว (ไม่มีบอท)</button>
+</div>
+<div id="end" hidden>
+  <h2>ชนะ!</h2>
+  <p></p>
+  <div class="mrow"><button class="mbtn go" onclick="location.reload()">เล่นใหม่</button><button class="mbtn" onclick="this.closest('#end').hidden=true">ดูแผนที่ต่อ</button></div>
+</div>
+
 <dialog id="help">
-  <h2>วิธีเล่น (ขั้นที่ 2 · รอบที่ 1)</h2>
-  <p>เก็บทองและไม้ สร้างอาคาร และผลิตชาวนาเพิ่ม ทหาร การต่อสู้ และบอทจะมาในรอบถัดไป</p>
+  <h2>วิธีเล่น</h2>
+  <p>เก็บทองและไม้ สร้างฐาน ผลิตทหารจากค่ายทหาร แล้วทำลายอาคารฝ่ายแดงให้หมด</p>
   <h3>บนคอม</h3>
   <ul>
     <li>เลือก: คลิกซ้าย · ลากกรอบเลือกหลายตัว · Shift+คลิก เพิ่ม/เอาออก · ดับเบิลคลิก เลือกชนิดเดียวกันทั้งจอ</li>
-    <li>คลิกขวา: ที่เหมือง = ขุดทอง · ที่ต้นไม้ = ตัดไม้ · ที่อาคารกำลังสร้าง = ช่วยสร้าง · ที่พื้น = เดิน</li>
+    <li>คลิกขวา: ที่ศัตรู = โจมตี · ที่เหมือง = ขุดทอง · ที่ต้นไม้ = ตัดไม้ · ที่อาคารกำลังสร้าง/เสียหาย = ช่วยสร้าง/ซ่อม · ที่พื้น = เดิน</li>
+    <li>ทหาร: <kbd>A</kbd> แล้วคลิกพื้น = เดินบุก ตีทุกอย่างที่เจอ · <kbd>H</kbd> ยืนเฝ้า · <kbd>P</kbd> ลาดตระเวน · <kbd>S</kbd> หยุด</li>
+    <li>ศาลากลาง: <kbd>R</kbd> ระฆังเรียกอาสา ชาวนาจับอาวุธช่วยสู้ 45 วิ</li>
     <li>เลือกศาลากลางแล้วคลิกขวา = ตั้งจุดรวมพล (คลิกที่เหมือง/ต้นไม้ คนใหม่จะไปทำงานเลย)</li>
     <li>สร้างอาคาร: เลือกชาวนา → <kbd>B</kbd> → เลือกอาคาร → คลิกวาง (เขียว = วางได้) · คลิกขวาหรือ <kbd>Esc</kbd> ยกเลิก</li>
     <li>กล้อง: เมาส์ชนขอบจอ / ลูกศร / ลากด้วยลูกกลิ้ง · ซูม: ลูกกลิ้ง</li>
@@ -218,6 +247,6 @@ dialog .close{margin-top:16px;background:var(--gold);color:#1a1408;border:0;bord
   window.addEventListener('error', e => { const el = document.getElementById('ldErr'); if (el && !document.getElementById('load').classList.contains('done')) { el.hidden = false; el.textContent = 'โหลดไม่สำเร็จ ลองรีเฟรชหน้านี้อีกครั้ง (' + (e.message || 'error') + ')'; } });
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="./main.js?v=6"></script>
+<script type="module" src="./main.js?v=8"></script>
 </body>
 </html>
