@@ -1,9 +1,9 @@
 /* Asni Wars — step 1: the map. RTS camera, minimap, fog of war, day/night, a test scout and the HUD. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BASES, RACES, PLAYER_RACE, heightAt, clamp, lerp, smooth } from './layout.js?v=1';
-import { createFow } from './fow.js?v=1';
-import { buildWorld } from './world.js?v=1';
+import { BASES, RACES, PLAYER_RACE, heightAt, clamp, lerp, smooth } from './layout.js?v=2';
+import { createFow } from './fow.js?v=2';
+import { buildWorld } from './world.js?v=2';
 
 const $ = s => document.querySelector(s);
 const touchUI = matchMedia('(pointer:coarse)').matches;

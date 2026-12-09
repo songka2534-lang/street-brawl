@@ -1,8 +1,8 @@
 /* Asni Wars — builds the 3D map: terrain + painted ground, river, forests, rocks,
    gold mines, creep camps, bridges, watchtowers, boss island and the 4 base sites. */
 import {
-  WORLD, WHALF, RACES, BASES, BASE_R, MINES, CAMPS, BRIDGES, TOWERS, ISLAND_R, BOSS, GROVES,
-  heightAt, waterMask, roadDist, rimMask, forestDensity, treeBlocked, riverX, riverZ,
+  WORLD, WHALF, RACES, BASES, BASE_R, MINES, CAMPS, BRIDGES, TOWERS, ISLAND_R, BOSS,
+  heightAt, waterMask, pathDist, pathHalf, rimMask, forestDensity, treeBlocked, riverX, riverZ,
   smooth, lerp, fbm, noise, rng
 } from './layout.js';
 
@@ -52,10 +52,10 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
         if (n2 > .955) { if (wElf > .3) { r = 214; g = 168; b = 236; } else if (wHum > .3) { r = 236; g = 214; b = 96; } }
         // forest floor
         const fd = forestDensity(x, z);
-        if (fd > .25) { const t = smooth(.25, .8, fd) * .55; r *= 1 - t * .45; g *= 1 - t * .3; b *= 1 - t * .5; }
-        // roads
-        const rd = roadDist(x, z);
-        if (rd < 7.5) { const t = smooth(7.5, 4.5, rd), q = .9 + .2 * n2; r = lerp(r, 140 * q, t); g = lerp(g, 116 * q, t); b = lerp(b, 80 * q, t); }
+        if (fd > .2) { const t = smooth(.2, .85, fd); r *= 1 - t * .58; g *= 1 - t * .42; b *= 1 - t * .6; }
+        // corridors: slightly worn, lighter grass (no road)
+        const pd = pathDist(x, z) - pathHalf(x, z) * .45;
+        if (pd < 0) { const t = smooth(0, -6, pd) * .18 * (.6 + .8 * n1); r = lerp(r, 150, t); g = lerp(g, 160, t); b = lerp(b, 96, t); }
         // base plazas
         for (const T of tints) {
           const d = Math.hypot(x - T.b.x, z - T.b.z); if (d > BASE_R + 3) continue;
@@ -121,17 +121,17 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
   };
   const ROUND = { neutral: .35, human: .5, demon: .1, elf: .7, orc: .45 };
   const trees = [];
-  const STEP = mobile ? 6.4 : 5.2;
+  const STEP = mobile ? 7 : 5.6;
   for (let z = -300; z <= 300; z += STEP) for (let x = -300; x <= 300; x += STEP) {
     const tx = x + (rand() - .5) * STEP * .9, tz = z + (rand() - .5) * STEP * .9;
-    let d = forestDensity(tx, tz); if (d < .05) d = .01;
+    const d = forestDensity(tx, tz); if (d < .05) continue;
     if (rand() > d) continue;
     if (treeBlocked(tx, tz)) continue;
     let best = 'neutral', bw = .35;
     for (const b of BASES) { const w = smooth(210, 80, Math.hypot(tx - b.x, tz - b.z)); if (w > bw) { bw = w; best = b.race; } }
     if (best !== 'neutral' && rand() > bw + .25) best = 'neutral';
     const pal = PAL[best];
-    trees.push({ x: tx, z: tz, s: .85 + rand() * .55, ry: rand() * 6.28, round: rand() < ROUND[best], col: pal[Math.floor(rand() * pal.length)], dead: best === 'demon' });
+    trees.push({ x: tx, z: tz, s: (mobile ? 1.05 : .9) + rand() * .55, ry: rand() * 6.28, round: rand() < ROUND[best], col: pal[Math.floor(rand() * pal.length)], dead: best === 'demon' });
   }
   const trunkG = new THREE.CylinderGeometry(.28, .44, 2.4, 5).translate(0, 1.2, 0);
   const coneG = mergeGeometries([new THREE.ConeGeometry(2.1, 3.6, 7).translate(0, 3.3, 0), new THREE.ConeGeometry(1.5, 2.8, 7).translate(0, 5.1, 0)]);
@@ -158,7 +158,7 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
     const x = (rand() - .5) * 640, z = (rand() - .5) * 640;
     const edge = Math.max(Math.abs(x), Math.abs(z));
     if (edge < 270 && rand() < .7) continue;
-    if (edge < 300 && (roadDist(x, z) < 9 || BASES.some(b => Math.hypot(x - b.x, z - b.z) < BASE_R + 6) || MINES.some(m => Math.hypot(x - m.x, z - m.z) < 16) || Math.hypot(x, z) < ISLAND_R + 12)) continue;
+    if (edge < 300 && (pathDist(x, z) < 14 || BASES.some(b => Math.hypot(x - b.x, z - b.z) < BASE_R + 6) || MINES.some(m => Math.hypot(x - m.x, z - m.z) < 16) || Math.hypot(x, z) < ISLAND_R + 12)) continue;
     if (waterMask(x, z) > .3) continue;
     rocks.push({ x, z });
   }

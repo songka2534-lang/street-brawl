@@ -3,7 +3,7 @@
    The grid is uploaded as a texture that every world material samples. */
 
 export function createFow(THREE) {
-  const G = 150, CELL = 600 / G, DARK = 14, SEEN = 112;
+  const G = 150, CELL = 600 / G, DARK = 4, SEEN = 112;
   const data = new Uint8Array(G * G).fill(DARK);
   const explored = new Uint8Array(G * G);
   const light = new Float32Array(G * G);
@@ -64,7 +64,7 @@ export function createFow(THREE) {
   const mx = mc.getContext('2d'), img = mx.createImageData(G, G);
   function drawMinimap(ctx, w, h) {
     if (!on) return;
-    for (let k = 0; k < G * G; k++) { img.data[k * 4 + 3] = Math.round((1 - data[k] / 255) * 238); }
+    for (let k = 0; k < G * G; k++) { img.data[k * 4 + 3] = Math.round((1 - data[k] / 255) * 250); }
     mx.putImageData(img, 0, 0);
     ctx.imageSmoothingEnabled = true; ctx.drawImage(mc, 0, 0, w, h);
   }

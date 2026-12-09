@@ -23,7 +23,7 @@ export const PLAYER_RACE = 'human';
 export const MINES = [
   ...quad(-212, -270).map(p => ({ ...p, kind: 'main', gold: 15000 })),
   ...quad(-125, -258).map(p => ({ ...p, kind: 'near', gold: 12500 })),
-  ...quad(-69, -147).map(p => ({ ...p, kind: 'mid', gold: 20000 }))
+  ...quad(-86, -160).map(p => ({ ...p, kind: 'mid', gold: 20000 }))
 ];
 
 export const CAMPS = [
@@ -33,8 +33,8 @@ export const CAMPS = [
 
 /* bridges where the ring road crosses the river, and 4 short bridges onto the boss island */
 export const BRIDGES = [
-  { x: 0, z: -222, rot: 0, len: 40 }, { x: 0, z: 222, rot: 0, len: 40 },
-  { x: -222, z: 0, rot: Math.PI / 2, len: 40 }, { x: 222, z: 0, rot: Math.PI / 2, len: 40 },
+  { x: 0, z: -228, rot: 0, len: 40 }, { x: 0, z: 228, rot: 0, len: 40 },
+  { x: -228, z: 0, rot: Math.PI / 2, len: 40 }, { x: 228, z: 0, rot: Math.PI / 2, len: 40 },
   ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => ({ x: sx * 39, z: sz * 39, rot: Math.atan2(sz, sx) * -1 + 0, len: 24, diag: true }))
 ];
 
@@ -42,15 +42,26 @@ export const TOWERS = [{ x: 0, z: -186 }, { x: 0, z: 186 }, { x: -186, z: 0 }, {
 export const ISLAND_R = 44;
 export const BOSS = { x: 0, z: 0, name: 'อสูรอัสนี' };
 
-/* roads as segments [x1,z1,x2,z2] */
-const B = 222;
-export const ROADS = [
-  [-B, -B, B, -B], [B, -B, B, B], [B, B, -B, B], [-B, B, -B, -B],
-  [-B, -B, -36, -36], [B, -B, 36, -36], [-B, B, -36, 36], [B, B, 36, 36]
+/* no roads: the map is dense forest. Armies move along open grass corridors (polylines, world units),
+   drawn for the top-left quadrant and mirrored to the other three. */
+const PX = v => (v - 540) * 600 / 1080;
+const PATHS_TL = [
+  [[140, 140], [315, 112], [470, 128], [540, 130]],   // base -> along the top -> river bridge
+  [[140, 140], [112, 315], [128, 470], [130, 540]],   // base -> along the side -> river bridge
+  [[140, 140], [290, 250], [415, 290], [470, 470]],   // base -> mid mine -> boss island bridge
+  [[112, 330], [244, 414], [330, 380]],               // side branch through camp A
+  [[315, 112], [464, 204], [415, 290]]                // side branch through camp B
 ];
+export const PATHS = [];
+for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) for (const p of PATHS_TL) PATHS.push(p.map(([a, b]) => [PX(a) * sx, PX(b) * sz]));
+const SEGS = []; for (const p of PATHS) for (let i = 1; i < p.length; i++) SEGS.push([p[i - 1][0], p[i - 1][1], p[i][0], p[i][1]]);
 
-/* forest clumps between bases and centre (ellipses) */
-export const GROVES = quad(-92, -86).map(p => ({ ...p, rx: 44, rz: 32 }));
+/* open clearings in the forest */
+export const CLEARINGS = [
+  ...BASES.map(b => ({ x: b.x, z: b.z, r: 64 })),
+  ...MINES.filter(m => m.kind !== 'main').map(m => ({ x: m.x, z: m.z, r: 20 })),
+  ...CAMPS.map(c => ({ x: c.x, z: c.z, r: 18 }))
+];
 
 /* ---------- shared maths ---------- */
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -88,7 +99,23 @@ export function segDist(x, z, s) {
   const t = clamp(((x - x1) * dx + (z - z1) * dz) / (dx * dx + dz * dz), 0, 1);
   return Math.hypot(x - x1 - dx * t, z - z1 - dz * t);
 }
-export const roadDist = (x, z) => { let m = 1e9; for (const s of ROADS) { const d = segDist(x, z, s); if (d < m) m = d; } return m; };
+/* distance to the nearest corridor centre-line, from a precomputed 2-unit grid (fast enough for per-pixel use) */
+const FG = 341, FS = 680 / (FG - 1); let PD = null;
+function buildPD() { PD = new Float32Array(FG * FG); for (let j = 0; j < FG; j++) for (let i = 0; i < FG; i++) { const x = -340 + i * FS, z = -340 + j * FS; let m = 1e9; for (const s of SEGS) { const d = segDist(x, z, s); if (d < m) m = d; } PD[j * FG + i] = m; } }
+export function pathDist(x, z) {
+  if (!PD) buildPD();
+  const fx = clamp((x + 340) / FS, 0, FG - 1.001), fz = clamp((z + 340) / FS, 0, FG - 1.001), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * FG + i;
+  return (PD[k] * (1 - u) + PD[k + 1] * u) * (1 - v) + (PD[k + FG] * (1 - u) + PD[k + FG + 1] * u) * v;
+}
+/* corridor half-width wobbles so paths look natural */
+export const pathHalf = (x, z) => 8.5 + 4 * noise(x * .03 + 17, z * .03 - 4);
+/* 0 in the open, 1 deep in the woods */
+export function openness(x, z) {
+  let o = smooth(0, 4, pathDist(x, z) - pathHalf(x, z));
+  for (const c of CLEARINGS) { const d = Math.hypot(x - c.x, z - c.z); if (d < c.r + 5) o = Math.min(o, smooth(c.r, c.r + 5, d)); }
+  const r = Math.hypot(x, z); if (r < ISLAND_R + 24) o = Math.min(o, smooth(ISLAND_R + 16, ISLAND_R + 24, r));
+  return o;
+}
 
 /* mountain rim outside the playable square */
 export const rimMask = (x, z) => smooth(282, 318, Math.max(Math.abs(x), Math.abs(z)));
@@ -105,30 +132,20 @@ export function heightAt(x, z) {
   return h;
 }
 
-/* 0..1 how much forest grows here (before exclusions) */
+/* 0..1 how much forest grows here: almost everywhere, except corridors, clearings and water */
 export function forestDensity(x, z) {
-  const e = Math.max(Math.abs(x), Math.abs(z));
-  let d = smooth(250, 272, e) * .95;
-  for (const g of GROVES) { const q = ((x - g.x) / g.rx) ** 2 + ((z - g.z) / g.rz) ** 2; if (q < 1) d = Math.max(d, .85 * smooth(1, .55, q)); }
-  for (const b of BASES) { // woods behind each base (towards its corner)
-    const cx = b.x * 1.22, cz = b.z * 1.22, q = Math.hypot(x - cx, z - cz);
-    if (q < 70) d = Math.max(d, .9 * smooth(70, 40, q));
-  }
-  const n = fbm(x * .016 + 40, z * .016 - 20, 3);
-  if (n > .6) d = Math.max(d, smooth(.6, .7, n) * .7);
+  let d = .96 * openness(x, z);
+  const g = fbm(x * .02 + 40, z * .02 - 20, 3); // a few small glades inside the woods
+  if (g > .74) d *= 1 - smooth(.74, .8, g) * .7;
   return d;
 }
 
 /* places a tree may not grow */
 export function treeBlocked(x, z) {
   if (waterMask(x, z) > .02) return true;
-  if (roadDist(x, z) < 8) return true;
-  for (const b of BASES) if (Math.hypot(x - b.x, z - b.z) < BASE_R + 10) return true;
-  for (const m of MINES) if (Math.hypot(x - m.x, z - m.z) < 17) return true;
-  for (const c of CAMPS) if (Math.hypot(x - c.x, z - c.z) < 14) return true;
-  for (const t of TOWERS) if (Math.hypot(x - t.x, z - t.z) < 14) return true;
-  if (Math.hypot(x, z) < ISLAND_R + 18) return true;
   if (Math.max(Math.abs(x), Math.abs(z)) > 300) return true;
+  for (const m of MINES) if (Math.hypot(x - m.x, z - m.z) < 17) return true;
+  for (const t of TOWERS) if (Math.hypot(x - t.x, z - t.z) < 14) return true;
   return false;
 }
 
