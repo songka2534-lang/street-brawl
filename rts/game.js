@@ -1,18 +1,19 @@
 /* Asni Wars — game simulation: economy, building, training, and combat for several players.
    Player 0 is you (blue, team 1); bots are other owners (red, team 2). */
-import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut } from './data.js?v=17';
-import { makeOrcBuilding } from './orcbuild.js?v=17';
-import { makeDemonBuilding } from './demonbuild.js?v=17';
-import { makeElfBuilding } from './elfbuild.js?v=17';
-import { makeCreature } from './creatures.js?v=17';
-import { makeCatapult, animateCatapult, makeGolem, animateGolem } from './siege.js?v=17';
-import { model } from './assets.js?v=17';
-import { makePerson } from './people.js?v=17';
-import { makeVFX } from './vfx3d.js?v=17';
-import { kayReady, makeKayHero, kayWeapon } from './kayhero.js?v=17';
-import { makeHawk, animateHawk } from './hawk.js?v=17';
-import { decorate, tickSmoke, BUILDING_FIT } from './decor.js?v=17';
-import { MINES, BASES, RACES, CAMPS, TOWERS, BOSS, heightAt } from './layout.js?v=17';
+import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut } from './data.js?v=18';
+import { makeOrcBuilding } from './orcbuild.js?v=18';
+import { makeDemonBuilding } from './demonbuild.js?v=18';
+import { makeElfBuilding } from './elfbuild.js?v=18';
+import { makeCreature } from './creatures.js?v=18';
+import { makeCatapult, animateCatapult, makeGolem, animateGolem } from './siege.js?v=18';
+import { model } from './assets.js?v=18';
+import { makePerson } from './people.js?v=18';
+import { makeVFX } from './vfx3d.js?v=18';
+import { kayReady, makeKayHero, kayWeapon } from './kayhero.js?v=18';
+import { KU, kuReady, makeKayUnit } from './kayunit.js?v=18';
+import { makeHawk, animateHawk } from './hawk.js?v=18';
+import { decorate, tickSmoke, BUILDING_FIT } from './decor.js?v=18';
+import { MINES, BASES, RACES, CAMPS, TOWERS, BOSS, heightAt } from './layout.js?v=18';
 
 const MINE_SIZE = 14, MINE_TIME = 1.6, CHOP_TIME = 3.2, STAGES = ['neutral/building_scaffolding', 'neutral/building_stage_A', 'neutral/building_stage_B', 'neutral/building_stage_C'];
 const TEAMHEX = { blue: '#4f8fe6', red: '#e0533f' };
@@ -64,7 +65,8 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   function spawnUnit(kind, x, z, owner = 0) {
     const def = UNITS[kind], pl = PL(owner);
     const u = { id: nextId++, type: 'unit', kind, def, owner, x, z, rot: 0, hp: def.hp, maxHp: def.hp, path: [], state: 'idle', carry: null, timer: 0, hidden: false, sel: false, anim: Math.random() * 6, cd: 0, think: Math.random() * .4, lastHit: -99 };
-    if (def.creature) { const c = makeCreature(THREE, def.creature, { size: def.csize || 3, by: def.flying ? 'len' : 'h', ghostly: !!def.ghost, tint: def.tint || def.ghost || null, inject: fow.inject }); u.mesh = c.root; u.cre = c; if (def.flying) u.bank = 0; }
+    if (KU[kind] && kuReady(kind)) { const p = makeKayUnit(THREE, KU[kind], { team: pl.hex, inject: fow.inject, shadows }); u.mesh = p.root; u.rig = p; u.tool = p.tool; u.nug = p.gold; u.log = p.log; u.kuOn = true; }
+    else if (def.creature) { const c = makeCreature(THREE, def.creature, { size: def.csize || 3, by: def.flying ? 'len' : 'h', ghostly: !!def.ghost, tint: def.tint || def.ghost || null, inject: fow.inject }); u.mesh = c.root; u.cre = c; if (def.flying) u.bank = 0; }
     else if (def.flying) { u.mesh = makeHawk(THREE, m => fow.patch(m)); u.mesh.scale.setScalar(kind === 'gryphon' ? 2.3 : .95); u.bank = 0; }
     else if (def.siege) { u.mesh = makeCatapult(THREE, m => fow.patch(m), pl.hex); u.mesh.scale.setScalar(1.15); }
     else if (kind === 'golem') { u.mesh = makeGolem(THREE, m => fow.patch(m)); u.mesh.scale.setScalar(1.25); }
@@ -350,11 +352,14 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     if (t.dead || t.invulT > 0) return;
     if (t.camp && src && src.owner != null) for (const c of units) if (c.camp === t.camp && !c.dead && !c.leash && c.state !== 'attack' && enemy(c.owner, src.owner)) { c.target = src; c.after = 'idle'; c.state = 'attack'; c.chaseT = 0; }
     if (src && src.def && src.def.passive === 'warblood' && src.maxHp) amt *= 1 + .3 * (1 - src.hp / src.maxHp);
+    if (src && src.weakT > 0) amt *= .7;
+    if (src && src.def && src.def.passive === 'backstab' && t.type === 'unit' && (src.x - t.x) * Math.sin(t.rot || 0) + (src.z - t.z) * Math.cos(t.rot || 0) < 0) amt *= 1.25;
     let real = Math.max(1, Math.round(amt * (1 - armorCut(armorOf(t))) * (t.redT > 0 ? 1 - t.redK : 1)));
     if (t.shieldHp > 0) { const a = Math.min(real, t.shieldHp); t.shieldHp -= a; real -= a; if (real <= 0) return; }
-    t.hp -= real; t.lastHit = T;
+    t.hp -= real; t.lastHit = T; if (t.undyT > 0 && t.hp < 1) t.hp = 1;
+    if (src && src.vampT > 0 && !src.dead) src.hp = Math.min(src.maxHp, src.hp + real * .4);
     if (t.def.passive === 'ironhide' && t.hp > 0 && t.hp < t.maxHp * .3 && T - (t.ihT == null ? -99 : t.ihT) > 60) { t.ihT = T; t.shieldHp = Math.round(t.maxHp * .15); vx('shieldP', t.id); snd('mx:shield', t.x, t.z); }
-    if (t.def.kay && real > 25 && T - (t.voxT || -9) > 2.5) { t.voxT = T; snd('mx:vx_' + t.def.kay + '_hurt', t.x, t.z); }
+    if (t.def.kay && real > 25 && T - (t.voxT || -9) > 2.5) { t.voxT = T; snd('mx:vx_' + VOX(t.def) + '_hurt', t.x, t.z); }
     if (src && t.type === 'unit' && !t.dead && src.owner != null) {
       // fight back if idle, or if a soldier on hold/amove with nothing better to do
       const a = atk(t);
@@ -368,6 +373,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   function kill(e, src) {
     if (e.dead) return;
     if (e.type === 'building') { removeBuilding(e, true); return; }
+    if (e.def.passive === 'undying' && T - (e.undT == null ? -999 : e.undT) > 90) { e.undT = T; e.hp = Math.round(e.maxHp * .25); e.invulT = 1.8; e.riseT = 1.6; e.swingT = null; e.target = null; e.state = 'idle'; e.path = []; if (e.rig) e.rig.play('Skeletons_Death_Resurrect', 1.1, true); vx('rise', e.id); snd('mx:whoomp', e.x, e.z); return; }
     if (pas(e, 'reincarnate') && (e.cds.reincarnate || 0) <= 0) { e.hp = 1; e.cds.reincarnate = ABILITIES.reincarnate.cd; e.rebirthT = 5; e.invulT = 5.2; e.stunT = 5; e.target = null; e.state = 'idle'; e.path = []; if (e.rig) e.rig.play('Death01', 1, true); return; }
     if (src && src.owner != null && enemy(src.owner, e.owner)) reward(e, src);
     if (e.def.hero) { PL(e.owner).fallen.push(e); e.revivable = true; if (e.owner === 0) toast(`ฮีโร่ ${e.def.name} ตายแล้ว — ชุบชีวิตได้ที่แท่นบูชา`); }
@@ -377,7 +383,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     PL(e.owner).popUsed -= e.def.pop || 0;
     if (e.hidden) { e.hidden = false; }
     if (e.cre) e.cre.play('death', 1, true);
-    if (e.rig) { e.rig.play('Death01', 1, true); if (e.nug) { e.nug.visible = false; e.log.visible = false; } } if (e.def.kay) snd('mx:vx_' + e.def.kay + '_die', e.x, e.z); e.burnT = 0; e.torT = 0; e.redT = 0; e.shieldHp = 0;
+    if (e.rig) { e.rig.play('Death01', 1, true); if (e.nug) { e.nug.visible = false; e.log.visible = false; } } if (e.def.kay) snd('mx:vx_' + VOX(e.def) + '_die', e.x, e.z); e.burnT = 0; e.torT = 0; e.redT = 0; e.shieldHp = 0;
     checkEnd();
   }
   /* ---------- heroes: xp, skills, spells, items ---------- */
@@ -411,6 +417,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     const A = ABILITIES[id], lv = h.ab[id];
     if (!h.def.hero || h.dead || !lv || A.target === 'passive') return false;
     const warn = h.owner === 0;
+    if (h.silT > 0) { warn && toast('โดนคำสาป ใช้สกิลไม่ได้'); return false; }
     if ((h.cds[id] || 0) > 0) { warn && toast(`${A.name} ยังคูลดาวน์ ${Math.ceil(h.cds[id])} วิ`); return false; }
     if (h.mana < A.mana) { warn && toast('มานาไม่พอ'); return false; }
     if (A.target === 'ally' && (!target || target.type !== 'unit' || target.dead || enemy(target.owner, h.owner) || target.def.siege)) { warn && toast('เลือกพวกเดียวกัน'); return false; }
@@ -423,19 +430,19 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   let VX = null; const gy = (x, z) => Math.max(heightAt(x, z), 0), V3 = (x, y, z) => new THREE.Vector3(x, y, z), UB = id => units.find(o => o.id === id);
   const upos = (u, dy = 0) => V3(u.x, gy(u.x, u.z) + dy + hopY(u), u.z), ufol = (id, dy = 0) => { let last = null; return () => { const u = UB(id); if (u) last = upos(u, dy); return last || V3(0, 0, 0); }; };
   function hopY(u) { if (!u.hop) return 0; const k = (performance.now() - u.hop.t0) / 1000 / u.hop.dur; if (k >= 1) { u.hop = null; return 0; } return Math.sin(k * Math.PI) * u.hop.h; }
-  const S = 2.6, FIRE = '#ff8a2a', GOLD = '#ffd36a', STORM = '#cfe8ff';
+  const S = 2.6, FIRE = '#ff8a2a', GOLD = '#ffd36a', STORM = '#cfe8ff', SKG = '#9dffb0', PSN = '#7dff5a', PUR = '#b07cff', ROSE = '#ff7ad0', BLOOD = '#ff3a5a', COLS = [STORM, GOLD, FIRE, SKG, PUR, ROSE], CO = c => COLS[c] || STORM;
   const VP = {
     hop: (id, dur, h) => { const u = UB(id); if (u) u.hop = { t0: performance.now(), dur, h }; },
     spin: (id, r) => { const f = ufol(id, 2.2); for (let k = 0; k < 3; k++) VX.after(k * .22, () => { VX.slash(f(), k * 2.1, k % 2 ? '#ffffff' : STORM, { r: r * .8, arc: 6.2, th: .35, dur: .3 }); VX.sparks(f(), STORM, { n: 8, speed: 9 }); }); VX.wave(upos(UB(id) || { x: 0, z: 0 }), STORM, { r, dur: .5, dc: '#a89a80' }); },
-    slamAt: (x, z, r, c) => { const g = V3(x, gy(x, z), z), col = c === 1 ? GOLD : c === 2 ? FIRE : STORM; VX.wave(g, col, { r, dur: .6, dc: '#a89a80', nd: 14 }); VX.pillar(g, col, { r: r * .25, h: 14, dur: .6 }); VX.debris(g, '#8a7a64', { n: 14, size: .55 }); VX.puff(g, '#9a8a74', { n: 16, size: 2.2, rise: 2.5, spread: r * .7, r: r * .3 }); },
+    slamAt: (x, z, r, c) => { const g = V3(x, gy(x, z), z), col = CO(c); VX.wave(g, col, { r, dur: .6, dc: '#a89a80', nd: 14 }); VX.pillar(g, col, { r: r * .25, h: 14, dur: .6 }); VX.debris(g, '#8a7a64', { n: 14, size: .55 }); VX.puff(g, '#9a8a74', { n: 16, size: 2.2, rise: 2.5, spread: r * .7, r: r * .3 }); },
     axe: (x0, z0, x1, z1, dur) => { const a = V3(x0, gy(x0, z0) + 3, z0), b = V3(x1, gy(x1, z1) + 3, z1); let m = null;
       try { const ww = KW('axe_2handed'); if (ww) { m = ww.clone(true); m.scale.setScalar(4.5); } } catch (e) { } if (!m) m = new THREE.Mesh(new THREE.OctahedronGeometry(1.2, 0), new THREE.MeshBasicMaterial({ color: '#dfe6ee' }));
       let acc = 0; VX.custom(m, dur, (k, dt) => { const kk = k < .5 ? k * 2 : (1 - k) * 2, e = 1 - (1 - kk) * (1 - kk); m.position.lerpVectors(a, b, e); m.rotation.y += dt * 22; m.rotation.z = Math.PI / 2; acc += dt; if (acc > .04) { acc = 0; VX.glow(m.position.clone(), STORM, { size: 1, dur: .25, light: false }); } }); },
     storm: (x0, z0, dx, dz, len) => { VX.jet(V3(x0, gy(x0, z0) + 2.5, z0), V3(dx, 0, dz), STORM, { len, w: 3, dur: .5, rate: 110, size: 2, speed: 90, smoke: '#8a9aa8', light: false }); for (let k = 1; k <= 8; k++) VX.after(k * .05, () => VX.slash(V3(x0 + dx * len * k / 8, gy(x0 + dx * len * k / 8, z0 + dz * len * k / 8) + 2.5, z0 + dz * len * k / 8), Math.atan2(dx, dz) + Math.PI / 2, '#ffffff', { r: 4, arc: 2.4, th: .3, dur: .25 })); },
     tornado: (id, dur) => { const f = ufol(id, 0); let acc = 0; VX.custom(new THREE.Group(), dur, (k, dt) => { acc += dt; while (acc > .03) { acc -= .03; const p = f(), a = Math.random() * 6.28, h = Math.random() * 9, r = 2 + h * .45; VX.puff(V3(p.x + Math.cos(a) * r, p.y + h, p.z + Math.sin(a) * r), Math.random() < .5 ? '#c8d4dc' : '#9aa8b4', { n: 1, size: 1.4, rise: 1.5, spread: 0, vx: -Math.sin(a) * 14, vz: Math.cos(a) * 14, life: .5, r: 0, h: 0, op: .7 }); } }); VX.swirl(f, STORM, { n: 5, r: 4, dur, h: 4, size: .8, spd: 9 }); },
-    dashT: (id, dur, c) => { const f = ufol(id, 2), col = c === 1 ? GOLD : STORM; for (let k = 0; k < 8; k++) VX.after(k * dur / 8, () => { VX.puff(f(), '#a09080', { n: 2, size: 1.6, rise: .6, spread: .5, life: .7 }); VX.glow(f(), col, { size: 1.5, dur: .25, light: false }); }); },
+    dashT: (id, dur, c) => { const f = ufol(id, 2), col = CO(c); for (let k = 0; k < 8; k++) VX.after(k * dur / 8, () => { VX.puff(f(), '#a09080', { n: 2, size: 1.6, rise: .6, spread: .5, life: .7 }); VX.glow(f(), col, { size: 1.5, dur: .25, light: false }); }); },
     fort: (id, dur) => { const f = ufol(id, 0); VX.shell(f, GOLD, { r: 4.2, dur }); VX.wave(f(), GOLD, { r: 14, dur: .6, dust: false }); VX.glow(ufol(id, 3), GOLD, { size: 3, dur: .5 }); },
-    chain: (id, x1, z1, dur) => { const tip = V3(x1, gy(x1, z1) + 3, z1), f = ufol(id, 3); let k0 = 0; VX.chain(f, () => { const a = f(); return a.clone().lerp(tip, Math.min(1, k0)); }, GOLD, { n: 16, dur: dur + .5 }); VX.custom(new THREE.Group(), dur + .5, k => { k0 = k * (dur + .5) / dur; }); VX.after(dur, () => { VX.glow(tip, GOLD, { size: 2.4, dur: .3 }); VX.sparks(tip, GOLD, { n: 10, speed: 9 }); }); },
+    chain: (id, x1, z1, dur, c = 1) => { const tip = V3(x1, gy(x1, z1) + 3, z1), f = ufol(id, 3); let k0 = 0; VX.chain(f, () => { const a = f(); return a.clone().lerp(tip, Math.min(1, k0)); }, CO(c), { n: 16, dur: dur + .5 }); VX.custom(new THREE.Group(), dur + .5, k => { k0 = k * (dur + .5) / dur; }); VX.after(dur, () => { VX.glow(tip, CO(c), { size: 2.4, dur: .3 }); VX.sparks(tip, CO(c), { n: 10, speed: 9 }); }); },
     roar: (id, r) => { const p = upos(UB(id) || { x: 0, z: 0 }); for (let k = 0; k < 3; k++) VX.after(k * .12, () => VX.wave(p, k === 1 ? '#ffffff' : GOLD, { r: r * (1 - k * .15), dur: .6, dust: k === 0, dc: '#c8a860' })); VX.glow(V3(p.x, p.y + 4, p.z), GOLD, { size: 5, dur: .6 }); VX.pillar(p, GOLD, { r: 3, h: 16, dur: .8 }); VX.sparks(V3(p.x, p.y + 3, p.z), GOLD, { n: 24, speed: 14, size: .3 }); },
     shieldP: id => { VX.shell(ufol(id, 0), '#cfe0ff', { r: 3.6, dur: 2.2 }); VX.glow(ufol(id, 3), '#cfe0ff', { size: 2, dur: .4 }); },
     fball: (x0, z0, x1, z1, dur) => VX.orb(V3(x0, gy(x0, z0) + 4, z0), V3(x1, gy(x1, z1) + 2.5, z1), FIRE, { dur, size: 1.1, arc: 1.5, trail: 'smoke', smoke: '#5a3a2a', boom: false }),
@@ -447,8 +454,28 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     sun: (x, z, r, dur) => { const g = V3(x, gy(x, z) + 5, z); VX.glow(g, '#ffd06a', { size: 3, dur, hold: true, grow: 1.6, pulse: 30 }); VX.swirl(() => V3(x, gy(x, z), z), FIRE, { n: 8, r: r * .8, dur, h: 3, size: .9, spd: 6 }); VX.wave(V3(x, gy(x, z), z), FIRE, { r, dur: dur, dust: false }); },
     sunB: (x, z, r) => { const g = V3(x, gy(x, z) + 3, z); VX.glow(g, '#fff4c8', { size: r * .8, dur: .55 }); for (let k = 0; k < 3; k++) VX.after(k * .1, () => VX.wave(V3(x, gy(x, z), z), k === 1 ? '#ffffff' : FIRE, { r: r * 1.2, dur: .6 })); VX.puff(g, FIRE, { n: 24, size: 3, glow: true, spread: r, rise: 4 }); VX.puff(g, '#2a1a14', { n: 16, size: 3.4, rise: 4, spread: r * .8, life: 2 }); VX.debris(V3(x, gy(x, z), z), '#5a4030', { n: 18, size: .6 }); },
     burn: id => { const u = UB(id); if (u) VX.puff(upos(u, 2), FIRE, { n: 2, size: .9, glow: true, rise: 2, spread: .4 }); },
-    hit: (x, z, c) => VX.sparks(V3(x, gy(x, z) + 2.5, z), c === 1 ? GOLD : c === 2 ? FIRE : STORM, { n: 8, speed: 8, size: .22 }),
-    cast: (id, c) => { const u = UB(id); if (!u) return; const col = c === 1 ? GOLD : c === 2 ? FIRE : STORM; VX.glow(ufol(id, c === 2 ? 6.6 : 3), col, { size: 1.6, dur: .35, light: false }); }
+    hit: (x, z, c) => VX.sparks(V3(x, gy(x, z) + 2.5, z), CO(c), { n: 8, speed: 8, size: .22 }),
+    cast: (id, c) => { const u = UB(id); if (!u) return; VX.glow(ufol(id, c === 2 || c === 4 ? 6.6 : 3), CO(c), { size: 1.6, dur: .35, light: false }); },
+    /* undead heroes (ขุนศึกกระดูก · จอมเวทกระดูก · เงามรณะ) */
+    scream: (id, r) => { const u = UB(id); if (!u) return; const c = upos(u); VX.wave(c, SKG, { r, dur: .6, dc: '#5a7a60' }); VX.after(.1, () => VX.wave(c, '#ffffff', { r: r * .85, dur: .5, dust: false })); VX.puff(upos(u, 3.5), '#7adf9a', { n: 16, size: 1.5, rise: 1.6, spread: 4, op: .6, emi: .4 }); VX.glow(ufol(id, 3.5), SKG, { size: 2, dur: .5 }); },
+    weak: id => { const u = UB(id); if (u) VX.puff(upos(u, .6), '#7adf9a', { n: 3, size: .8, rise: .5, emi: .5 }); },
+    soulslam: (x, z, r) => { const g = V3(x, gy(x, z), z); VX.wave(g, SKG, { r, dur: .6, dc: '#8a8070' }); VX.pillar(g, SKG, { r: 2.2, h: 10, dur: .6, I: 120 }); VX.debris(g, '#8a8070', { n: 16, size: .6 }); VX.puff(g, '#7a8a7a', { n: 18, size: 1.8, rise: 2, spread: r * .6 }); },
+    undy: (id, dur) => { const u = UB(id); if (!u) return; VX.pillar(upos(u), '#ffffff', { r: 2.2, h: 14, dur: .7, I: 120 }); VX.shell(ufol(id, 0), SKG, { r: 3.4, dur }); VX.swirl(ufol(id, 0), SKG, { n: 4, r: 2.8, dur, h: 2.6, size: .4 }); VX.puff(upos(u), '#7adf9a', { n: 14, size: 1.3, rise: 2.5, emi: .5, op: .6 }); },
+    rise: id => { const u = UB(id); if (!u) return; VX.pillar(upos(u), SKG, { r: 1.8, h: 10, dur: 1.4, I: 90 }); VX.puff(upos(u), '#8a9a8a', { n: 14, size: 1.4, rise: 1.2, spread: 2.5 }); VX.debris(upos(u), '#efe6c8', { n: 10, size: .4, bone: true }); },
+    skull: (x0, z0, x1, z1, dur) => VX.orb(V3(x0, gy(x0, z0) + 4, z0), V3(x1, gy(x1, z1) + 1.5, z1), PSN, { dur, size: .8, trail: 'smoke', smoke: '#4a8a2a', boom: false }),
+    pool: (x, z, r, dur) => { const g = V3(x, gy(x, z) + .03, z); VX.pool(g, '#4adf2a', { r, dur }); VX.puff(V3(x, g.y + .3, z), '#5adf3a', { n: 12, size: 1.4, emi: .4, op: .7, spread: r * .6 }); VX.glow(V3(x, g.y + 1.5, z), PSN, { size: 2.6, dur: .3 }); },
+    curse: (x, z, r) => { const g = V3(x, gy(x, z), z); VX.wave(g, PUR, { r, dur: 1, dust: false }); VX.pillar(g, PUR, { r: r * .9, h: 4, dur: 1.2, I: 80 }); VX.after(.4, () => VX.puff(V3(x, g.y + .5, z), '#6a3a8a', { n: 14, size: 1.3, rise: 1, spread: r * .6, op: .6, emi: .3 })); },
+    hands: (x, z, r) => { const g = V3(x, gy(x, z), z); VX.claws(g, '#6a2a8a', { r, n: 22, dur: 1.8 }); VX.puff(g, '#4a2a5a', { n: 20, size: 1.8, rise: .6, spread: r * .7, op: .6, r: r * .5 }); },
+    drain: (id, tid, dur) => { const a = ufol(id, 3), b = ufol(tid, 2.4); VX.beam(a, b, PSN, { w: .4, dur, hold: true }); VX.glow(a, PSN, { size: 1, dur, hold: true, pulse: 30, light: false }); for (let k = 0; k < 8; k++) VX.after(k * dur / 8, () => VX.orb(b(), a(), '#c8ff9a', { dur: .3, size: .3, arc: .5, boom: false })); },
+    souls: (id, r, dur) => VX.swirl(ufol(id, 0), '#b8ff9a', { n: 6, r, dur, h: 3.6, size: .55 }),
+    soulB: (x0, z0, x1, z1) => VX.orb(V3(x0, gy(x0, z0) + 4, z0), V3(x1, gy(x1, z1) + 2.5, z1), '#b8ff9a', { dur: .35, size: .5, arc: .5, trail: 'smoke', smoke: '#9adf7a' }),
+    pierce: (x0, z0, x1, z1) => { VX.puff(V3(x0, gy(x0, z0) + .5, z0), '#6a5a7a', { n: 8, size: 1, rise: .4 }); const yaw = Math.atan2(x1 - x0, z1 - z0); for (let k = 1; k <= 4; k++) VX.after(k * .05, () => { const x = x0 + (x1 - x0) * k / 4, z = z0 + (z1 - z0) * k / 4; VX.slash(V3(x, gy(x, z) + 2.4, z), yaw + Math.PI / 2, k % 2 ? ROSE : '#ffffff', { r: 2.6, arc: 1.6, tilt: .3, dur: .25 }); }); },
+    smoke: (x, z) => VX.puff(V3(x, gy(x, z) + .8, z), '#4a3a5a', { n: 22, size: 2, rise: 1.4, spread: 3.4, op: .8, life: 1.6 }),
+    knife: (x0, z0, x1, z1, dur) => VX.orb(V3(x0, gy(x0, z0) + 2.6, z0), V3(x1, gy(x1, z1) + 2.6, z1), PSN, { dur, size: .3, arc: 0, trail: 'glow', boom: false }),
+    mark: (tid, dur) => { const u = UB(tid); if (!u) return; VX.glow(ufol(tid, 7.5), BLOOD, { size: .9, dur, hold: true, pulse: 20, light: false }); VX.swirl(ufol(tid, 0), BLOOD, { n: 3, r: 1.8, dur, h: 3, size: .25 }); },
+    markB: (x, z) => { const p = V3(x, gy(x, z) + 2.6, z); VX.glow(p, BLOOD, { size: 3.4, dur: .35, I: 90 }); VX.slash(p, 0, '#ff8aa0', { r: 2.6, arc: 3, tilt: 1 }); VX.slash(p, 1.6, '#ffffff', { r: 2.6, arc: 3, tilt: -1 }); VX.sparks(p, BLOOD, { n: 22, speed: 10 }); },
+    shadow: (x0, z0, x1, z1, k) => { VX.puff(V3(x0, gy(x0, z0) + 1.5, z0), '#4a3a5a', { n: 6, size: 1, rise: .4 }); const p = V3(x1, gy(x1, z1) + 2.4, z1); VX.slash(p, Math.random() * 6, k % 2 ? '#ffffff' : ROSE, { r: 2.4, arc: 2.6, tilt: Math.random() * 2 - 1 }); VX.sparks(p, ROSE, { n: 10, speed: 9 }); },
+    psn: id => { const u = UB(id); if (u) VX.puff(upos(u, 2), '#7dff5a', { n: 2, size: .8, emi: .5, rise: 1.4, spread: .4, op: .7 }); }
   };
   const KW = n => kayWeapon(n);
   function vx(name, ...a) { if (!puppet) EV.push(['v', name, ...a.map(x => typeof x === 'number' ? Math.round(x * 100) / 100 : x)]); if (!VX) return; try { VP[name] && VP[name](...a); } catch (e) { console.warn('vx', name, e); } }
@@ -459,6 +486,8 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   const bldAt = (h, x, z, r) => buildings.filter(b => enemy(h.owner, b.owner) && b.done !== undefined && Math.hypot(b.x - x, b.z - z) < r + b.size / 2);
   function onLine(h, x0, z0, dx, dz, len, w) { const out = []; for (const e of units) { if (e.dead || e.hidden || !enemy(h.owner, e.owner) || e.def.flying) continue; const ox = e.x - x0, oz = e.z - z0, a = ox * dx + oz * dz; if (a < 0 || a > len || Math.abs(-ox * dz + oz * dx) > w + e.def.radius) continue; out.push([e, a]); } return out.sort((p, q) => p[1] - q[1]); }
   function burnU(e, h, dur = 3) { if (!h || h.def.passive !== 'blaze' || e.type !== 'unit') return; e.burnT = dur; e.burnD = 10 + 2 * (h.level || 1); e.burnSrc = h; }
+  /* poison: จอมเวทกระดูก's curse stacks it from every skill; knives always poison */
+  function poisonU(e, h, dps) { if (!h || e.type !== 'unit' || e.dead) return; const prev = e.psnT > 0 ? e.psnD : 0; if (dps == null) { if (h.def.passive !== 'curse') return; dps = Math.min(40, prev + 5 + 1.5 * (h.level || 1)); } e.psnT = 4; e.psnD = Math.max(prev, dps); e.psnSrc = h; }
   const stunU = (e, d) => { if (e.type === 'unit') e.stunT = Math.max(e.stunT || 0, e.def.hero ? d * .6 : d); };
   const knockUp = (e, d) => { stunU(e, d); vx('hop', e.id, d, 4); };
   const dir = (h, t) => { const dx = t.x - h.x, dz = t.z - h.z, L = Math.hypot(dx, dz) || 1; return [dx / L, dz / L, L]; };
@@ -500,12 +529,50 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
         KZ.push({ t: .4, f: () => { snd('mx:explode', x, z); for (const e of foesAt(h, x, z, 6)) { damage(e, v('dmg'), h); burnU(e, h); e.stunT = Math.max(e.stunT || 0, .3); } for (const b of bldAt(h, x, z, 6)) damage(b, v('dmg'), h); } }); } }); },
     sunburst: (h, t, v, A) => { h.rig && h.rig.play('Ranged_Magic_Spellcasting_Long', 1, true); vx('sun', t.x, t.z, A.radius, 1.5); snd('mx:charge', t.x, t.z);
       for (let k = 0; k < 6; k++) KZ.push({ t: k * .25, f: () => { for (const e of foesAt(h, t.x, t.z, A.radius + 4)) { const d = Math.hypot(e.x - t.x, e.z - t.z); if (d > 2 && !e.def.siege) { const s = Math.min(d - 1, e.def.hero ? 1.2 : 2.4); e.x += (t.x - e.x) / d * s; e.z += (t.z - e.z) / d * s; e.slowT = 1; } } } });
-      KZ.push({ t: 1.5, f: () => { vx('sunB', t.x, t.z, A.radius); snd('mx:meteor', t.x, t.z); for (const e of foesAt(h, t.x, t.z, A.radius)) { damage(e, v('dmg'), h); burnU(e, h); } for (const b of bldAt(h, t.x, t.z, A.radius)) damage(b, v('dmg') * .5, h); } }); }
+      KZ.push({ t: 1.5, f: () => { vx('sunB', t.x, t.z, A.radius); snd('mx:meteor', t.x, t.z); for (const e of foesAt(h, t.x, t.z, A.radius)) { damage(e, v('dmg'), h); burnU(e, h); } for (const b of bldAt(h, t.x, t.z, A.radius)) damage(b, v('dmg') * .5, h); } }); },
+    /* ขุนศึกกระดูก */
+    skbash: (h, t, v, A) => { h.rig && h.rig.play('Melee_Block_Attack', 1.2, true); const [dx, dz, L0] = dir(h, t), L = Math.min(A.range, L0), sx = h.x, sz = h.z; h.rot = Math.atan2(dx, dz); moveU(h, h.x + dx * L, h.z + dz * L, .3); vx('dashT', h.id, .3, 3); snd('mx:dash', h.x, h.z);
+      KZ.push({ t: .3, f: () => { for (const [e] of onLine(h, sx, sz, dx, dz, L + 2, 2.6)) { damage(e, v('dmg'), h); stunU(e, v('stun')); vx('hit', e.x, e.z, 3); } vx('scream', h.id, 5); snd('mx:clang', h.x, h.z); } }); },
+    skscream: (h, t, v, A) => { h.rig && h.rig.play('Skeletons_Taunt', 1.6, true); vx('scream', h.id, A.radius); snd('mx:whoomp', h.x, h.z);
+      for (const e of foesAt(h, h.x, h.z, A.radius)) { damage(e, v('dmg'), h); e.slowT = Math.max(e.slowT || 0, v('dur')); e.weakT = v('dur'); vx('weak', e.id); } },
+    skhook: (h, t, v, A) => { h.rig && h.rig.play('Throw', 1, true); const [dx, dz] = dir(h, t); h.rot = Math.atan2(dx, dz); const hit = onLine(h, h.x, h.z, dx, dz, A.range, 2)[0], L = hit ? hit[1] : A.range, dur = Math.max(.15, L / 60);
+      vx('chain', h.id, h.x + dx * L, h.z + dz * L, dur, 3); snd('mx:clang', h.x, h.z);
+      if (hit) KZ.push({ t: dur, f: () => { const e = hit[0]; if (e.dead) return; damage(e, v('dmg'), h); if (!e.def.siege) moveU(e, h.x + dx * 4, h.z + dz * 4, .3, 1); KZ.push({ t: .3, f: () => stunU(e, v('stun') / (e.def.hero ? .6 : 1)) }); } }); },
+    sksoul: (h, t, v, A) => { h.rig && h.rig.play('Melee_1H_Attack_Jump_Chop', 1, true); h.invulT = Math.max(h.invulT || 0, .6); const [dx, dz, L0] = dir(h, t), L = Math.min(A.range, L0); h.rot = Math.atan2(dx, dz); moveU(h, h.x + dx * L, h.z + dz * L, .55, 8); snd('mx:charge', h.x, h.z);
+      KZ.push({ t: .55, f: () => { vx('soulslam', h.x, h.z, A.radius); snd('mx:quake', h.x, h.z); for (const e of foesAt(h, h.x, h.z, A.radius)) { damage(e, v('dmg'), h); knockUp(e, 1); } for (const b of bldAt(h, h.x, h.z, A.radius)) damage(b, v('dmg') * .3, h); } }); },
+    skking: (h, t, v, A) => { h.rig && h.rig.play('Skeletons_Taunt', 1.4, true); h.stunT = 0; h.slowT = 0; h.undyT = v('dur'); h.vampT = 5; vx('undy', h.id, v('dur')); snd('mx:shield', h.x, h.z); },
+    /* จอมเวทกระดูก */
+    skskull: (h, t, v, A) => { h.rig && h.rig.play('Ranged_Magic_Shoot', 1, true); const [dx, dz, L0] = dir(h, t), L = Math.min(A.range, L0), x = h.x + dx * L, z = h.z + dz * L, dur = Math.max(.25, L / 50); h.rot = Math.atan2(dx, dz); vx('skull', h.x, h.z, x, z, dur); snd('mx:magic', h.x, h.z);
+      KZ.push({ t: dur, f: () => { vx('pool', x, z, A.radius, 3); snd('mx:magicHit', x, z); for (const e of foesAt(h, x, z, A.radius)) { damage(e, v('dmg'), h); poisonU(e, h); }
+        for (let k = 1; k <= 6; k++) KZ.push({ t: k * .5, f: () => { for (const e of foesAt(h, x, z, A.radius - .5)) { damage(e, v('dmg') * .12, h); poisonU(e, h); } } }); } }); },
+    skcircle: (h, t, v, A) => { h.rig && h.rig.play('Ranged_Magic_Raise', 1, true); const x = t.x, z = t.z; vx('curse', x, z, A.radius); snd('mx:magic', x, z);
+      KZ.push({ t: .4, f: () => { for (const e of foesAt(h, x, z, A.radius)) { damage(e, v('dmg'), h); e.silT = Math.max(e.silT || 0, v('dur')); poisonU(e, h); } } }); },
+    skdrain: (h, t, v, A) => { h.rig && h.rig.play('Ranged_Magic_Spellcasting', 1, true); h.rot = Math.atan2(t.x - h.x, t.z - h.z); vx('drain', h.id, t.id, 2); snd('mx:magic', h.x, h.z);
+      for (let k = 0; k < 8; k++) KZ.push({ t: k * .25, f: () => { if (h.dead || t.dead || Math.hypot(t.x - h.x, t.z - h.z) > A.range + 8) return; const hp0 = t.hp; damage(t, v('dmg'), h); h.hp = Math.min(h.maxHp, h.hp + Math.max(0, hp0 - t.hp) * .8); poisonU(t, h); } }); },
+    skhands: (h, t, v, A) => { h.rig && h.rig.play('Ranged_Magic_Summon', 1, true); const x = t.x, z = t.z; vx('hands', x, z, A.radius); snd('mx:quake', x, z);
+      KZ.push({ t: .5, f: () => { for (const e of foesAt(h, x, z, A.radius)) { damage(e, v('dmg'), h); stunU(e, v('stun')); poisonU(e, h); } } }); },
+    sksouls: (h, t, v, A) => { h.rig && h.rig.play('Ranged_Magic_Spellcasting_Long', 1, true); vx('souls', h.id, 4.5, 1.5); snd('mx:whoomp', h.x, h.z);
+      KZ.push({ t: 1.5, f: () => { if (h.dead) return; const foes = foesAt(h, h.x, h.z, A.radius).sort((a, b) => (b.def.hero ? 1 : 0) - (a.def.hero ? 1 : 0) || Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z)); if (!foes.length) return;
+        for (let k = 0; k < 6; k++) { const e = foes[k % foes.length]; vx('soulB', h.x, h.z, e.x, e.z); KZ.push({ t: .35, f: () => { if (!e.dead) { damage(e, v('dmg'), h); poisonU(e, h); } } }); } snd('mx:magicHit', h.x, h.z); } }); },
+    /* เงามรณะ */
+    skpierce: (h, t, v, A) => { h.rig && h.rig.play('Melee_Dualwield_Attack_Stab', 1.3, true); const [dx, dz, L0] = dir(h, t), L = Math.min(A.range, L0), sx = h.x, sz = h.z; h.rot = Math.atan2(dx, dz); moveU(h, h.x + dx * L, h.z + dz * L, .22); vx('pierce', sx, sz, sx + dx * L, sz + dz * L); snd('mx:stab', h.x, h.z);
+      KZ.push({ t: .22, f: () => { for (const [e] of onLine(h, sx, sz, dx, dz, L + 1.5, 2.2)) { damage(e, v('dmg'), h); vx('hit', e.x, e.z, 5); } } }); },
+    sksmoke: (h, t, v, A) => { vx('smoke', h.x, h.z); snd('mx:whoomp', h.x, h.z); h.invisT = v('dur'); h.wwBonus = 0; h.target = null; if (h.state === 'attack') h.state = 'idle'; },
+    skknives: (h, t, v, A) => { h.rig && h.rig.play('Throw', 1.2, true); const [dx, dz] = dir(h, t), a0 = Math.atan2(dx, dz), L = A.range, sx = h.x, sz = h.z; h.rot = a0; snd('mx:swing', h.x, h.z);
+      for (const k of [-1, 0, 1]) { const a = a0 + k * .22, ex = Math.sin(a), ez = Math.cos(a), hit = onLine(h, sx, sz, ex, ez, L, 1.6)[0], d = hit ? hit[1] : L, dur = Math.max(.1, d / 70); vx('knife', sx, sz, sx + ex * d, sz + ez * d, dur);
+        if (hit) KZ.push({ t: dur, f: () => { const e = hit[0]; if (e.dead) return; damage(e, v('dmg'), h); poisonU(e, h, 6 + 2 * (h.level || 1)); e.slowT = Math.max(e.slowT || 0, 2); vx('hit', e.x, e.z, 3); } }); } },
+    skmark: (h, t, v, A) => { h.rig && h.rig.play('Use_Item', 1, true); vx('mark', t.id, 2.5); snd('mx:magic', t.x, t.z);
+      KZ.push({ t: 2.5, f: () => { if (t.dead) return; const miss = 1 - t.hp / t.maxHp; vx('markB', t.x, t.z); snd('mx:explode', t.x, t.z); damage(t, v('dmg') * (1 + miss * 1.5), h); } }); },
+    skshadow: (h, t, v, A) => { const hit = new Set(); h.invulT = Math.max(h.invulT || 0, 1.2);
+      for (let n = 0; n < 4; n++) KZ.push({ t: n * .24, f: () => { if (h.dead) return; const e = foesAt(h, h.x, h.z, A.radius).filter(o => !hit.has(o)).sort((a, b) => (b.def.hero ? 1 : 0) - (a.def.hero ? 1 : 0) || Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z))[0]; if (!e) return; hit.add(e);
+        const a = Math.atan2(h.x - e.x, h.z - e.z), f = grid.nearestFree(e.x - Math.sin(a) * 2.4, e.z - Math.cos(a) * 2.4, 6); const x0 = h.x, z0 = h.z; if (f) { h.x = f.x; h.z = f.z; h.path = []; } h.rot = Math.atan2(e.x - h.x, e.z - h.z);
+        h.rig && h.rig.play(n % 2 ? 'Melee_Dualwield_Attack_Chop' : 'Melee_Dualwield_Attack_Slice', 2, true); vx('shadow', x0, z0, e.x, e.z, n); snd('mx:slash', e.x, e.z); damage(e, v('dmg'), h); } }); }
   };
-  const KIT_COL = { tank: 1, mage: 2, fighter: 0 };
+  const KIT_COL = { tank: 1, mage: 2, fighter: 0, skwar: 3, skmage: 4, skrogue: 5 };
+  const VOX = d => d.voice || d.kay;
   function kayCast(h, id, t) { const A = ABILITIES[id], lv = h.ab[id], v = f => abVal(A, f, lv), M = A.mech || id; if (!KM[M]) return false;
     h.mana -= A.mana; h.cds[id] = A.cd; h.swingT = 0; h.hitDone = true; if (t && t.x != null && t !== h) h.rot = Math.atan2(t.x - h.x, t.z - h.z);
-    const kit = h.def.kay; KM[M](h, t || h, v, A); vx('cast', h.id, KIT_COL[kit] || 0); snd('mx:vx_' + kit + '_eff', h.x, h.z);
+    const kit = h.def.kay; KM[M](h, t || h, v, A); vx('cast', h.id, KIT_COL[kit] || 0); snd('mx:vx_' + VOX(h.def) + '_eff', h.x, h.z);
     if (h.state === 'cast') { h.state = 'idle'; h.cast = null; } return true; }
   /* per-frame (host): skill timers, skill movement, burning, tornado speed */
   function kayTick(dt) {
@@ -513,11 +580,18 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     for (let i = MOV.length - 1; i >= 0; i--) { const m = MOV[i], u = m.u; m.t += dt; const k = Math.min(1, m.t / m.dur); if (u.dead) { MOV.splice(i, 1); continue; } u.x = m.x0 + (m.x1 - m.x0) * k; u.z = m.z0 + (m.z1 - m.z0) * k; u.path = []; if (k >= 1) { MOV.splice(i, 1); m.onEnd && m.onEnd(); } }
     for (const u of units) { if (u.dead) continue;
       if (u.burnT > 0) { u.burnT -= dt; u.burnAcc = (u.burnAcc || 0) + u.burnD * dt; if (u.burnAcc >= 8) { const d = u.burnAcc; u.burnAcc = 0; damage(u, d, u.burnSrc && !u.burnSrc.dead ? u.burnSrc : null); if (Math.random() < .5) vx('burn', u.id); } }
-      if (u.redT > 0) u.redT -= dt; if (u.torT > 0) { u.torT -= dt; u.msB = (u.msB || 0) + .4; } }
+      if (u.redT > 0) u.redT -= dt; if (u.torT > 0) { u.torT -= dt; u.msB = (u.msB || 0) + .4; }
+      if (u.psnT > 0) { u.psnT -= dt; u.psnAcc = (u.psnAcc || 0) + u.psnD * dt; if (u.psnAcc >= 8) { const d = u.psnAcc; u.psnAcc = 0; damage(u, d, u.psnSrc && !u.psnSrc.dead ? u.psnSrc : null); if (Math.random() < .5) vx('psn', u.id); } }
+      if (u.weakT > 0) u.weakT -= dt; if (u.silT > 0) u.silT -= dt; if (u.undyT > 0) u.undyT -= dt; if (u.vampT > 0) u.vampT -= dt; }
     if (VX) VX.tick(dt); }
-  function kaySpawn(u) { if (!u.def.kay || !kayReady() || u.kayOn) return; const old = u.mesh, p = makeKayHero(THREE, u.def.kay, { height: u.def.height || 6.4, inject: fow.inject, shadows, team: PL(u.owner).hex });
+  function kaySpawn(u) { if (!u.def.kay || !kayReady(u.def.kay) || u.kayOn) return; const old = u.mesh, p = makeKayHero(THREE, u.def.kay, { height: u.def.height || 6.4, inject: fow.inject, shadows, team: PL(u.owner).hex });
     const keep = old.children.filter(c => c.geometry && c.geometry.type === 'RingGeometry'); for (const c of keep) p.root.add(c);
     scene.remove(old); u.mesh = p.root; u.rig = p; u.tool = null; u.nug = null; u.log = null; u.kayOn = true; scene.add(u.mesh); placeUnit(u); if (u.dead) p.play('Death01', 1, true); }
+  /* chibi soldiers (human + undead): swap the stand-in figure for the KayKit one once the models are in */
+  function kuSpawn(u) { if (u.kuOn || !KU[u.kind] || !kuReady(u.kind)) return; const old = u.mesh, p = makeKayUnit(THREE, KU[u.kind], { inject: fow.inject, shadows, team: PL(u.owner).hex });
+    scene.remove(old); u.mesh = p.root; u.rig = p; u.cre = null; u.tool = p.tool; u.nug = p.gold; u.log = p.log; u.kuOn = true; p.root.visible = old.visible; scene.add(u.mesh); placeUnit(u);
+    if (u.dead) p.play('Death01', 1, true); }
+  let kuT = 0; const kuSweep = dt => { kuT -= dt; if (kuT > 0) return; kuT = .5; for (const u of units) if (!u.kuOn && KU[u.kind]) kuSpawn(u); };
   try { VX = makeVFX(THREE, scene, { cap: 520 }); } catch (e) { console.warn('vfx', e); }
   function doCast(h, id, t) {
     if (h.def.kay && kayCast(h, id, t)) return true;
@@ -653,7 +727,14 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     if (ab('tranq') && units.filter(a => !a.dead && a.owner === h.owner && a.hp < a.maxHp * .6 && Math.hypot(a.x - h.x, a.z - h.z) < 25).length >= 5) return cast(h, X);
     if (!near.length) return;
     const tgt = near.find(e => e.def.hero) || near.sort((a, b) => b.hp - a.hp)[0];
+    if (h.silT > 0) return;
     { const n = r => near.filter(e => Math.hypot(e.x - h.x, e.z - h.z) < r).length, P_ = { x: tgt.x, z: tgt.z };
+      if (ab('skking') && h.hp < h.maxHp * .35) return cast(h, X); if (ab('sksoul') && n(16) >= 3) return cast(h, X, P_); if (ab('skscream') && n(12) >= 2) return cast(h, X);
+      if (ab('skhook') && (tgt.def.hero || (atk(tgt) && atk(tgt).range > 5))) return cast(h, X, P_); if (ab('skbash') && Math.hypot(tgt.x - h.x, tgt.z - h.z) < 18) return cast(h, X, P_);
+      if (ab('sksouls') && near.length >= 2) return cast(h, X); if (ab('skhands') && near.length >= 3) return cast(h, X, P_); if (ab('skcircle') && near.length >= 2) return cast(h, X, P_);
+      if (ab('skdrain') && Math.hypot(tgt.x - h.x, tgt.z - h.z) < 24) return cast(h, X, tgt); if (ab('skskull')) return cast(h, X, P_);
+      if (ab('skshadow') && n(18) >= 2) return cast(h, X); if (ab('skmark') && Math.hypot(tgt.x - h.x, tgt.z - h.z) < 20 && (tgt.def.hero || tgt.hp > 300)) return cast(h, X, tgt);
+      if (ab('sksmoke') && h.hp < h.maxHp * .4) return cast(h, X); if (ab('skpierce') && Math.hypot(tgt.x - h.x, tgt.z - h.z) < 18) return cast(h, X, P_); if (ab('skknives')) return cast(h, X, P_);
       if (ab('tornado') && n(12) >= 3) return cast(h, X); if (ab('lroar') && n(14) >= 3) return cast(h, X); if (ab('sunburst') && near.length >= 4) return cast(h, X, P_);
       if (ab('stormcut') && near.length >= 3) return cast(h, X, P_); if (ab('lslam') && n(12) >= 3) return cast(h, X); if (ab('frain') && near.length >= 4) return cast(h, X, P_);
       if (ab('fortress') && n(12) >= 3) return cast(h, X); if (ab('axespin') && n(9) >= 2) return cast(h, X); if (ab('axeleap')) return cast(h, X, P_); if (ab('boomer')) return cast(h, X, P_);
@@ -681,6 +762,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     if (u.state === 'idle' && think) { const e = findEnemy(u, 18); if (e && Math.hypot(e.x - u.camp.x, e.z - u.camp.z) < 22) { u.target = e; u.after = 'idle'; u.state = 'attack'; u.chaseT = 0; } }
   }
   function shoot(from, target, dmg, height = 3.2, a = from.def.attack) {
+    if (from.kuOn && height === 3.2) height = (KU[from.kind].height || 3) * .7;
     const [geo, mat] = MIS[a.missile] || MIS.arrow; const m = new THREE.Mesh(geo, mat);
     const sy = (from.type === 'building' ? (from.final.userData.height || 10) * .85 : height) + heightAt(from.x, from.z);
     m.position.set(from.x, sy, from.z); scene.add(m);
@@ -798,6 +880,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       const a = atk(u);
       u.think -= dt;
       const think = u.think <= 0; if (think) u.think = .35 + Math.random() * .15;
+      if (u.riseT > 0) { u.riseT -= dt; if (u.rig) u.rig.mixer.update(dt); placeUnit(u); continue; }
       if (u.rebirthT > 0) { u.rebirthT -= dt; if (u.rig) u.rig.mixer.update(dt); if (u.rebirthT <= 0) { u.hp = u.maxHp; u.mana = u.maxMana; u.stunT = 0; if (u.rig) u.rig.play('Idle_Loop'); burst(u.x, u.z, '#ffb347', 3.5); } placeUnit(u); continue; }
       if (u.stunT > 0) { u.stunT -= dt; u.swingT = null; if (u.rig) u.rig.play('Idle_Loop', .3); if (u.rig) u.rig.mixer.update(dt * .2); if (u.cre) u.cre.mixer.update(0); if (u.kind === 'golem') animateGolem(u.mesh, 0, false, false); if (u.owner !== 0 && !u.hidden) u.mesh.visible = fow.isVisible(u.x, u.z); continue; }
       if (u.camp) creepAI(u, think, dt);
@@ -939,7 +1022,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       b.ring.visible = b.sel;
       if (b.done && b.smoke) tickSmoke(b.smoke, dt);
     }
-    updateMissiles(dt); updateZones(dt); kayTick(dt); for (const u of units) if (u.def.kay && !u.kayOn) kaySpawn(u);
+    updateMissiles(dt); updateZones(dt); kayTick(dt); for (const u of units) if (u.def.kay && !u.kayOn) kaySpawn(u); kuSweep(dt);
     auraT -= dt; if (auraT <= 0) { auraT = .5; auras(); updateTowers(.5); }
     for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dt; f.m.scale.setScalar(f.r * (.4 + f.t * 1.6)); f.m.material.opacity = Math.max(0, 1 - f.t / .6); if (f.t > .6) { scene.remove(f.m); fx.splice(i, 1); } }
     for (let i = rubble.length - 1; i >= 0; i--) { const r = rubble[i]; r.t -= dt; if (r.t <= 0) { scene.remove(r.mesh); rubble.splice(i, 1); } }
@@ -1082,7 +1165,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     if (s.end && !ended) { ended = true; onEnd && onEnd(s.end === 1); }
   }
   function puppetUpdate(dt) {
-    if (VX) VX.tick(dt); for (const u of units) if (u.def.kay && !u.kayOn) kaySpawn(u);
+    if (VX) VX.tick(dt); for (const u of units) if (u.def.kay && !u.kayOn) kaySpawn(u); kuSweep(dt);
     for (let i = units.length - 1; i >= 0; i--) {
       const u = units[i]; u.anim += dt;
       if (u.tx != null) { const dx = u.tx - u.x, dz = u.tz - u.z; if (Math.hypot(dx, dz) > 25) { u.x = u.tx; u.z = u.tz; } else { const k = Math.min(1, dt * 7); u.x += dx * k; u.z += dz * k; } let dr = u.trot - u.rot; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); u.rot += dr * Math.min(1, dt * 10); }

@@ -1,6 +1,6 @@
 /* Life around buildings: a trampled-earth patch under each one, KayKit props (barrels, crates, flags, lumber...)
    in the margin of the footprint, and chimney smoke. Front of a building faces +z. */
-import { scaled } from './assets.js?v=17';
+import { scaled } from './assets.js?v=18';
 
 const K = 8;                       // prop scale so a barrel comes up to a peasant's waist
 const FIT = .9;                   // building model fills 84% of its footprint, props use the margin
