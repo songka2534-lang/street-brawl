@@ -1,11 +1,11 @@
 /* Asni Wars — a human bot. Plays the same rules as you: gathers, builds, trains, attacks in waves, defends.
    difficulty: 'easy' | 'normal' | 'hard' */
-import { BUILDINGS, UNITS } from './data.js?v=8';
+import { BUILDINGS, UNITS } from './data.js?v=9';
 
 const LEVEL = {
-  easy:   { workers: 12, goldWorkers: 6, firstWave: 300, waveEvery: 170, waveSize: 5, grow: 1, barracks: 1, towers: 0, think: 2.2, armyCap: 14 },
-  normal: { workers: 16, goldWorkers: 8, firstWave: 230, waveEvery: 140, waveSize: 7, grow: 2, barracks: 1, towers: 1, think: 1.4, armyCap: 24 },
-  hard:   { workers: 20, goldWorkers: 10, firstWave: 190, waveEvery: 120, waveSize: 9, grow: 3, barracks: 2, towers: 2, think: .9, armyCap: 34 }
+  easy:   { workers: 12, goldWorkers: 6, firstWave: 300, waveEvery: 170, waveSize: 5, grow: 1, barracks: 1, towers: 0, think: 2.2, armyCap: 14, tier: 1 },
+  normal: { workers: 16, goldWorkers: 8, firstWave: 230, waveEvery: 140, waveSize: 7, grow: 2, barracks: 1, towers: 1, think: 1.4, armyCap: 24, tier: 2 },
+  hard:   { workers: 20, goldWorkers: 10, firstWave: 190, waveEvery: 120, waveSize: 9, grow: 3, barracks: 2, towers: 2, think: .9, armyCap: 34, tier: 3 }
 };
 
 export function createBot(game, grid, owner, difficulty = 'normal') {
@@ -15,16 +15,16 @@ export function createBot(game, grid, owner, difficulty = 'normal') {
   const mine = () => game.units.filter(u => u.owner === owner && !u.dead);
   const blds = () => game.buildings.filter(b => b.owner === owner);
   const count = k => blds().filter(b => b.kind === k).length;
-  const hall = () => blds().find(b => b.kind === 'hall');
+  const HALLK = ['hall', 'keep', 'castle']; const hall = () => blds().find(b => HALLK.includes(b.kind));
 
   // defend: anything of ours hit by an enemy pulls the army there
   game.onHit((t, src) => {
     if (t.owner !== owner || !src || src.owner === owner || src.dead) return;
     if (game.time < defendT) return; defendT = game.time + 4;
-    const army = mine().filter(u => !u.def.worker && !u.def.flying && u.state !== 'attack');
+    const army = mine().filter(u => !u.def.worker && u.kind !== 'scout' && u.state !== 'attack');
     const near = army.filter(u => Math.hypot(u.x - t.x, u.z - t.z) < 160);
     if (near.length) game.attackMove(near, src.x, src.z);
-    if (t.type === 'building' && t.kind === 'hall' && near.length < 3 && t.hp < t.maxHp * .5) { const h = hall(); if (h && !h.militiaUsed) { h.militiaUsed = game.time; game.callToArms(h); } }
+    if (t.type === 'building' && HALLK.includes(t.kind) && near.length < 3 && t.hp < t.maxHp * .5) { const h = hall(); if (h && !h.militiaUsed) { h.militiaUsed = game.time; game.callToArms(h); } }
   });
 
   /* find a free spot for a building near the hall, keeping the hall-mine lane and edges clear */
@@ -58,7 +58,7 @@ export function createBot(game, grid, owner, difficulty = 'normal') {
 
   function think() {
     const h = hall(); if (!h) return;
-    const units = mine(), workers = units.filter(u => u.def.worker), army = units.filter(u => !u.def.worker && !u.def.flying);
+    const units = mine(), workers = units.filter(u => u.def.worker), army = units.filter(u => !u.def.worker && u.kind !== 'scout');
     const sites = blds().filter(b => !b.done);
     // keep construction sites staffed
     for (const b of sites) if (!b.builders.size && !units.some(u => u.site === b)) { const w = builder(); if (w) game.build(w, b); }
@@ -66,7 +66,7 @@ export function createBot(game, grid, owner, difficulty = 'normal') {
     const onGold = workers.filter(u => u.res && u.res.type === 'mine' || u.state === 'inMine').length;
     for (const w of workers) {
       if (w.state !== 'idle' || w.militia > 0) continue;
-      if (onGold < L.goldWorkers && me.mine && me.mine.gold > 0) game.gather(w, me.mine);
+      if (onGold < L.goldWorkers + (me.wood > 500 ? 4 : 0) && me.mine && me.mine.gold > 0) game.gather(w, me.mine);
       else { const lm = blds().find(b => b.kind === 'lumber' && b.done); const t = nearestTree(lm ? lm.x : h.x, lm ? lm.z : h.z); if (t) game.gather(w, t); }
     }
     // supply first
@@ -82,11 +82,30 @@ export function createBot(game, grid, owner, difficulty = 'normal') {
     if (count('tower') + count('guard') < L.towers && nB >= 1 && workers.length >= 10) { tryBuild('tower'); return; }
     for (const t of blds().filter(b => b.kind === 'tower' && b.done && !b.upgrading)) game.upgrade(t, 0);
     if (count('smith') < 1 && workers.length >= 13 && difficulty !== 'easy') { tryBuild('smith'); }
-    // army
-    if (army.length < L.armyCap) for (const b of blds().filter(b => b.kind === 'barracks' && b.done && b.queue.length < 2)) {
-      const archers = army.filter(u => u.kind === 'archer').length;
-      game.train(b, archers < army.length * .45 ? 'archer' : 'footman');
+    // tech up: keep -> church/workshop -> castle -> aviary, plus smith research
+    const T = game.tier(owner), busyHall = h.upgrading || h.queue.length > 1;
+    const upNext = T < L.tier && count('smith') && game.time > 300 && h.def.upgrades && h.def.upgrades[0];
+    const saving = upNext && !h.upgrading && me.gold < upNext.gold + 60;
+    if (T < L.tier && !busyHall && workers.length >= L.workers - 2 && count('smith') && game.time > 300 && (T < 2 || count('church'))) { const up = h.def.upgrades && h.def.upgrades[0]; if (up && game.canAfford(up, owner, false)) game.upgrade(h, 0); }
+    if (T >= 2) {
+      if (count('church') < 1) tryBuild('church');
+      else if (difficulty === 'hard' && count('workshop') < 1) tryBuild('workshop');
+      for (const t of blds().filter(b => b.kind === 'tower' && b.done && !b.upgrading)) game.upgrade(t, 1);
     }
+    if (T >= 3 && count('aviary') < 1) tryBuild('aviary');
+    const sm = blds().find(b => b.kind === 'smith' && b.done && !b.researching);
+    if (sm && army.length >= 6 && !saving) game.research(sm, (me.tech.weapon <= me.tech.armor) ? 0 : 1);
+    // army (hold back while saving for the next tier)
+    if (army.length < L.armyCap + 6) for (const b of blds().filter(b => ['church', 'workshop', 'aviary'].includes(b.kind) && b.done && !b.queue.length)) {
+      const k = b.kind === 'church' ? (army.filter(u => u.kind === 'priest').length <= army.filter(u => u.kind === 'mage').length ? 'priest' : 'mage') : b.kind === 'workshop' ? 'catapult' : 'gryphon';
+      const cnt = army.filter(u => u.kind === k).length;
+      if (cnt < (k === 'catapult' ? 3 : k === 'gryphon' ? 6 : 4)) game.train(b, k);
+    }
+    if (army.length < L.armyCap && !saving) for (const b of blds().filter(b => b.kind === 'barracks' && b.done && b.queue.length < 2)) {
+      const archers = army.filter(u => u.kind === 'archer').length;
+      game.train(b, game.tier(owner) >= 3 && game.hasDone(owner, 'smith') && Math.random() < .4 ? 'knight' : archers < army.length * .45 ? 'archer' : 'footman');
+    }
+
     for (const b of blds().filter(b => b.def.trains && !b.rally)) b.rally = { x: h.x + (Math.sign(-h.x) * 30), z: h.z + Math.sign(-h.z) * 30 };
     // attack waves
     const ready = army.filter(u => u.state === 'idle' || u.state === 'move');
@@ -99,7 +118,7 @@ export function createBot(game, grid, owner, difficulty = 'normal') {
   }
   function target(from) {
     let best = null, bd = 1e9;
-    for (const b of game.buildings) if (game.enemy(owner, b.owner)) { const d = Math.hypot(b.x - from.x, b.z - from.z) + (b.kind === 'hall' ? 0 : 20); if (d < bd) { bd = d; best = b; } }
+    for (const b of game.buildings) if (game.enemy(owner, b.owner)) { const d = Math.hypot(b.x - from.x, b.z - from.z) + (['hall', 'keep', 'castle'].includes(b.kind) ? 0 : 20); if (d < bd) { bd = d; best = b; } }
     return best;
   }
 

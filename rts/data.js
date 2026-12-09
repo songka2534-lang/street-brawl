@@ -7,19 +7,26 @@ export const POP_MAX = 100;
 
 /* size = footprint edge in world units (multiple of 2). model = KayKit file stem (team colour added at load). */
 export const BUILDINGS = {
-  hall:      { name: 'ศาลากลาง', key: 'T', gold: 385, wood: 205, time: 60, size: 20, hp: 1500, armor: 5, model: 'barracks', pop: 12, drop: ['gold', 'wood'], tier: 1, vision: 55, trains: ['peasant'], desc: 'ผลิตชาวนา รับทองและไม้ ให้ประชากร +12' },
+  hall:      { name: 'ศาลากลาง', key: 'T', gold: 385, wood: 205, time: 60, size: 20, hp: 1500, armor: 5, model: 'barracks', pop: 12, drop: ['gold', 'wood'], tier: 1, vision: 55, trains: ['peasant'], upgrades: [{ to: 'keep', key: 'U', gold: 315, wood: 190, time: 60, req: 'barracks' }], desc: 'ผลิตชาวนา รับทองและไม้ ให้ประชากร +12' },
+  keep:      { name: 'ป้อมปราการ', gold: 700, wood: 395, time: 60, size: 20, hp: 2000, armor: 5, model: 'castle', pop: 12, drop: ['gold', 'wood'], tier: 2, vision: 60, trains: ['peasant'], upgrades: [{ to: 'castle', key: 'U', gold: 325, wood: 230, time: 70, req: 'church' }], desc: 'Tier 2 · ปลดล็อกโบสถ์ โรงจักรกล หอปืนใหญ่ หอเวท' },
+  castle:    { name: 'ปราสาท', gold: 1025, wood: 625, time: 70, size: 20, hp: 2500, armor: 6, model: 'castle', corners: true, pop: 12, drop: ['gold', 'wood'], tier: 3, vision: 65, trains: ['peasant'], desc: 'Tier 3 · ปลดล็อกอัศวินและรังกริฟฟอน' },
   house:     { name: 'บ้าน', key: 'F', gold: 80, wood: 20, time: 25, size: 8, hp: 500, armor: 5, model: ['home_A', 'home_B'], pop: 6, tier: 1, vision: 18, desc: 'เพิ่มประชากร +6' },
-  barracks:  { name: 'ค่ายทหาร', key: 'B', gold: 160, wood: 60, time: 45, size: 14, hp: 1200, armor: 5, model: 'archeryrange', tier: 1, vision: 26, trains: ['footman', 'archer'], desc: 'ผลิตทหารราบและนักธนู' },
-  lumber:    { name: 'โรงเลื่อย', key: 'L', gold: 120, wood: 0, time: 40, size: 12, hp: 900, armor: 5, model: 'lumbermill', drop: ['wood'], tier: 1, vision: 24, desc: 'จุดส่งไม้ใกล้ป่า · อัปเกรดตัดไม้ (รอบที่ 4)' },
-  smith:     { name: 'โรงตีเหล็ก', key: 'S', gold: 140, wood: 60, time: 45, size: 12, hp: 1000, armor: 5, model: 'blacksmith', tier: 1, vision: 24, desc: 'อัปเกรดอาวุธและเกราะ (รอบที่ 4)' },
-  tower:     { name: 'หอสังเกต', key: 'O', gold: 30, wood: 20, time: 20, size: 6, hp: 500, armor: 5, model: 'tower_base', tier: 1, vision: 50, upgrades: [{ to: 'guard', key: 'G', gold: 70, wood: 50, time: 25 }], desc: 'มองเห็นไกล · ยกระดับเป็นหอธนูได้' },
+  barracks:  { name: 'ค่ายทหาร', key: 'B', gold: 160, wood: 60, time: 45, size: 14, hp: 1200, armor: 5, model: 'archeryrange', tier: 1, vision: 26, trains: ['footman', 'archer', 'knight'], desc: 'ผลิตทหารราบและนักธนู' },
+  lumber:    { name: 'โรงเลื่อย', key: 'L', gold: 120, wood: 0, time: 40, size: 12, hp: 900, armor: 5, model: 'lumbermill', drop: ['wood'], tier: 1, vision: 24, research: [{ id: 'lumber', name: 'ขวานคม', key: 'L', desc: 'คนงานแบกไม้ได้เพิ่ม +2 ต่อรอบ', levels: [{ gold: 100, wood: 0, time: 40 }, { gold: 175, wood: 0, time: 55, tier: 2 }] }], desc: 'จุดส่งไม้ใกล้ป่า · วิจัยขวานคม' },
+  smith:     { name: 'โรงตีเหล็ก', key: 'S', gold: 140, wood: 60, time: 45, size: 12, hp: 1000, armor: 5, model: 'blacksmith', tier: 1, vision: 24, research: [
+    { id: 'weapon', name: 'อาวุธ', key: 'W', desc: 'ทหารทุกตัวตีแรงขึ้น 12% ต่อระดับ', levels: [{ gold: 100, wood: 50, time: 40 }, { gold: 175, wood: 175, time: 55, tier: 2 }, { gold: 250, wood: 300, time: 70, tier: 3 }] },
+    { id: 'armor', name: 'เกราะ', key: 'A', desc: 'ทหารทุกตัวเกราะ +2 ต่อระดับ', levels: [{ gold: 100, wood: 50, time: 40 }, { gold: 175, wood: 175, time: 55, tier: 2 }, { gold: 250, wood: 300, time: 70, tier: 3 }] }], desc: 'วิจัยอาวุธและเกราะ' },
+  tower:     { name: 'หอสังเกต', key: 'O', gold: 30, wood: 20, time: 20, size: 6, hp: 500, armor: 5, model: 'tower_base', tier: 1, vision: 50, upgrades: [{ to: 'guard', key: 'G', gold: 70, wood: 50, time: 25 }, { to: 'cannon', key: 'C', gold: 170, wood: 100, time: 35, tier: 2 }, { to: 'arcane', key: 'R', gold: 100, wood: 50, time: 30, tier: 2 }], desc: 'มองเห็นไกล · ยกระดับเป็นหอโจมตีได้ 3 แบบ' },
+  cannon:    { name: 'หอปืนใหญ่', gold: 200, wood: 120, time: 35, size: 6, hp: 800, armor: 5, model: 'tower_catapult', tier: 2, vision: 46, attack: { dmg: [40, 46], range: 30, cd: 2.6, missile: 'rock', splash: 6, ground: true }, desc: 'ยิงลูกระเบิดวงกว้าง ตีหน่วยบินไม่ได้' },
+  arcane:    { name: 'หอเวท', gold: 130, wood: 70, time: 30, size: 6, hp: 600, armor: 5, model: 'tower_B', tier: 2, vision: 60, attack: { dmg: [14, 16], range: 32, cd: .9, missile: 'orbP' }, desc: 'ยิงเวทเร็ว มองเห็นไกลมาก' },
   guard:     { name: 'หอธนู', gold: 100, wood: 70, time: 25, size: 6, hp: 650, armor: 5, model: 'tower_A', tier: 1, vision: 50, attack: { dmg: [20, 24], range: 34, cd: 1.1, missile: 'arrow' }, desc: 'ยิงศัตรูที่เข้ามาในระยะ' },
   altar:     { name: 'แท่นบูชา', key: 'A', gold: 180, wood: 50, time: 45, size: 12, hp: 900, armor: 5, model: 'well', tier: 1, vision: 24, desc: 'เรียกฮีโร่ (ขั้นที่ 3)' },
   shop:      { name: 'ร้านค้า', key: 'V', gold: 130, wood: 30, time: 40, size: 12, hp: 800, armor: 5, model: 'market', tier: 1, vision: 24, desc: 'ขายไอเทมฮีโร่ (ขั้นที่ 3)' },
-  church:    { name: 'โบสถ์', key: 'C', gold: 150, wood: 140, time: 55, size: 12, hp: 1000, armor: 5, model: 'church', tier: 2, vision: 24, desc: 'นักบวชและจอมเวท' },
-  workshop:  { name: 'โรงจักรกล', key: 'W', gold: 140, wood: 140, time: 55, size: 12, hp: 1000, armor: 5, model: 'tavern', tier: 2, vision: 24, desc: 'เครื่องยิงหินและหุ่นเหล็ก' },
-  aviary:    { name: 'รังกริฟฟอน', key: 'G', gold: 140, wood: 150, time: 60, size: 12, hp: 1000, armor: 5, model: 'tower_B', tier: 3, vision: 30, desc: 'กริฟฟอนและนักขี่เหยี่ยว' }
+  church:    { name: 'โบสถ์', key: 'C', gold: 150, wood: 140, time: 55, size: 12, hp: 1000, armor: 5, model: 'church', tier: 2, vision: 24, trains: ['priest', 'mage'], desc: 'ผลิตนักบวช (ฮีล) และจอมเวท (เวทโจมตี + ทำให้ช้า)' },
+  workshop:  { name: 'โรงจักรกล', key: 'W', gold: 140, wood: 140, time: 55, size: 12, hp: 1000, armor: 5, model: 'tavern', tier: 2, vision: 24, trains: ['catapult'], desc: 'ผลิตเครื่องยิงหิน ทุบอาคารจากระยะไกล' },
+  aviary:    { name: 'รังกริฟฟอน', key: 'G', gold: 140, wood: 150, time: 60, size: 12, hp: 1000, armor: 5, model: 'windmill', tier: 3, vision: 30, trains: ['gryphon'], desc: 'ผลิตกริฟฟอน หน่วยบินตีแรง' }
 };
+export const HALLS = ['hall', 'keep', 'castle'];
 export const BUILD_MENU = ['hall', 'house', 'barracks', 'lumber', 'smith', 'tower', 'altar', 'shop', 'church', 'workshop', 'aviary'];
 
 /* attack: dmg range [min,max], range (edge to edge), cd seconds, hit = seconds into the swing when damage lands */
@@ -30,6 +37,16 @@ export const UNITS = {
     attack: { dmg: [12, 13], range: 1.4, cd: 1.35, hit: .38, anim: ['Sword_Regular_A', 'Sword_Regular_B', 'Sword_Regular_C'] }, desc: 'ทหารประชิด เลือดหนา มีโล่' },
   archer:  { name: 'นักธนู', key: 'A', gold: 195, wood: 20, time: 22, pop: 2, hp: 280, armor: 0, speed: 10, vision: 30, radius: 1.6, role: 'archer',
     attack: { dmg: [16, 18], range: 26, cd: 1.5, hit: .3, anim: 'Punch_Jab', missile: 'arrow' }, desc: 'ยิงธนูระยะไกล' },
+  knight:  { name: 'อัศวิน', key: 'K', gold: 245, wood: 60, time: 30, pop: 4, hp: 800, armor: 5, speed: 12.5, vision: 28, radius: 1.9, role: 'knight', tier: 3, req: 'smith', height: 6.2,
+    attack: { dmg: [26, 30], range: 1.6, cd: 1.4, hit: .38, anim: ['Sword_Regular_A', 'Sword_Regular_B', 'Sword_Regular_C'] }, desc: 'นักรบเกราะเหล็กเต็มตัว ตีแรง เลือดหนา' },
+  priest:  { name: 'นักบวช', key: 'P', gold: 135, wood: 10, time: 22, pop: 2, hp: 260, armor: 0, speed: 10, vision: 28, radius: 1.6, role: 'priest', tier: 2,
+    attack: { dmg: [8, 10], range: 18, cd: 1.8, hit: .35, anim: 'Punch_Jab', missile: 'orbW' }, heal: { amt: 25, range: 20, cd: 1.5 }, desc: 'ฮีลพวกเดียวกันที่บาดเจ็บอัตโนมัติ' },
+  mage:    { name: 'จอมเวท', key: 'M', gold: 155, wood: 20, time: 24, pop: 2, hp: 260, armor: 0, speed: 10, vision: 30, radius: 1.6, role: 'mage', tier: 2,
+    attack: { dmg: [12, 14], range: 22, cd: 1.7, hit: .35, anim: 'Punch_Jab', missile: 'orbP' }, slow: { range: 24, cd: 6, dur: 8 }, desc: 'ยิงเวท และสาปศัตรูให้ช้าลงครึ่งหนึ่ง' },
+  catapult:{ name: 'เครื่องยิงหิน', key: 'C', gold: 230, wood: 60, time: 35, pop: 3, hp: 450, armor: 2, speed: 6, vision: 26, radius: 2.6, siege: true, tier: 2,
+    attack: { dmg: [60, 70], range: 46, cd: 4, hit: .55, missile: 'rock', splash: 5, bld: 2.5, ground: true }, desc: 'ยิงหินไกลมาก แรงกับอาคาร 2.5 เท่า' },
+  gryphon: { name: 'กริฟฟอน', key: 'G', gold: 280, wood: 70, time: 35, pop: 4, hp: 750, armor: 1, speed: 16, vision: 34, radius: 2.4, flying: true, tier: 3,
+    attack: { dmg: [40, 48], range: 4, cd: 2.2, hit: .4 }, desc: 'สัตว์บินยักษ์ ตีแรง ทหารประชิดตีไม่ถึง' },
   scout:   { name: 'เหยี่ยวสอดแนม', hp: 100, armor: 0, speed: 26, vision: 42, radius: 1.5, flying: true, pop: 0, desc: 'หน่วยทดสอบ บินข้ามป่าและแม่น้ำได้' }
 };
 export const MILITIA = { dmg: [11, 12], armor: 4, range: 1.3, cd: 1.2, hit: .35, anim: 'Sword_Regular_B', time: 45 };

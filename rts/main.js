@@ -1,16 +1,16 @@
 /* Asni Wars — step 2 round 1: economy. RTS camera, minimap, fog of war, day/night, selection, orders, building. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth } from './layout.js?v=8';
-import { createFow } from './fow.js?v=8';
-import { buildWorld } from './world.js?v=8';
-import { createGrid } from './grid.js?v=8';
-import { loadAssets, ghost as makeGhost } from './assets.js?v=8';
-import { loadPeople } from './people.js?v=8';
-import { createGame } from './game.js?v=8';
-import { BUILDINGS } from './data.js?v=8';
-import { commands, renderCommands, renderInfo } from './hud.js?v=8';
-import { createBot } from './bot.js?v=8';
+import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth } from './layout.js?v=9';
+import { createFow } from './fow.js?v=9';
+import { buildWorld } from './world.js?v=9';
+import { createGrid } from './grid.js?v=9';
+import { loadAssets, ghost as makeGhost } from './assets.js?v=9';
+import { loadPeople } from './people.js?v=9';
+import { createGame } from './game.js?v=9';
+import { BUILDINGS } from './data.js?v=9';
+import { commands, renderCommands, renderInfo } from './hud.js?v=9';
+import { createBot } from './bot.js?v=9';
 
 const $ = s => document.querySelector(s);
 const touchUI = matchMedia('(pointer:coarse)').matches;
@@ -60,7 +60,7 @@ const world = await buildWorld(THREE, { scene, mobile, fow, mergeGeometries, pro
 await progress('กำลังคำนวณทางเดิน…', 95);
 const grid = createGrid({ waterMask, bridges: world.bridges, trees: world.trees, mines: [] });
 await progress('กำลังโหลดโมเดลอาคาร…', 96);
-const T = 'blue', BNAMES = ['barracks', 'castle', 'home_A', 'home_B', 'archeryrange', 'lumbermill', 'blacksmith', 'tower_base', 'tower_A', 'tower_B', 'tower_catapult', 'well', 'market', 'church', 'tavern'];
+const T = 'blue', BNAMES = ['barracks', 'castle', 'home_A', 'home_B', 'archeryrange', 'lumbermill', 'blacksmith', 'tower_base', 'tower_A', 'tower_B', 'tower_catapult', 'well', 'market', 'church', 'tavern', 'windmill'];
 const MODELS = ['blue', 'red'].flatMap(c => BNAMES.map(n => `${c}/building_${n}_${c}`)).concat(['blue/building_mine_blue'])
   .concat(['neutral/building_scaffolding', 'neutral/building_stage_A', 'neutral/building_stage_B', 'neutral/building_stage_C', 'neutral/building_destroyed'])
   .concat(['barrel', 'flag_blue', 'flag_red', 'wheelbarrow', 'resource_lumber', 'resource_stone', 'crate_A_big', 'crate_A_small', 'crate_B_big', 'crate_long_A', 'crate_open', 'sack', 'pallet', 'bucket_water', 'bucket_arrows', 'ladder', 'weaponrack', 'target'].map(n => 'props/' + n));
@@ -150,8 +150,9 @@ function doAct(act) {
   else if (k === 'place') startPlace(v);
   else if (k === 'train') sel.filter(b => b.type === 'building' && b.def.trains && b.def.trains.includes(v)).sort((a, b) => a.queue.length - b.queue.length).slice(0, 1).forEach(b => game.train(b, v));
   else if (k === 'hold') game.hold(sel);
-  else if (k === 'arms') sel.filter(b => b.kind === 'hall').forEach(b => game.callToArms(b));
+  else if (k === 'arms') sel.filter(b => b.def.drop && b.def.trains && b.owner === 0).forEach(b => game.callToArms(b));
   else if (k === 'upgrade') sel.filter(b => b.type === 'building' && b.owner === 0).forEach(b => game.upgrade(b, +v));
+  else if (k === 'research') sel.filter(b => b.type === 'building' && b.owner === 0).slice(0, 1).forEach(b => game.research(b, +v));
   else if (k === 'cancel') { sel.slice().forEach(b => b.type === 'building' && game.cancel(b)); setSel(sel.filter(alive)); }
   hudDirty = true;
 }

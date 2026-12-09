@@ -1,7 +1,7 @@
 /* Asni Wars — bottom HUD: info panel + command card (4 x 3), rebuilt from the current selection. */
-import { BUILDINGS, BUILD_MENU, UNITS } from './data.js?v=8';
+import { BUILDINGS, BUILD_MENU, UNITS } from './data.js?v=9';
 
-const PORTRAIT = { footman: '#9aa6b8', archer: '#6b8a4a', guard: '#9a948a', peasant: '#e8d9a0', scout: '#e9eef7', hall: '#c9b48a', house: '#d8c09a', barracks: '#b9a07a', lumber: '#a0784e', smith: '#8f939c', tower: '#9a948a', altar: '#9fb6d8', shop: '#d6a65a', church: '#e2d6c0', workshop: '#9a7a5a', aviary: '#b0a090', mine: '#f2c14e', tree: '#3f7a34' };
+const PORTRAIT = { keep: '#b8b0a0', castle: '#c8c0b0', cannon: '#8a8478', arcane: '#9a8ac8', knight: '#c8ccd4', priest: '#f0ece0', mage: '#7a4aa8', catapult: '#8a6a44', gryphon: '#c89b48', footman: '#9aa6b8', archer: '#6b8a4a', guard: '#9a948a', peasant: '#e8d9a0', scout: '#e9eef7', hall: '#c9b48a', house: '#d8c09a', barracks: '#b9a07a', lumber: '#a0784e', smith: '#8f939c', tower: '#9a948a', altar: '#9fb6d8', shop: '#d6a65a', church: '#e2d6c0', workshop: '#9a7a5a', aviary: '#b0a090', mine: '#f2c14e', tree: '#3f7a34' };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const cost = (g, w) => `<span class="cost"><i class="gd"></i>${g}${w ? `<i class="wd"></i>${w}` : ''}</span>`;
 
@@ -16,7 +16,7 @@ export function commands(game, sel, menu, mode) {
     const workers = units.some(u => u.def.worker), fighters = units.some(u => game.atk(u));
     if (workers && menu === 'build') {
       BUILD_MENU.forEach((k, i) => {
-        const d = BUILDINGS[k], locked = d.tier > 1;
+        const d = BUILDINGS[k], locked = d.tier > game.tier(0);
         slots[i] = { label: d.name, key: d.key, act: 'place:' + k, cost: locked ? `<span class="cost">ต้อง T${d.tier}</span>` : cost(d.gold, d.wood), disabled: locked, title: `${d.name} · ทอง ${d.gold} ไม้ ${d.wood} · ${d.time} วิ — ${d.desc}`, pressed: mode && mode.kind === k };
       });
       slots[11] = { label: 'ย้อนกลับ', key: 'Escape', keyLabel: 'Esc', act: 'menu:main' };
@@ -41,14 +41,24 @@ export function commands(game, sel, menu, mode) {
   if (!b.done) { slots[11] = { label: 'ยกเลิกการสร้าง', key: 'Escape', keyLabel: 'Esc', act: 'cancel', title: 'ยกเลิกแล้วได้เงินคืน 75%' }; return slots; }
   if (b.upgrading) { slots[11] = { label: 'ยกเลิกยกระดับ', key: 'Escape', keyLabel: 'Esc', act: 'cancel', title: 'ยกเลิกแล้วได้เงินคืนเต็ม' }; return slots; }
   if (b.def.trains) {
-    b.def.trains.forEach((k, i) => { const d = UNITS[k]; slots[i] = { label: d.name, key: d.key, act: 'train:' + k, cost: `<span class="cost"><i class="gd"></i>${d.gold}${d.wood ? `<i class="wd"></i>${d.wood}` : ''} · ${d.pop} คน</span>`, title: `${d.name} · ทอง ${d.gold}${d.wood ? ' ไม้ ' + d.wood : ''} · ${d.time} วิ — ${d.desc}` }; });
+    b.def.trains.forEach((k, i) => { const d = UNITS[k]; const lock = d.tier && d.tier > game.tier(0) ? `ต้อง T${d.tier}` : d.req && !game.hasDone(0, d.req) ? 'ต้องมี' + BUILDINGS[d.req].name : '';
+      if (lock) { slots[i] = { label: d.name, key: d.key, act: 'none', disabled: true, cost: `<span class="cost">${lock}</span>`, title: `${d.name} — ${d.desc} (${lock})` }; return; }
+      slots[i] = { label: d.name, key: d.key, act: 'train:' + k, cost: `<span class="cost"><i class="gd"></i>${d.gold}${d.wood ? `<i class="wd"></i>${d.wood}` : ''} · ${d.pop} คน</span>`, title: `${d.name} · ทอง ${d.gold}${d.wood ? ' ไม้ ' + d.wood : ''} · ${d.time} วิ — ${d.desc}` }; });
     slots[3] = { label: 'จุดรวมพล', key: 'Y', act: 'target:rally', pressed: pm('rally'), title: 'คลิกที่พื้น เหมือง หรือต้นไม้ ให้ตัวที่ผลิตเสร็จไปรอ/ไปทำงานทันที' };
   }
-  if (b.kind === 'hall') {
-    slots[2] = { label: 'ยกระดับ', key: 'U', act: 'none', disabled: true, cost: '<span class="cost">รอบที่ 4</span>', title: 'ยกระดับเป็น Tier 2 จะเปิดในรอบที่ 4' };
-    slots[4] = { label: 'ระฆังเรียกอาสา', key: 'R', act: 'arms', title: 'ชาวนาใกล้ศาลากลางจับอาวุธช่วยสู้ 45 วิ แล้วกลับไปทำงานเดิม' };
-  }
-  if (b.def.upgrades) b.def.upgrades.forEach((u, i) => { const d = BUILDINGS[u.to]; slots[i] = { label: 'ยกระดับ ' + d.name, key: u.key, act: 'upgrade:' + i, cost: cost(u.gold, u.wood), title: `${d.name} · ทอง ${u.gold} ไม้ ${u.wood} · ${u.time} วิ — ${d.desc}` }; });
+  if (b.researching) { slots[11] = { label: 'ยกเลิกการวิจัย', key: 'Escape', keyLabel: 'Esc', act: 'cancel', title: 'ยกเลิกแล้วได้เงินคืนเต็ม' }; return slots; }
+  if (['hall', 'keep', 'castle'].includes(b.kind)) slots[4] = { label: 'ระฆังเรียกอาสา', key: 'R', act: 'arms', title: 'ชาวนาใกล้ศาลากลางจับอาวุธช่วยสู้ 45 วิ แล้วกลับไปทำงานเดิม' };
+  if (b.def.upgrades) b.def.upgrades.forEach((u, i) => {
+    const d = BUILDINGS[u.to], at = b.def.trains ? 2 : i;
+    const lock = u.tier && u.tier > game.tier(0) ? `ต้อง T${u.tier}` : u.req && !game.hasDone(0, u.req) ? 'ต้องมี' + BUILDINGS[u.req].name : '';
+    slots[at] = { label: 'ยกระดับ ' + d.name, key: u.key, act: lock ? 'none' : 'upgrade:' + i, disabled: !!lock, cost: lock ? `<span class="cost">${lock}</span>` : cost(u.gold, u.wood), title: `${d.name} · ทอง ${u.gold} ไม้ ${u.wood} · ${u.time} วิ — ${d.desc}${lock ? ' (' + lock + ')' : ''}` };
+  });
+  if (b.def.research) b.def.research.forEach((r, i) => {
+    const lvl = game.P.tech[r.id] || 0, L = r.levels[lvl];
+    if (!L) { slots[i] = { label: `${r.name} (สูงสุด)`, key: r.key, act: 'none', disabled: true, cost: `<span class="cost">ระดับ ${lvl}</span>` }; return; }
+    const lock = L.tier && L.tier > game.tier(0) ? `ต้อง T${L.tier}` : '';
+    slots[i] = { label: `${r.name} ระดับ ${lvl + 1}`, key: r.key, act: lock ? 'none' : 'research:' + i, disabled: !!lock, cost: lock ? `<span class="cost">${lock}</span>` : cost(L.gold, L.wood), title: `${r.name} ระดับ ${lvl + 1} · ทอง ${L.gold} ไม้ ${L.wood} · ${L.time} วิ — ${r.desc}` };
+  });
   return slots;
 }
 
@@ -82,11 +92,12 @@ export function renderInfo(el, game, sel, focus) {
   if (e.type === 'unit') {
     if (e.owner !== 0) lines.push('<b style="color:#ff8a7a">ศัตรู</b>');
     lines.push(`สถานะ: <b>${esc(game.status(e))}</b>`);
-    const a = game.atk(e); if (a) lines.push(`โจมตี ${a.dmg[0]}–${a.dmg[1]}${a.range > 5 ? ' (ยิงไกล)' : ''} · เกราะ ${e.militia > 0 ? 4 : e.def.armor || 0}`);
+    const a = game.atk(e), tk = game.players[e.owner].tech; if (a) lines.push(`โจมตี ${Math.round(a.dmg[0] * (1 + tk.weapon * .12))}–${Math.round(a.dmg[1] * (1 + tk.weapon * .12))}${a.range > 5 ? ' (ยิงไกล)' : ''} · เกราะ ${(e.militia > 0 ? 4 : e.def.armor || 0) + (e.def.siege ? 0 : tk.armor * 2)}${e.slowT > 0 ? ' · โดนสาปช้า' : ''}`);
     if (e.carry) lines.push(`ถืออยู่: ${e.carry.type === 'gold' ? '<i class="gd"></i>ทอง' : '<i class="wd"></i>ไม้'} ${e.carry.amt}`);
   } else {
     if (e.owner !== 0) lines.push('<b style="color:#ff8a7a">อาคารศัตรู</b>');
     if (e.upgrading) lines.push(`กำลังยกระดับ ${Math.floor(e.upgrading.t / e.upgrading.time * 100)}%`);
+    if (e.researching) lines.push(`กำลังวิจัย ${e.researching.name} ระดับ ${e.researching.lvl} · ${Math.floor(e.researching.t / e.researching.time * 100)}%`);
     if (e.done && e.def.attack) lines.push(`โจมตี ${e.def.attack.dmg[0]}–${e.def.attack.dmg[1]} · ระยะ ${e.def.attack.range}`);
     if (!e.done) lines.push(`กำลังสร้าง ${Math.floor(e.progress * 100)}% · คนงาน ${e.builders.size} คน${e.builders.size ? '' : ' (สั่งชาวนาคลิกขวาที่อาคารเพื่อช่วยสร้าง)'}`);
     else {
@@ -97,7 +108,7 @@ export function renderInfo(el, game, sel, focus) {
     if (!(e.done && e.def.trains)) lines.push(esc(e.def.desc));
   }
   let extra = '';
-  if (e.type === 'building' && e.upgrading) extra = `<div class="pbar"><span style="width:${Math.floor(e.upgrading.t / e.upgrading.time * 100)}%"></span></div>`;
+  if (e.type === 'building' && (e.upgrading || e.researching)) { const w = e.upgrading || e.researching; extra = `<div class="pbar"><span style="width:${Math.floor(w.t / w.time * 100)}%"></span></div>`; }
   if (e.type === 'building' && !e.done) extra = `<div class="pbar"><span style="width:${Math.floor(e.progress * 100)}%"></span></div>`;
   if (e.type === 'building' && e.done && e.def.trains) {
     extra = `<div class="queue">${[0, 1, 2, 3, 4].map(i => { const q = e.queue[i]; return q ? `<button class="qs" data-q="${i}" title="คลิกเพื่อยกเลิก (คืนเงิน)" style="background:${PORTRAIT[q.kind]}">${i === 0 ? `<span style="height:${Math.round((1 - q.t / q.total) * 100)}%"></span>` : ''}</button>` : '<div class="qs empty"></div>'; }).join('')}</div>` +

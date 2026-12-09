@@ -1,24 +1,33 @@
 /* Asni Wars — game simulation: economy, building, training, and combat for several players.
    Player 0 is you (blue, team 1); bots are other owners (red, team 2). */
-import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, armorCut } from './data.js?v=8';
-import { model } from './assets.js?v=8';
-import { makePerson } from './people.js?v=8';
-import { makeHawk, animateHawk } from './hawk.js?v=8';
-import { decorate, tickSmoke, BUILDING_FIT } from './decor.js?v=8';
-import { MINES, BASES, RACES, heightAt } from './layout.js?v=8';
+import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, armorCut } from './data.js?v=9';
+import { makeCatapult, animateCatapult } from './siege.js?v=9';
+import { model } from './assets.js?v=9';
+import { makePerson } from './people.js?v=9';
+import { makeHawk, animateHawk } from './hawk.js?v=9';
+import { decorate, tickSmoke, BUILDING_FIT } from './decor.js?v=9';
+import { MINES, BASES, RACES, heightAt } from './layout.js?v=9';
 
 const MINE_SIZE = 14, MINE_TIME = 1.6, CHOP_TIME = 3.2, STAGES = ['neutral/building_scaffolding', 'neutral/building_stage_A', 'neutral/building_stage_B', 'neutral/building_stage_C'];
 const TEAMHEX = { blue: '#4f8fe6', red: '#e0533f' };
 
 /* setup.players: [{ corner:'human'|'demon'|'elf'|'orc', color:'blue'|'red', team, ai, difficulty }] */
 export function createGame(THREE, { scene, grid, world, fow, toast, shadows = true, setup, onAlert, onEnd }) {
-  const players = setup.players.map((s, i) => ({ id: i, ...s, hex: TEAMHEX[s.color], gold: START.gold, wood: START.wood, popCap: 0, popUsed: 0, alive: true, base: BASES.find(b => b.race === s.corner), mul: s.mul || 1 }));
+  const players = setup.players.map((s, i) => ({ id: i, ...s, hex: TEAMHEX[s.color], gold: START.gold, wood: START.wood, popCap: 0, popUsed: 0, alive: true, tech: { weapon: 0, armor: 0, lumber: 0 }, base: BASES.find(b => b.race === s.corner), mul: s.mul || 1 }));
   const units = [], buildings = [], mines = [], missiles = [], rubble = [];
   let nextId = 1, T = 0, lastAlert = -99, ended = false;
   for (const t of world.trees) t.type = 'tree';
   const PL = o => players[o];
   const enemy = (a, b) => PL(a).team !== PL(b).team;
   const alive = e => e && !e.dead && (e.type === 'unit' ? units.includes(e) : buildings.includes(e));
+  const tier = o => buildings.reduce((t, b) => b.owner === o && b.done && HALLS.includes(b.kind) ? Math.max(t, b.def.tier) : t, 0);
+  const hasDone = (o, k) => buildings.some(b => b.owner === o && b.done && b.kind === k);
+  const fx = [];
+  const healGeo = new THREE.RingGeometry(.8, 1.3, 20).rotateX(-Math.PI / 2);
+  function burst(x, z, color, r = 2.5) { const m = new THREE.Mesh(healGeo, new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false })); m.position.set(x, Math.max(heightAt(x, z), 0) + .4, z); m.renderOrder = 7; scene.add(m); fx.push({ m, t: 0, r }); }
+  const orbGeo = new THREE.IcosahedronGeometry(.45, 0), rockGeo = new THREE.DodecahedronGeometry(.7, 0);
+  const MIS = { arrow: [arrowGeoF(), new THREE.MeshBasicMaterial({ color: '#3a2a1a' })], orbW: [orbGeo, new THREE.MeshBasicMaterial({ color: '#fff4b0' })], orbP: [orbGeo, new THREE.MeshBasicMaterial({ color: '#c08aff' })], rock: [rockGeo, new THREE.MeshStandardMaterial({ color: '#8a8478', flatShading: true })] };
+  function arrowGeoF() { return new THREE.CylinderGeometry(.05, .05, 2.2, 4).rotateX(Math.PI / 2); }
 
   /* ---------- shared meshes ---------- */
   const ringGeo = new THREE.RingGeometry(1, 1.18, 32).rotateX(-Math.PI / 2);
@@ -44,9 +53,10 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   function spawnUnit(kind, x, z, owner = 0) {
     const def = UNITS[kind], pl = PL(owner);
     const u = { id: nextId++, type: 'unit', kind, def, owner, x, z, rot: 0, hp: def.hp, maxHp: def.hp, path: [], state: 'idle', carry: null, timer: 0, hidden: false, sel: false, anim: Math.random() * 6, cd: 0, think: Math.random() * .4, lastHit: -99 };
-    if (kind === 'scout') { u.mesh = makeHawk(THREE, m => fow.patch(m)); u.mesh.scale.setScalar(.95); u.bank = 0; }
+    if (def.flying) { u.mesh = makeHawk(THREE, m => fow.patch(m)); u.mesh.scale.setScalar(kind === 'gryphon' ? 2.3 : .95); u.bank = 0; }
+    else if (kind === 'catapult') { u.mesh = makeCatapult(THREE, m => fow.patch(m), pl.hex); u.mesh.scale.setScalar(1.15); }
     else {
-      const p = makePerson(THREE, def.role, { team: pl.hex, inject: fow.inject, shadows });
+      const p = makePerson(THREE, def.role, { team: pl.hex, inject: fow.inject, shadows, height: def.height || 5.6 });
       u.mesh = p.root; u.rig = p; u.tool = p.tool; u.nug = p.gold; u.log = p.log;
     }
     u.ring = makeRing(def.radius * (def.flying ? 1.7 : 2), false, owner); scene.add(u.ring);
@@ -57,12 +67,13 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   }
   function placeUnit(u) {
     const gy = Math.max(heightAt(u.x, u.z), 0);
-    u.mesh.position.set(u.x, gy + (u.def.flying ? 13 + Math.sin(u.anim * 1.1) * .6 : 0) - (u.sink || 0), u.z);
+    u.mesh.position.set(u.x, gy + (u.def.flying ? (u.kind === 'gryphon' ? 10 : 13) + Math.sin(u.anim * 1.1) * .6 : 0) - (u.sink || 0), u.z);
     u.mesh.rotation.y = u.rot;
     u.ring.position.set(u.x, gy + .2, u.z); u.ring.visible = u.sel && !u.hidden && !u.dead && u.mesh.visible;
   }
   const atk = u => u.militia > 0 ? MILITIA : u.def.attack;
-  const armorOf = e => e.type === 'unit' ? (e.militia > 0 ? MILITIA.armor : e.def.armor || 0) : e.def.armor || 0;
+  const armorOf = e => e.type === 'unit' ? (e.militia > 0 ? MILITIA.armor : e.def.armor || 0) + (e.def.siege ? 0 : PL(e.owner).tech.armor * 2) : e.def.armor || 0;
+  const canHit = (a, t) => !(t.type === 'unit' && t.def.flying) || (a.missile && !a.ground);
 
   /* ---------- buildings ---------- */
   function addBuilding(kind, x, z, done, owner = 0) {
@@ -82,6 +93,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     if (b.final) { scene.remove(b.final); scene.remove(b.decor); }
     const mdl = Array.isArray(def.model) ? def.model[Math.floor(Math.random() * def.model.length)] : def.model;
     b.final = model(THREE, `${col}/building_${mdl}_${col}`, def.size * BUILDING_FIT);
+    if (def.corners) for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const t = model(THREE, `${col}/building_tower_A_${col}`, def.size * .3); t.position.set(sx * def.size * .42, 0, sz * def.size * .42); b.final.add(t); }
     b.final.position.set(b.x, heightAt(b.x, b.z), b.z); scene.add(b.final); b.final.visible = b.done;
     const dec = decorate(THREE, { kind: b.kind, size: def.size, height: b.final.userData.height, team: col, patch: m => fow.patch(m) });
     b.decor = dec.group; b.smoke = dec.smoke; b.decor.position.copy(b.final.position); b.decor.visible = b.done; scene.add(b.decor);
@@ -148,7 +160,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     if (reached(u, u.goal)) return 'arrived';
     if (!u.path || !u.path.length) return 'stuck';
     const p = u.path[0], dx = p.x - u.x, dz = p.z - u.z, d = Math.hypot(dx, dz);
-    const sp = u.def.speed * dt;
+    const sp = u.def.speed * (u.slowT > 0 ? .5 : 1) * dt;
     if (d <= sp) { u.x = p.x; u.z = p.z; u.path.shift(); }
     else { u.x += dx / d * sp; u.z += dz / d * sp; }
     face(u, Math.atan2(dx, dz), dt);
@@ -191,6 +203,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   function place(kind, x, z, workers, owner) {
     const def = BUILDINGS[kind];
     owner = owner != null ? owner : (workers[0] ? workers[0].owner : 0);
+    if (def.tier > tier(owner)) { if (owner === 0) toast(`ต้องยกระดับศาลากลางเป็น Tier ${def.tier} ก่อน`); return null; }
     if (!canAfford(def, owner)) return null;
     if (!grid.rectFree(x, z, def.size)) { if (owner === 0) toast('วางตรงนี้ไม่ได้'); return null; }
     pay(def, owner);
@@ -201,14 +214,17 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   }
   function cancel(b) {
     if (b.upgrading) { refund(b.upgrading, 1, b.owner); b.upgrading = null; return; }
+    if (b.researching) { refund(b.researching, 1, b.owner); b.researching = null; return; }
     if (b.done) { if (b.queue.length) cancelQueue(b, b.queue.length - 1); return; }
     refund(b.def, .75, b.owner); for (const u of b.builders) { u.state = 'idle'; u.site = null; }
     removeBuilding(b, false); if (b.owner === 0) toast('ยกเลิกการสร้าง คืนเงิน 75%');
   }
   function train(b, kind) {
     const def = UNITS[kind], pl = PL(b.owner);
-    if (!b.done || b.upgrading) return false;
+    if (!b.done || b.upgrading || b.researching) return false;
     const warn = b.owner === 0;
+    if (def.tier && def.tier > tier(b.owner)) { warn && toast(`ต้องยกระดับเป็น Tier ${def.tier} ก่อน`); return false; }
+    if (def.req && !hasDone(b.owner, def.req)) { warn && toast('ต้องมี' + BUILDINGS[def.req].name + 'ก่อน'); return false; }
     if (b.queue.length >= 5) { warn && toast('คิวเต็มแล้ว (สูงสุด 5)'); return false; }
     if (pl.popUsed + (def.pop || 0) > pl.popCap) { warn && toast(pl.popCap >= POP_MAX ? 'ประชากรเต็มเพดานแล้ว' : 'ประชากรเต็ม: สร้างบ้านเพิ่ม'); return false; }
     if (!canAfford(def, b.owner, warn)) return false;
@@ -218,9 +234,21 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   }
   function cancelQueue(b, i) { const q = b.queue[i]; if (!q) return; b.queue.splice(i, 1); refund(UNITS[q.kind], 1, b.owner); PL(b.owner).popUsed -= UNITS[q.kind].pop || 0; }
   function upgrade(b, idx = 0) {
-    const up = b.def.upgrades && b.def.upgrades[idx]; if (!up || !b.done || b.upgrading || b.queue.length) return false;
+    const up = b.def.upgrades && b.def.upgrades[idx]; if (!up || !b.done || b.upgrading || b.researching || b.queue.length) return false;
+    const warn = b.owner === 0;
+    if (up.tier && up.tier > tier(b.owner)) { warn && toast(`ต้องยกระดับเป็น Tier ${up.tier} ก่อน`); return false; }
+    if (up.req && !hasDone(b.owner, up.req)) { warn && toast('ต้องมี' + BUILDINGS[up.req].name + 'ก่อน'); return false; }
     if (!canAfford(up, b.owner, b.owner === 0)) return false;
     pay(up, b.owner); b.upgrading = { ...up, t: 0 }; return true;
+  }
+  function research(b, idx) {
+    const r = b.def.research && b.def.research[idx]; if (!r || !b.done || b.upgrading || b.researching || b.queue.length) return false;
+    const pl = PL(b.owner), lvl = pl.tech[r.id] || 0, L = r.levels[lvl], warn = b.owner === 0;
+    if (!L) return false;
+    if (L.tier && L.tier > tier(b.owner)) { warn && toast(`ต้องยกระดับเป็น Tier ${L.tier} ก่อน`); return false; }
+    if (buildings.some(o => o.owner === b.owner && o.researching && o.researching.id === r.id)) return false;
+    if (!canAfford(L, b.owner, warn)) return false;
+    pay(L, b.owner); b.researching = { id: r.id, name: r.name, lvl: lvl + 1, gold: L.gold, wood: L.wood, time: L.time, t: 0 }; return true;
   }
   function spawnFrom(b, kind) {
     const tgt = b.rally || { x: b.x, z: b.z + b.size };
@@ -249,7 +277,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   function findEnemy(u, radius) {
     let best = null, bd = 1e9;
     for (const e of units) {
-      if (e.dead || e.hidden || e.def.flying || !enemy(u.owner, e.owner)) continue;
+      if (e.dead || e.hidden || !enemy(u.owner, e.owner) || !canHit(atk(u) || {}, e)) continue;
       const d = Math.hypot(e.x - u.x, e.z - u.z); if (d > radius) continue;
       const w = d - (e.def.attack ? 6 : 0);   // prefer fighters
       if (w < bd && visibleTo(u.owner, e)) { bd = w; best = e; }
@@ -260,7 +288,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   }
   function attack(list, target) {
     for (const u of list) {
-      if (u.type !== 'unit' || u.dead || !atk(u) || !enemy(u.owner, target.owner)) continue;
+      if (u.type !== 'unit' || u.dead || !atk(u) || !enemy(u.owner, target.owner) || !canHit(atk(u), target)) continue;
       leaveBuild(u); u.res = null; u.target = target; u.after = 'idle'; u.state = 'attack'; u.chaseT = 0; u.path = []; u.waiting = false;
     }
   }
@@ -300,22 +328,26 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     if (e.rig) { e.rig.play('Death01', 1, true); if (e.nug) { e.nug.visible = false; e.log.visible = false; } }
     checkEnd();
   }
-  function shoot(from, target, dmg, height = 3.2) {
-    const m = new THREE.Mesh(arrowGeo, arrowMat);
+  function shoot(from, target, dmg, height = 3.2, a = from.def.attack) {
+    const [geo, mat] = MIS[a.missile] || MIS.arrow; const m = new THREE.Mesh(geo, mat);
     const sy = (from.type === 'building' ? (from.final.userData.height || 10) * .85 : height) + heightAt(from.x, from.z);
     m.position.set(from.x, sy, from.z); scene.add(m);
-    missiles.push({ m, x0: from.x, y0: sy, z0: from.z, target, dmg, src: from, t: 0, owner: from.owner });
+    missiles.push({ m, x0: from.x, y0: sy, z0: from.z, target, dmg, src: from, t: 0, owner: from.owner, splash: a.splash || 0, bld: a.bld || 1, slow: a.missile === 'rock' ? .7 : 1 });
   }
   function updateMissiles(dt) {
     for (let i = missiles.length - 1; i >= 0; i--) {
       const s = missiles[i], t = s.target;
       const tx = t.x, tz = t.z, ty = heightAt(tx, tz) + (t.type === 'building' ? 5 : 2.8);
-      const d = Math.hypot(tx - s.x0, tz - s.z0); const dur = Math.max(.15, d / 75); s.t += dt / dur;
+      const d = Math.hypot(tx - s.x0, tz - s.z0); const dur = Math.max(.15, d / (75 * s.slow)); s.t += dt / dur;
       const k = Math.min(1, s.t), x = s.x0 + (tx - s.x0) * k, z = s.z0 + (tz - s.z0) * k, y = s.y0 + (ty - s.y0) * k + Math.sin(Math.PI * k) * d * .08;
       const px = s.m.position.x, py = s.m.position.y, pz = s.m.position.z;
       s.m.position.set(x, y, z); s.m.lookAt(x + (x - px), y + (y - py), z + (z - pz));
       s.m.visible = fow.isVisible(x, z);
-      if (k >= 1) { if (alive(t)) damage(t, s.dmg, s.src); scene.remove(s.m); missiles.splice(i, 1); }
+      if (k >= 1) {
+        if (alive(t)) damage(t, s.dmg * (t.type === 'building' ? s.bld : 1), s.src);
+        if (s.splash) { burst(tx, tz, '#ffb347', s.splash * .7); for (const e of units) if (e !== t && !e.dead && !e.def.flying && enemy(s.owner, e.owner) && Math.hypot(e.x - tx, e.z - tz) < s.splash) damage(e, s.dmg * .5, s.src); for (const b of buildings) if (b !== t && enemy(s.owner, b.owner) && Math.hypot(b.x - tx, b.z - tz) < s.splash + b.size / 2) damage(b, s.dmg * .5 * s.bld, s.src); }
+        scene.remove(s.m); missiles.splice(i, 1);
+      }
     }
   }
   function swingAnim(u) { const a = atk(u).anim; return Array.isArray(a) ? a[Math.floor(Math.random() * a.length)] : a; }
@@ -326,7 +358,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     const a = atk(u), d = edgeDist(u, t);
     if (u.swingT != null) {   // mid-swing: finish it
       u.swingT += dt; face(u, Math.atan2(t.x - u.x, t.z - u.z), dt);
-      if (!u.hitDone && u.swingT >= a.hit) { u.hitDone = true; const dmg = a.dmg[0] + Math.random() * (a.dmg[1] - a.dmg[0]); if (a.missile) shoot(u, t, dmg); else if (d <= a.range + 1.2) damage(t, dmg, u); }
+      if (!u.hitDone && u.swingT >= a.hit) { u.hitDone = true; const dmg = (a.dmg[0] + Math.random() * (a.dmg[1] - a.dmg[0])) * (1 + PL(u.owner).tech.weapon * .12); if (u.kind === 'catapult') u.mesh.userData.fire = 1; if (a.missile) shoot(u, t, dmg, 3.2, a); else if (d <= a.range + 1.2) damage(t, dmg * (t.type === 'building' && a.bld ? a.bld : 1), u); }
       if (u.swingT >= Math.min(a.cd * .9, .9)) u.swingT = null;
       return true;
     }
@@ -362,7 +394,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       return trainers.length ? 'rally' : null;
     }
     if (target && (target.type === 'unit' || target.type === 'building') && !target.dead && enemy(0, target.owner)) {
-      const fighters = us.filter(u => atk(u)); attack(fighters, target); const rest = us.filter(u => !atk(u)); if (rest.length) moveTo(rest, x, z); return 'attack';
+      const fighters = us.filter(u => atk(u) && canHit(atk(u), target)); attack(fighters, target); const rest = us.filter(u => !fighters.includes(u)); if (rest.length) moveTo(rest, x, z); return 'attack';
     }
     const workers = us.filter(u => u.def.worker && !(u.militia > 0)), others = us.filter(u => !workers.includes(u));
     if (target && (target.type === 'mine' || target.type === 'tree') && workers.length) {
@@ -386,7 +418,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     processPaths();
     for (let i = units.length - 1; i >= 0; i--) {
       const u = units[i];
-      u.anim += dt; u.cd -= dt;
+      u.anim += dt; u.cd -= dt * (u.slowT > 0 ? .6 : 1); if (u.slowT > 0) u.slowT -= dt;
       if (u.dead) {
         u.deadT += dt; if (u.rig) u.rig.mixer.update(dt);
         if (u.deadT > 3) u.sink = (u.deadT - 3) * 1.4;
@@ -395,6 +427,8 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
         continue;
       }
       if (u.militia > 0) { u.militia -= dt; if (u.militia <= 0) { u.militia = 0; u.target = null; u.state = 'idle'; if (u.prevRes) gather(u, u.prevRes); u.prevRes = null; } }
+      if (u.def.heal) { u.healT = (u.healT || 0) - dt; if (u.healT <= 0) { u.healT = u.def.heal.cd; let best = null, bf = .98; for (const o of units) if (!o.dead && o.owner === u.owner && !o.def.siege && o.hp < o.maxHp && Math.hypot(o.x - u.x, o.z - u.z) < u.def.heal.range) { const f = o.hp / o.maxHp; if (f < bf) { bf = f; best = o; } } if (best) { best.hp = Math.min(best.maxHp, best.hp + u.def.heal.amt); burst(best.x, best.z, '#9bff8a', 1.8); } } }
+      if (u.def.slow) { u.slowCd = (u.slowCd || 0) - dt; if (u.slowCd <= 0) { const e = findEnemy(u, u.def.slow.range); if (e && e.type === 'unit' && !(e.slowT > 0)) { e.slowT = u.def.slow.dur; u.slowCd = u.def.slow.cd; burst(e.x, e.z, '#c08aff', 1.8); } else u.slowCd = .7; } }
       const a = atk(u);
       u.think -= dt;
       const think = u.think <= 0; if (think) u.think = .35 + Math.random() * .15;
@@ -446,7 +480,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
           const t = u.res; u.timer -= dt;
           if (t.wood <= 0) { if (u.carry && u.carry.amt > 0) returnCargo(u); else gather(u, t); break; }
           if (u.timer <= 0) {
-            const amt = Math.min(CARRY, t.wood); t.wood -= amt; u.carry = { type: 'wood', amt };
+            const amt = Math.min(CARRY + PL(u.owner).tech.lumber * 2, t.wood); t.wood -= amt; u.carry = { type: 'wood', amt };
             if (t.wood <= 0) { world.fellTree(t); grid.stampTree(t, false); onTreeFell && onTreeFell(t); }
             returnCargo(u);
           }
@@ -479,10 +513,11 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       }
       // visuals
       if (u.nug) { u.nug.visible = !!u.carry && u.carry.type === 'gold' && !u.hidden; u.log.visible = !!u.carry && u.carry.type === 'wood'; }
-      if (u.def.flying) {
+      if (u.kind === 'catapult') animateCatapult(u.mesh, dt, !u.waiting && u.path && u.path.length > 0, u.def.speed);
+      else if (u.def.flying) {
         const turn = u.prevRot != null ? Math.atan2(Math.sin(u.rot - u.prevRot), Math.cos(u.rot - u.prevRot)) / Math.max(dt, 1e-3) : 0; u.prevRot = u.rot;
         u.bank += (Math.max(-.6, Math.min(.6, -turn * .25)) - u.bank) * Math.min(1, dt * 4);
-        u.flap = (u.flap || 0) + ((u.state === 'move' && u.path && u.path.length && Math.hypot(u.path[0].x - u.x, u.path[0].z - u.z) > 30 ? .25 : u.state === 'move' ? .8 : (Math.sin(u.anim * .7) > .85 ? .6 : 0)) - (u.flap || 0)) * Math.min(1, dt * 2);
+        u.flap = (u.flap || 0) + (((u.state === 'move' || u.state === 'amove' || u.state === 'attack') && u.path && u.path.length && Math.hypot(u.path[0].x - u.x, u.path[0].z - u.z) > 30 ? .25 : u.state === 'move' ? .8 : (Math.sin(u.anim * .7) > .85 ? .6 : 0)) - (u.flap || 0)) * Math.min(1, dt * 2);
         animateHawk(u.mesh, u.anim, u.flap, u.bank);
       } else if (u.rig) {
         const st = u.state, moving = !u.waiting && u.path && u.path.length && ['move', 'toRes', 'toDrop', 'toBuild', 'toRepair', 'amove', 'patrol', 'attack'].includes(st);
@@ -506,6 +541,9 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       } else if (b.upgrading) {
         const up = b.upgrading; up.t += dt;
         if (up.t >= up.time) { const frac = b.hp / b.maxHp; b.upgrading = null; b.kind = up.to; b.def = BUILDINGS[up.to]; b.maxHp = b.def.hp; b.hp = b.maxHp * frac; setModel(b); b.final.visible = b.decor.visible = true; if (b.owner === 0) toast('ยกระดับเสร็จ: ' + b.def.name); }
+      } else if (b.researching) {
+        const r = b.researching; r.t += dt;
+        if (r.t >= r.time) { PL(b.owner).tech[r.id] = r.lvl; b.researching = null; if (b.owner === 0) toast(`วิจัยเสร็จ: ${r.name} ระดับ ${r.lvl}`); }
       } else if (b.queue.length) {
         const q = b.queue[0]; q.t += dt * PL(b.owner).mul;
         if (q.t >= q.total) { b.queue.shift(); spawnFrom(b, q.kind); }
@@ -518,11 +556,12 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       if (b.done && b.smoke) tickSmoke(b.smoke, dt);
     }
     updateMissiles(dt);
+    for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dt; f.m.scale.setScalar(f.r * (.4 + f.t * 1.6)); f.m.material.opacity = Math.max(0, 1 - f.t / .6); if (f.t > .6) { scene.remove(f.m); fx.splice(i, 1); } }
     for (let i = rubble.length - 1; i >= 0; i--) { const r = rubble[i]; r.t -= dt; if (r.t <= 0) { scene.remove(r.mesh); rubble.splice(i, 1); } }
   }
   function findEnemyFrom(b, range) {
     let best = null, bd = 1e9;
-    for (const e of units) { if (e.dead || e.hidden || !enemy(b.owner, e.owner)) continue; const d = Math.hypot(e.x - b.x, e.z - b.z); if (d < range && d < bd) { bd = d; best = e; } }
+    for (const e of units) { if (e.dead || e.hidden || !enemy(b.owner, e.owner) || !canHit(b.def.attack, e)) continue; const d = Math.hypot(e.x - b.x, e.z - b.z); if (d < range && d < bd) { bd = d; best = e; } }
     return best;
   }
   function separate(dt) {
@@ -582,7 +621,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   return {
     spawn: spawnUnit, players, P: players[0], units, buildings, mines, hall: players[0].hall, scout, mainMine: players[0].mine,
     update, smartOrder, moveTo, stop, gather, returnCargo, place, cancel, train, cancelQueue, build, repair, upgrade, callToArms,
-    attack, attackMove, patrol, hold, enemy, alive, atk, idleWorkers, status, visionSources, canAfford, findEnemy,
+    attack, attackMove, patrol, hold, enemy, alive, atk, research, tier, hasDone, canHit, _add: addBuilding, idleWorkers, status, visionSources, canAfford, findEnemy,
     get time() { return T; }, get ended() { return ended; },
     onHit: fn => hitListeners.push(fn),
     set onTreeFell(f) { onTreeFell = f; }, set onGain(f) { onGain = f; }

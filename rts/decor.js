@@ -1,6 +1,6 @@
 /* Life around buildings: a trampled-earth patch under each one, KayKit props (barrels, crates, flags, lumber...)
    in the margin of the footprint, and chimney smoke. Front of a building faces +z. */
-import { scaled } from './assets.js?v=8';
+import { scaled } from './assets.js?v=9';
 
 const K = 8;                       // prop scale so a barrel comes up to a peasant's waist
 const FIT = .9;                   // building model fills 84% of its footprint, props use the margin
@@ -41,14 +41,15 @@ export function decorate(THREE, { kind, size, height, team = 'blue', patch = m =
   const patchMat = patch(new THREE.MeshStandardMaterial({ map: dirtTex, transparent: true, depthWrite: false, roughness: 1 }));
   const dirt = new THREE.Mesh(new THREE.PlaneGeometry(size * 1.45, size * 1.45).rotateX(-Math.PI / 2), patchMat);
   dirt.position.y = .08; dirt.rotation.y = Math.random() * 6.28; dirt.renderOrder = 1; dirt.receiveShadow = true; grp.add(dirt);
-  for (const [name, fx, fz, ry, sc = 1] of SETS[kind] || []) {
+  const k2 = { keep: 'hall', castle: 'hall', cannon: 'tower', arcane: 'tower', guard: 'tower' }[kind] || kind;
+  for (const [name, fx, fz, ry, sc = 1] of SETS[k2] || []) {
     const path = 'props/' + (name === 'flag_T' ? 'flag_' + team : name);
     const m = scaled(THREE, path, K * sc * (name === 'flag_T' ? 2.4 : 1));
     m.position.set(fx * half, 0, fz * half); m.rotation.y = ry; grp.add(m);
   }
   let smoke = null;
-  if (SMOKE[kind]) {
-    const [sx, sh, sz] = SMOKE[kind];
+  if (SMOKE[k2]) {
+    const [sx, sh, sz] = SMOKE[k2];
     smoke = { origin: new THREE.Vector3(sx * half, height * sh, sz * half), puffs: [] };
     for (let i = 0; i < 6; i++) {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, color: '#cfcfcf', transparent: true, depthWrite: false, opacity: 0 }));

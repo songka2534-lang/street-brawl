@@ -25,7 +25,10 @@ export async function loadPeople(THREE) {
 const OUTFITS = {
   peasant: { shirt: [.8, .75, .62], shirtR: [.97, 1.53, .52], over: [.24, .15, .08], overR: [1.0, 1.42, .19], pants: [.17, .15, .13], belt: 'team' },
   footman: { shirt: [.47, .49, .53], shirtR: [.97, 1.56, .62], over: 'team', overR: [.99, 1.46, .215], pants: [.36, .37, .4], belt: [.18, .12, .07] },
-  archer:  { shirt: [.3, .4, .22], shirtR: [.97, 1.53, .52], over: [.38, .25, .13], overR: [.84, 1.43, .205], pants: [.24, .2, .15], belt: [.18, .12, .07] }
+  archer:  { shirt: [.3, .4, .22], shirtR: [.97, 1.53, .52], over: [.38, .25, .13], overR: [.84, 1.43, .205], pants: [.24, .2, .15], belt: [.18, .12, .07] },
+  knight:  { shirt: [.62, .64, .68], shirtR: [.97, 1.57, .66], over: 'team', overR: [.99, 1.46, .215], pants: [.56, .58, .62], belt: [.18, .12, .07] },
+  priest:  { shirt: [.9, .88, .82], shirtR: [.97, 1.55, .58], over: [.93, .91, .85], overR: [.08, 1.47, .33], pants: [.9, .88, .82], belt: [.85, .66, .22] },
+  mage:    { shirt: [.36, .2, .52], shirtR: [.97, 1.55, .58], over: [.3, .16, .45], overR: [.08, 1.47, .33], pants: [.3, .16, .45], belt: [.85, .66, .22] }
 };
 const vec = (THREE, c, team) => c === 'team' ? team.clone() : new THREE.Color(c[0], c[1], c[2]);
 
@@ -87,6 +90,13 @@ function gearGeo(THREE) {
   G.bow = new THREE.TorusGeometry(.5, .016, 5, 18, Math.PI * .78).rotateZ(Math.PI / 2 - Math.PI * .39).rotateY(Math.PI / 2);
   G.quiver = new THREE.CylinderGeometry(.065, .055, .5, 8);
   G.fletch = new THREE.ConeGeometry(.02, .08, 4);
+  G.face = new THREE.CylinderGeometry(.115, .12, .16, 10, 1, true, -1.2, 2.4).translate(0, -.06, .02);
+  G.plume = new THREE.ConeGeometry(.04, .3, 6).translate(0, .26, -.02);
+  G.great = new THREE.BoxGeometry(.016, .07, 1.0).translate(0, 0, .62);
+  G.staff = new THREE.CylinderGeometry(.02, .025, 1.7, 6).rotateZ(Math.PI / 2);
+  G.orb = new THREE.IcosahedronGeometry(.08, 0);
+  G.wizHat = new THREE.ConeGeometry(.17, .42, 10).translate(0, .25, 0);
+  G.wizBrim = new THREE.CylinderGeometry(.27, .27, .02, 14);
 }
 
 /* role: 'peasant' | 'footman' | 'archer'; height in world units.
@@ -123,18 +133,24 @@ export function makePerson(THREE, role, { team = '#4f8fe6', height = 5.6, inject
   if (role === 'peasant') { const h = new THREE.Group(); h.add(mesh(G.brim, straw), mesh(G.crown, straw), mesh(G.band, leather)); h.rotation.x = -.08; onHead(h); }
   if (role === 'footman') { const h = new THREE.Group(); h.add(mesh(G.helm, steel), mesh(G.nose, steel), mesh(G.rim, steel)); h.position.y = -.07; const w = new THREE.Group(); w.add(h); onHead(w); }
   if (role === 'archer') { const h = new THREE.Group(); h.add(mesh(G.hood, teamM), mesh(G.hoodTip, teamM)); h.position.y = -.08; const w = new THREE.Group(); w.add(h); onHead(w); }
+  if (role === 'knight') { const h = new THREE.Group(); h.add(mesh(G.helm, steel), mesh(G.rim, steel), mesh(G.face, steel), mesh(G.plume, teamM)); h.position.y = -.07; const w = new THREE.Group(); w.add(h); onHead(w); }
+  if (role === 'mage') { const h = new THREE.Group(); const pm = M('#4a2a6a'); h.add(mesh(G.wizHat, pm), mesh(G.wizBrim, pm)); h.position.y = -.04; h.rotation.x = -.15; const w = new THREE.Group(); w.add(h); onHead(w); }
 
   // right hand: axe (peasant) or sword (footman)
   let tool = null;
-  if (role === 'peasant' || role === 'footman') {
+  if (role === 'peasant' || role === 'footman' || role === 'knight') {
     tool = new THREE.Group();
     if (role === 'peasant') tool.add(mesh(G.handle, wood), mesh(G.axe, steel));
-    else tool.add(mesh(G.blade, steel), mesh(G.guard, steel), mesh(G.grip, leather));
+    else tool.add(mesh(role === 'knight' ? G.great : G.blade, steel), mesh(G.guard, steel), mesh(G.grip, leather));
     tool.position.copy(wp(handR)); body.add(tool); handR.attach(tool);
     if (role === 'peasant') tool.visible = false;
   }
   // left: shield on the forearm (footman) or bow in the hand (archer)
-  if (role === 'footman') {
+  if (role === 'priest' || role === 'mage') {
+    const st = new THREE.Group(); st.add(mesh(G.staff, wood)); const o = new THREE.Mesh(G.orb, M(role === 'mage' ? '#c08aff' : '#fff4c0', { emissive: role === 'mage' ? '#7a3cff' : '#f0c040', emissiveIntensity: 1.2 })); const h = wp(handR); o.position.x = -Math.sign(h.x || 1) * .88; st.add(o);
+    st.position.set(h.x + Math.sign(h.x) * .1, h.y, h.z); body.add(st); handR.attach(st); tool = st;
+  }
+  if (role === 'footman' || role === 'knight') {
     const s = new THREE.Group(); s.add(mesh(G.shield, teamM), mesh(G.srim, steel)); const b = mesh(G.boss, steel); b.scale.set(1, .6, 1); b.position.y = .02; s.add(b);
     const a = wp(armL); s.position.set(a.x, a.y + .07, a.z);
     body.add(s); armL.attach(s);
