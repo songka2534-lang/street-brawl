@@ -29,7 +29,7 @@ export function loadKay(THREE) {
 export function makeKayHero(THREE, kit, { height = 6.4, inject, shadows = true, team = '#4f8fe6' } = {}) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const [cn, wr, wl] = CHAR[kit], m = SkU.clone(K.chars[cn]); body.add(m);
-  const bb = new THREE.Box3().setFromObject(m), s = height / Math.max(.01, bb.max.y - bb.min.y); m.scale.setScalar(s); m.position.y = -bb.min.y * s;
+  m.updateMatrixWorld(true); const bb = new THREE.Box3(); m.traverse(o => { if (o.isMesh && o.visible) bb.expandByObject(o); }); const s = height / Math.max(.01, bb.max.y - bb.min.y); m.scale.setScalar(s); m.position.y = -bb.min.y * s;
   const fowMat = mt => { const c = mt.clone(); if (inject) { c.onBeforeCompile = inject; c.customProgramCacheKey = () => 'fow1'; } return c; };
   m.traverse(o => { if (!o.isMesh) return; o.castShadow = shadows; o.frustumCulled = false; o.material = fowMat(o.material); });
   m.updateMatrixWorld(true);
