@@ -26,7 +26,7 @@ export const BUILDINGS = {
   workshop:  { name: 'โรงจักรกล', key: 'W', gold: 140, wood: 140, time: 55, size: 12, hp: 1000, armor: 5, model: 'tavern', tier: 2, vision: 24, trains: ['catapult'], desc: 'ผลิตเครื่องยิงหิน ทุบอาคารจากระยะไกล' },
   aviary:    { name: 'รังกริฟฟอน', key: 'G', gold: 140, wood: 150, time: 60, size: 12, hp: 1000, armor: 5, model: 'windmill', tier: 3, vision: 30, trains: ['gryphon'], desc: 'ผลิตกริฟฟอน หน่วยบินตีแรง' }
 };
-export const HALLS = ['hall', 'keep', 'castle', 'greathall', 'stronghold', 'fortress', 'necropolis', 'halls', 'citadel'];
+export const HALLS = ['hall', 'keep', 'castle', 'greathall', 'stronghold', 'fortress', 'necropolis', 'halls', 'citadel', 'treelife', 'treeages', 'treeeternity'];
 export const BUILD_MENU = ['hall', 'house', 'barracks', 'lumber', 'smith', 'tower', 'altar', 'shop', 'church', 'workshop', 'aviary'];
 
 /* attack: dmg range [min,max], range (edge to edge), cd seconds, hit = seconds into the swing when damage lands */
@@ -224,6 +224,63 @@ Object.assign(ABILITIES, {
   inferno:  { name: 'อุกกาบาตนรก', key: 'R', target: 'point', mech: 'meteor', ult: true, range: 40, mana: 175, cd: 90, radius: 12, dmg: [300], desc: 'ไฟนรกตกใส่ 300 และสตัน 2 วิ' }
 });
 
+/* ================= ELVES (night elves of the forest) ================= */
+Object.assign(BUILDINGS, {
+  treelife:     { name: 'ต้นไม้แห่งชีวิต', key: 'T', gold: 340, wood: 185, time: 60, size: 20, hp: 1500, armor: 5, elf: true, pop: 12, drop: ['gold', 'wood'], tier: 1, vision: 55, trains: ['wisp'], upgrades: [{ to: 'treeages', key: 'U', gold: 320, wood: 180, time: 60, req: 'ancientwar' }], desc: 'ผลิตผู้เก็บเกี่ยว รับทองและไม้ ให้ประชากร +12' },
+  treeages:     { name: 'ต้นไม้แห่งยุคสมัย', gold: 660, wood: 365, time: 60, size: 20, hp: 2000, armor: 5, elf: true, pop: 12, drop: ['gold', 'wood'], tier: 2, vision: 60, trains: ['wisp'], upgrades: [{ to: 'treeeternity', key: 'U', gold: 330, wood: 200, time: 70, req: 'lore' }], desc: 'Tier 2 · ปลดล็อกบรรพไม้แห่งความรู้ โรงจักรจันทรา' },
+  treeeternity: { name: 'ต้นไม้นิรันดร์', gold: 990, wood: 565, time: 70, size: 20, hp: 2500, armor: 6, elf: true, pop: 12, drop: ['gold', 'wood'], tier: 3, vision: 65, trains: ['wisp'], desc: 'Tier 3 · ปลดล็อกยักษ์ภูผาและค้างคาวจันทรา' },
+  moonwell:     { name: 'บ่อจันทรา', key: 'F', gold: 160, wood: 40, time: 30, size: 10, hp: 600, armor: 5, elf: true, pop: 10, wellHeal: 4, tier: 1, vision: 24, desc: 'เพิ่มประชากร +10 · ฟื้นเลือดพวกเดียวกันรอบบ่อ' },
+  ancientwar:   { name: 'บรรพไม้แห่งสงคราม', key: 'B', gold: 170, wood: 60, time: 45, size: 14, hp: 1200, armor: 5, elf: true, tier: 1, vision: 26, trains: ['sentinel', 'earcher', 'giant'], desc: 'ผลิตผู้พิทักษ์ นักธนูเอลฟ์ และยักษ์ภูผา' },
+  grove:        { name: 'ลานไม้จันทร์', key: 'L', gold: 120, wood: 0, time: 40, size: 12, hp: 900, armor: 5, elf: true, drop: ['wood'], tier: 1, vision: 24, research: LUMBER_RES, desc: 'จุดส่งไม้ · วิจัยขวานคม' },
+  hunterhall:   { name: 'โถงนักล่า', key: 'S', gold: 140, wood: 60, time: 45, size: 12, hp: 1000, armor: 5, elf: true, tier: 1, vision: 24, research: SMITH_RES, desc: 'วิจัยอาวุธและเกราะ' },
+  etower:       { name: 'บรรพไม้ผู้พิทักษ์', key: 'O', gold: 130, wood: 80, time: 30, size: 6, hp: 650, armor: 5, elf: true, tier: 1, vision: 52, attack: { dmg: [19, 23], range: 32, cd: 1.2, missile: 'rock' }, desc: 'ต้นไม้ขว้างก้อนหิน' },
+  ealtar:       { name: 'แท่นผู้เฒ่า', key: 'A', gold: 180, wood: 50, time: 45, size: 12, hp: 900, armor: 5, elf: true, tier: 1, vision: 24, trains: ['demonhunter', 'priestess', 'keeper'], desc: 'เรียกฮีโร่เอลฟ์และชุบชีวิต' },
+  eshop:        { name: 'บรรพไม้แห่งสิ่งมหัศจรรย์', key: 'V', gold: 130, wood: 30, time: 40, size: 12, hp: 800, armor: 5, elf: true, tier: 1, vision: 24, shop: true, desc: 'ขายไอเทมให้ฮีโร่ที่ยืนใกล้ร้าน' },
+  lore:         { name: 'บรรพไม้แห่งความรู้', key: 'C', gold: 150, wood: 150, time: 55, size: 12, hp: 1000, armor: 5, elf: true, tier: 2, vision: 24, trains: ['druid', 'dryad'], desc: 'ผลิตดรูอิด (ฮีล) และดรายแอด (สาปให้ช้า)' },
+  glaivehall:   { name: 'โรงจักรจันทรา', key: 'W', gold: 140, wood: 140, time: 55, size: 12, hp: 1000, armor: 5, elf: true, tier: 2, vision: 24, trains: ['glaive'], desc: 'ผลิตเครื่องยิงจักร ทำลายอาคาร' },
+  wind:         { name: 'บรรพไม้แห่งสายลม', key: 'G', gold: 150, wood: 140, time: 60, size: 12, hp: 1000, armor: 5, elf: true, tier: 3, vision: 30, trains: ['moonbat'], desc: 'ผลิตค้างคาวจันทรา หน่วยบิน' }
+});
+Object.assign(UNITS, {
+  wisp:     { ...UNITS.peasant, name: 'ผู้เก็บเกี่ยว', role: 'wisp', hp: 220, desc: 'คนงานเอลฟ์ ขุดทอง ตัดไม้ สร้างอาคาร' },
+  sentinel: { name: 'ผู้พิทักษ์', key: 'S', gold: 150, wood: 20, time: 20, pop: 2, hp: 480, armor: 2, speed: 11, vision: 28, radius: 1.7, role: 'sentinel', height: 6,
+    attack: { dmg: [15, 17], range: 1.5, cd: 1.3, hit: .38, anim: ['Sword_Regular_A', 'Sword_Regular_B', 'Sword_Regular_C'] }, desc: 'นักรบเอลฟ์ว่องไว' },
+  earcher:  { name: 'นักธนูเอลฟ์', key: 'A', gold: 130, wood: 10, time: 18, pop: 2, hp: 260, armor: 0, speed: 10.5, vision: 32, radius: 1.6, role: 'earcher', height: 5.8,
+    attack: { dmg: [17, 20], range: 28, cd: 1.5, hit: .3, anim: 'Punch_Jab', missile: 'arrow' }, desc: 'ยิงไกลที่สุด ราคาถูก' },
+  giant:    { name: 'ยักษ์ภูผา', key: 'G', gold: 300, wood: 100, time: 36, pop: 5, hp: 1500, armor: 4, speed: 9.5, vision: 26, radius: 2.5, role: 'giant', tier: 3, req: 'hunterhall', height: 9,
+    attack: { dmg: [30, 36], range: 2.2, cd: 2, hit: .45, anim: ['Sword_Regular_A', 'Sword_Regular_C'], splash: 3 }, desc: 'ยักษ์หินถึก เลือดหนามาก' },
+  druid:    { name: 'ดรูอิด', key: 'D', gold: 135, wood: 20, time: 22, pop: 2, hp: 300, armor: 1, speed: 10, vision: 28, radius: 1.7, role: 'druid', tier: 2,
+    attack: { dmg: [10, 12], range: 18, cd: 1.8, hit: .35, anim: 'Punch_Jab', missile: 'orbG' }, heal: { amt: 25, range: 20, cd: 1.5 }, desc: 'ฮีลพวกเดียวกันอัตโนมัติ' },
+  dryad:    { name: 'ดรายแอด', key: 'R', gold: 145, wood: 50, time: 22, pop: 2, hp: 300, armor: 0, speed: 12, vision: 30, radius: 1.6, role: 'dryad', tier: 2,
+    attack: { dmg: [13, 16], range: 24, cd: 1.6, hit: .3, anim: 'Punch_Jab', missile: 'spear' }, slow: { range: 26, cd: 6, dur: 8 }, desc: 'พุ่งหอกอาบพิษ ทำให้ศัตรูช้า' },
+  glaive:   { ...UNITS.catapult, name: 'เครื่องยิงจักร', key: 'G', tier: 2, desc: 'ยิงจักรไกลมาก แรงกับอาคาร 2.5 เท่า' },
+  moonbat:  { name: 'ค้างคาวจันทรา', key: 'B', gold: 270, wood: 60, time: 34, pop: 4, hp: 650, armor: 1, speed: 16, vision: 34, radius: 2.4, flying: true, tier: 3, creature: 'bat', csize: 8, tint: '#c8a8ff',
+    attack: { dmg: [32, 38], range: 16, cd: 1.9, hit: .35, missile: 'orbP' }, desc: 'สัตว์บินยิงพลังจันทรา ตีได้ทั้งพื้นและอากาศ' },
+  treant:   { name: 'ภูตไม้', hp: 300, armor: 1, speed: 10, vision: 24, radius: 1.8, pop: 0, summon: true, role: 'treant', height: 6.5, attack: { dmg: [14, 17], range: 1.6, cd: 1.5, hit: .4, anim: ['Sword_Regular_A', 'Sword_Regular_C'] }, desc: 'อัญเชิญชั่วคราว 60 วิ' },
+  demonhunter: { ...HERO, name: 'นักล่าปีศาจ', key: 'D', role: 'demonhunter', hp: 600, armor: 3, speed: 11.5, vision: 32, mana: 225, regen: .5, height: 6.2,
+    grow: { hp: 85, mana: 40, dmg: 3.5, armor: .5 }, attack: { dmg: [25, 33], range: 1.7, cd: 1.4, hit: .35, anim: ['Sword_Regular_A', 'Sword_Regular_B', 'Sword_Regular_C'] },
+    abilities: ['manaburn', 'immolate', 'dhevade', 'meta'], desc: 'ฮีโร่ดาบคู่ หลบหลีก แปลงร่างอสูร' },
+  priestess:   { ...HERO, name: 'นักบวชจันทรา', key: 'P', role: 'priestess', hp: 500, armor: 2, speed: 11, vision: 34, mana: 270, regen: .7, height: 6,
+    grow: { hp: 75, mana: 50, dmg: 3, armor: .3 }, attack: { dmg: [22, 30], range: 26, cd: 1.6, hit: .3, anim: 'Punch_Jab', missile: 'arrow' },
+    abilities: ['owl', 'searing', 'trueshot', 'starfall'], desc: 'ฮีโร่ยิงธนู ออร่าเพิ่มแรงยิง ดาวตก' },
+  keeper:      { ...HERO, name: 'ผู้พิทักษ์ป่า', key: 'K', role: 'keeper', hp: 520, armor: 2, speed: 10.5, vision: 32, mana: 300, regen: .9, height: 6.6,
+    grow: { hp: 75, mana: 60, dmg: 2.5, armor: .3 }, attack: { dmg: [21, 27], range: 24, cd: 1.7, hit: .35, anim: 'Punch_Jab', missile: 'orbG' },
+    abilities: ['roots', 'treants', 'thorns', 'tranquil'], desc: 'ฮีโร่ธรรมชาติ รากไม้พันธนาการ ฮีลวงกว้าง' }
+});
+Object.assign(ABILITIES, {
+  manaburn: { name: 'เผามานา', key: 'Q', target: 'enemy', mech: 'coil', range: 24, mana: 50, cd: 7, dmg: [80, 160, 240], desc: 'เผาพลังศัตรู ดาเมจ 80/160/240' },
+  immolate: { name: 'เปลวเพลิงรอบกาย', key: 'W', target: 'self', mech: 'clap', mana: 60, cd: 6, radius: [10, 11, 12], dmg: [50, 80, 110], dur: [2, 2, 2], desc: 'ปล่อยเปลวไฟรอบตัว ดาเมจทุกตัวรอบข้าง' },
+  dhevade:  { name: 'หลบหลีก', key: 'E', target: 'passive', mech: 'evasion', chance: [.1, .15, .2], desc: 'โอกาส 10/15/20% หลบการโจมตี' },
+  meta:     { name: 'ร่างอสูร', key: 'R', target: 'self', mech: 'avatar', ult: true, mana: 150, cd: 120, dur: [45], desc: 'แปลงร่างอสูร เลือด +500 เกราะ +5 ตี +20 นาน 45 วิ' },
+  owl:      { name: 'นกฮูกสอดแนม', key: 'Q', target: 'point', mech: 'farsight', range: 9999, mana: 50, cd: 15, radius: [40, 55, 70], dur: 10, desc: 'ส่งนกฮูกไปมองพื้นที่ใดก็ได้ 10 วิ' },
+  searing:  { name: 'ศรเพลิง', key: 'W', target: 'enemy', mech: 'coil', range: 30, mana: 60, cd: 5, dmg: [70, 130, 190], desc: 'ยิงศรไฟแรง 70/130/190' },
+  trueshot: { name: 'ออร่าแม่นธนู', key: 'E', target: 'passive', mech: 'trueshot', radius: 30, bonus: [.1, .2, .3], desc: 'หน่วยยิงไกลรอบตัวแรงขึ้น 10/20/30%' },
+  starfall: { name: 'ดาวตก', key: 'R', target: 'point', mech: 'blizzard', ult: true, range: 40, mana: 175, cd: 90, radius: 14, waves: [10], dmg: [50], desc: 'ดาวตกเป็นวงกว้าง 10 ระลอก ระลอกละ 50' },
+  roots:    { name: 'รากไม้พันธนาการ', key: 'Q', target: 'enemy', mech: 'bolt', missile: 'orbG', range: 26, mana: 75, cd: 9, dmg: [60, 120, 180], stun: [3, 4, 5], desc: 'รากไม้มัดศัตรู 3/4/5 วิ' },
+  treants:  { name: 'อัญเชิญภูตไม้', key: 'W', target: 'self', mech: 'wolves', summon: 'treant', mana: 100, cd: 25, count: [2, 3, 4], life: 60, desc: 'เรียกภูตไม้ 2/3/4 ตัว อยู่ 60 วิ' },
+  thorns:   { name: 'ออร่าหนาม', key: 'E', target: 'passive', mech: 'devotion', radius: 30, armor: [2, 4, 6], desc: 'พวกเดียวกันรอบตัวเกราะ +2/4/6' },
+  tranquil: { name: 'ความสงบแห่งพงไพร', key: 'R', target: 'self', mech: 'tranq', ult: true, mana: 150, cd: 120, radius: 30, waves: [10], heal: [40], desc: 'ฮีลพวกเดียวกันรอบตัว 40 ต่อวิ นาน 10 วิ' }
+});
+
 /* building and unit roles per race, used by the bot, the build menu and the start */
 export const RACE_KIT = {
   human: { hall: 'hall', worker: 'peasant', house: 'house', barracks: 'barracks', lumber: 'lumber', smith: 'smith', tower: 'tower', altar: 'altar', shop: 'shop', caster: 'church', siege: 'workshop', air: 'aviary',
@@ -233,5 +290,8 @@ export const RACE_KIT = {
     menu: ['greathall', 'burrow', 'obarracks', 'warmill', 'forge', 'otower', 'oaltar', 'voodoo', 'lodge', 'siegeworks', 'roost'] },
   demon: { hall: 'necropolis', worker: 'acolyte', house: 'ziggurat', barracks: 'crypt', lumber: 'graveyard', smith: 'dforge', tower: 'dtower', altar: 'daltar', shop: 'tomb', caster: 'temple', siege: 'slaughter', air: 'boneyard',
     melee: 'skeleton', ranged: 'cultist', heavy: 'abom', healer: 'necro', support: 'banshee', siegeU: 'wagon', airU: 'wyrm', heroes: ['deathknight', 'dreadlord', 'lich'],
-    menu: ['necropolis', 'ziggurat', 'crypt', 'graveyard', 'dforge', 'dtower', 'daltar', 'tomb', 'temple', 'slaughter', 'boneyard'] }
+    menu: ['necropolis', 'ziggurat', 'crypt', 'graveyard', 'dforge', 'dtower', 'daltar', 'tomb', 'temple', 'slaughter', 'boneyard'] },
+  elf:   { hall: 'treelife', worker: 'wisp', house: 'moonwell', barracks: 'ancientwar', lumber: 'grove', smith: 'hunterhall', tower: 'etower', altar: 'ealtar', shop: 'eshop', caster: 'lore', siege: 'glaivehall', air: 'wind',
+    melee: 'sentinel', ranged: 'earcher', heavy: 'giant', healer: 'druid', support: 'dryad', siegeU: 'glaive', airU: 'moonbat', heroes: ['keeper', 'demonhunter', 'priestess'],
+    menu: ['treelife', 'moonwell', 'ancientwar', 'grove', 'hunterhall', 'etower', 'ealtar', 'eshop', 'lore', 'glaivehall', 'wind'] }
 };

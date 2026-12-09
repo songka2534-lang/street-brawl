@@ -1,19 +1,20 @@
 /* Asni Wars — step 2 round 1: economy. RTS camera, minimap, fog of war, day/night, selection, orders, building. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth } from './layout.js?v=12';
-import { createFow } from './fow.js?v=12';
-import { buildWorld } from './world.js?v=12';
-import { createGrid } from './grid.js?v=12';
-import { loadAssets, ghost as makeGhost } from './assets.js?v=12';
-import { loadPeople } from './people.js?v=12';
-import { createGame } from './game.js?v=12';
-import { BUILDINGS, ABILITIES, UNITS } from './data.js?v=12';
-import { makeOrcBuilding } from './orcbuild.js?v=12';
-import { makeDemonBuilding } from './demonbuild.js?v=12';
-import { loadCreatures } from './creatures.js?v=12';
-import { commands, renderCommands, renderInfo } from './hud.js?v=12';
-import { createBot } from './bot.js?v=12';
+import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth } from './layout.js?v=13';
+import { createFow } from './fow.js?v=13';
+import { buildWorld } from './world.js?v=13';
+import { createGrid } from './grid.js?v=13';
+import { loadAssets, ghost as makeGhost } from './assets.js?v=13';
+import { loadPeople } from './people.js?v=13';
+import { createGame } from './game.js?v=13';
+import { BUILDINGS, ABILITIES, UNITS } from './data.js?v=13';
+import { makeOrcBuilding } from './orcbuild.js?v=13';
+import { makeDemonBuilding } from './demonbuild.js?v=13';
+import { makeElfBuilding } from './elfbuild.js?v=13';
+import { loadCreatures } from './creatures.js?v=13';
+import { commands, renderCommands, renderInfo } from './hud.js?v=13';
+import { createBot } from './bot.js?v=13';
 
 const $ = s => document.querySelector(s);
 const touchUI = matchMedia('(pointer:coarse)').matches;
@@ -69,7 +70,7 @@ const MODELS = ['blue', 'red'].flatMap(c => BNAMES.map(n => `${c}/building_${n}_
   .concat(['barrel', 'flag_blue', 'flag_red', 'wheelbarrow', 'resource_lumber', 'resource_stone', 'crate_A_big', 'crate_A_small', 'crate_B_big', 'crate_long_A', 'crate_open', 'sack', 'pallet', 'bucket_water', 'bucket_arrows', 'ladder', 'weaponrack', 'target'].map(n => 'props/' + n));
 await loadAssets(THREE, fow, MODELS, p => progress('กำลังโหลดโมเดลอาคาร…', 96 + p * 2));
 await progress('กำลังโหลดตัวละคร…', 98);
-await Promise.all([loadPeople(THREE), loadCreatures(THREE, ['dragon', 'raptor', 'skeleton'])]);
+await Promise.all([loadPeople(THREE), loadCreatures(THREE, ['dragon', 'raptor', 'skeleton', 'bat'])]);
 /* start menu: choose the bot's difficulty (or practise alone) */
 await progress('พร้อมแล้ว', 100);
 $('#load').classList.add('done');
@@ -79,7 +80,7 @@ const choice = await new Promise(res => {
 });
 const MUL = { easy: .85, normal: 1, hard: 1.2 };
 const pickV = g => $(`#menu [data-group=${g}] [aria-pressed=true]`).dataset.v;
-const myRace = pickV('race'), botRace = pickV('brace') === 'random' ? ['human', 'orc', 'demon'][Math.floor(Math.random() * 3)] : pickV('brace');
+const myRace = pickV('race'), botRace = pickV('brace') === 'random' ? ['human', 'orc', 'demon', 'elf'][Math.floor(Math.random() * 4)] : pickV('brace');
 const setup = { players: [{ corner: 'human', color: 'blue', team: 1, race: myRace }] };
 if (choice !== 'none') setup.players.push({ corner: 'orc', color: 'red', team: 2, ai: true, difficulty: choice, mul: MUL[choice], race: botRace });
 let lastAlertPos = null;
@@ -169,7 +170,7 @@ function startPlace(kind) {
   const def = BUILDINGS[kind]; if (def.tier > game.tier(0)) { toast(`ต้องยกระดับศาลากลางเป็น Tier ${def.tier} ก่อน`); return; }
   if (!game.canAfford(def)) return;
   const mdl = Array.isArray(def.model) ? def.model[0] : def.model;
-  const gh = (def.orc || def.demon) ? (() => { const mat = new THREE.MeshBasicMaterial({ color: '#7be26a', transparent: true, opacity: .45, depthWrite: false }); const g = new THREE.Group(); g.add((def.demon ? makeDemonBuilding : makeOrcBuilding)(THREE, kind, def.size, '#7be26a', m => m, mat)); g.userData.mat = mat; return g; })() : makeGhost(THREE, `${T}/building_${mdl}_${T}`, def.size);
+  const gh = (def.orc || def.demon || def.elf) ? (() => { const mat = new THREE.MeshBasicMaterial({ color: '#7be26a', transparent: true, opacity: .45, depthWrite: false }); const g = new THREE.Group(); g.add((def.demon ? makeDemonBuilding : def.elf ? makeElfBuilding : makeOrcBuilding)(THREE, kind, def.size, '#7be26a', m => m, mat)); g.userData.mat = mat; return g; })() : makeGhost(THREE, `${T}/building_${mdl}_${T}`, def.size);
   const pad = new THREE.Mesh(new THREE.PlaneGeometry(def.size, def.size).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#7be26a', transparent: true, opacity: .3, depthWrite: false }));
   pad.position.y = .3; gh.add(pad); gh.userData.pad = pad;
   scene.add(gh); gh.visible = !touchUI;

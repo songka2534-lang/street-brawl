@@ -1,15 +1,16 @@
 /* Asni Wars — game simulation: economy, building, training, and combat for several players.
    Player 0 is you (blue, team 1); bots are other owners (red, team 2). */
-import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut } from './data.js?v=12';
-import { makeOrcBuilding } from './orcbuild.js?v=12';
-import { makeDemonBuilding } from './demonbuild.js?v=12';
-import { makeCreature } from './creatures.js?v=12';
-import { makeCatapult, animateCatapult, makeGolem, animateGolem } from './siege.js?v=12';
-import { model } from './assets.js?v=12';
-import { makePerson } from './people.js?v=12';
-import { makeHawk, animateHawk } from './hawk.js?v=12';
-import { decorate, tickSmoke, BUILDING_FIT } from './decor.js?v=12';
-import { MINES, BASES, RACES, CAMPS, TOWERS, BOSS, heightAt } from './layout.js?v=12';
+import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut } from './data.js?v=13';
+import { makeOrcBuilding } from './orcbuild.js?v=13';
+import { makeDemonBuilding } from './demonbuild.js?v=13';
+import { makeElfBuilding } from './elfbuild.js?v=13';
+import { makeCreature } from './creatures.js?v=13';
+import { makeCatapult, animateCatapult, makeGolem, animateGolem } from './siege.js?v=13';
+import { model } from './assets.js?v=13';
+import { makePerson } from './people.js?v=13';
+import { makeHawk, animateHawk } from './hawk.js?v=13';
+import { decorate, tickSmoke, BUILDING_FIT } from './decor.js?v=13';
+import { MINES, BASES, RACES, CAMPS, TOWERS, BOSS, heightAt } from './layout.js?v=13';
 
 const MINE_SIZE = 14, MINE_TIME = 1.6, CHOP_TIME = 3.2, STAGES = ['neutral/building_scaffolding', 'neutral/building_stage_A', 'neutral/building_stage_B', 'neutral/building_stage_C'];
 const TEAMHEX = { blue: '#4f8fe6', red: '#e0533f' };
@@ -83,6 +84,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   }
   const atk = u => u.militia > 0 ? MILITIA : u.atkC || u.def.attack;
   const armorOf = e => e.type === 'unit' ? (e.militia > 0 ? MILITIA.armor : e.def.armor || 0) + (e.def.siege || e.def.creep ? 0 : PL(e.owner).tech.armor * 2) + (e.heroArmor || 0) + (e.auraArmor || 0) : e.def.armor || 0;
+  const pas = (u, m) => { if (!u.ab) return 0; for (const id of u.def.abilities) if ((ABILITIES[id].mech || id) === m && u.ab[id]) return u.ab[id]; return 0; };
   const spd = u => (u.def.speed + (u.speedBonus || 0)) * (u.slowT > 0 ? .5 : 1) * (1 + (u.msB || 0)) * (u.invisT > 0 ? 1.4 : 1);
   function heroStats(u) {
     const d = u.def, g = d.grow, L = u.level - 1, it = u.items.filter(Boolean).map(k => ITEMS[k]), sum = f => it.reduce((a, i) => a + (i[f] || 0), 0);
@@ -114,7 +116,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     const def = b.def, col = PL(b.owner).color;
     if (b.final) { scene.remove(b.final); scene.remove(b.decor); }
     const mdl = Array.isArray(def.model) ? def.model[Math.floor(Math.random() * def.model.length)] : def.model;
-    b.final = (def.orc || def.demon) ? (() => { const w = new THREE.Group(), o = (def.demon ? makeDemonBuilding : makeOrcBuilding)(THREE, b.kind, def.size, PL(b.owner).hex, m => fow.patch(m)); w.add(o); w.userData.height = o.userData.height; return w; })() : model(THREE, `${col}/building_${mdl}_${col}`, def.size * BUILDING_FIT);
+    b.final = (def.orc || def.demon || def.elf) ? (() => { const w = new THREE.Group(), o = (def.demon ? makeDemonBuilding : def.elf ? makeElfBuilding : makeOrcBuilding)(THREE, b.kind, def.size, PL(b.owner).hex, m => fow.patch(m)); w.add(o); w.userData.height = o.userData.height; return w; })() : model(THREE, `${col}/building_${mdl}_${col}`, def.size * BUILDING_FIT);
     if (def.corners) for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const t = model(THREE, `${col}/building_tower_A_${col}`, def.size * .3); t.position.set(sx * def.size * .42, 0, sz * def.size * .42); b.final.add(t); }
     b.final.position.set(b.x, heightAt(b.x, b.z), b.z); scene.add(b.final); b.final.visible = b.done;
     const dec = decorate(THREE, { kind: b.kind, size: def.size, height: b.final.userData.height, team: col, patch: m => fow.patch(m) });
@@ -357,7 +359,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   function kill(e, src) {
     if (e.dead) return;
     if (e.type === 'building') { removeBuilding(e, true); return; }
-    if (e.ab && e.ab.reincarnate && (e.cds.reincarnate || 0) <= 0) { e.hp = 1; e.cds.reincarnate = ABILITIES.reincarnate.cd; e.rebirthT = 5; e.invulT = 5.2; e.stunT = 5; e.target = null; e.state = 'idle'; e.path = []; if (e.rig) e.rig.play('Death01', 1, true); return; }
+    if (pas(e, 'reincarnate') && (e.cds.reincarnate || 0) <= 0) { e.hp = 1; e.cds.reincarnate = ABILITIES.reincarnate.cd; e.rebirthT = 5; e.invulT = 5.2; e.stunT = 5; e.target = null; e.state = 'idle'; e.path = []; if (e.rig) e.rig.play('Death01', 1, true); return; }
     if (src && src.owner != null && enemy(src.owner, e.owner)) reward(e, src);
     if (e.def.hero) { PL(e.owner).fallen.push(e); e.revivable = true; if (e.owner === 0) toast(`ฮีโร่ ${e.def.name} ตายแล้ว — ชุบชีวิตได้ที่แท่นบูชา`); }
     else if (!e.def.creep && !e.def.siege && !e.def.flying && !e.def.summon) grave.push({ kind: e.kind, owner: e.owner, x: e.x, z: e.z, t: T, u: e });
@@ -432,8 +434,9 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     else if (M === 'chain') { let cur = t, d0 = v('dmg'); const hit = new Set(), pts = [{ x: h.x, z: h.z }];
       for (let k = 0; k <= A.bounce && cur; k++) { hit.add(cur); pts.push({ x: cur.x, z: cur.z }); damage(cur, d0, h); d0 *= .85; cur = units.filter(e => !e.dead && !hit.has(e) && enemy(h.owner, e.owner) && !e.hidden && Math.hypot(e.x - cur.x, e.z - cur.z) < 20).sort((a, b) => Math.hypot(a.x - cur.x, a.z - cur.z) - Math.hypot(b.x - cur.x, b.z - cur.z))[0]; }
       bolt(pts); }
-    else if (M === 'wolves') { for (let k = 0; k < v('count'); k++) { const f = grid.nearestFree(h.x + Math.cos(h.rot + k * 2) * 4, h.z + Math.sin(h.rot + k * 2) * 4, 8) || { x: h.x + 3, z: h.z }; const w = spawnUnit('spiritwolf', f.x, f.z, h.owner); w.life = A.life; burst(w.x, w.z, '#5a9aff', 2); } }
+    else if (M === 'wolves') { for (let k = 0; k < v('count'); k++) { const f = grid.nearestFree(h.x + Math.cos(h.rot + k * 2) * 4, h.z + Math.sin(h.rot + k * 2) * 4, 8) || { x: h.x + 3, z: h.z }; const w = spawnUnit(A.summon || 'spiritwolf', f.x, f.z, h.owner); w.life = A.life; burst(w.x, w.z, '#5a9aff', 2); } }
     else if (M === 'farsight') { zones.push({ kind: 'sight', x: t.x, z: t.z, r: v('radius'), t: A.dur, owner: h.owner }); }
+    else if (M === 'tranq') { zones.push({ kind: 'tranq', x: h.x, z: h.z, r: A.radius, waves: v('waves'), dmg: v('heal'), next: .2, src: h, owner: h.owner, fx: [] }); h.state = 'channel'; h.path = []; }
     else if (M === 'quake') { zones.push({ kind: 'quake', x: t.x, z: t.z, r: A.radius, waves: v('waves'), dmg: v('dmg'), next: .2, src: h, owner: h.owner, fx: [] }); h.state = 'channel'; h.path = []; }
     else if (M === 'shockwave') { const ang = Math.atan2(t.z - h.z, t.x - h.x), L = 34; h.rot = Math.atan2(t.x - h.x, t.z - h.z);
       for (const e of units) { if (e.dead || !enemy(h.owner, e.owner) || e.def.flying) continue; const dx = e.x - h.x, dz = e.z - h.z, along = dx * Math.cos(ang) + dz * Math.sin(ang), side = Math.abs(-dx * Math.sin(ang) + dz * Math.cos(ang)); if (along > 0 && along < L && side < 3.5 + e.def.radius) damage(e, v('dmg'), h); }
@@ -447,12 +450,15 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   function updateZones(dt) {
     for (let i = zones.length - 1; i >= 0; i--) {
       const z = zones[i];
-      if (!z.ring) { z.ring = new THREE.Mesh(zoneGeo, new THREE.MeshBasicMaterial({ color: { meteor: '#ff8a3a', spin: '#ff6a5a', sight: '#9be27a', quake: '#b08a5a' }[z.kind] || '#a8e0ff', transparent: true, opacity: .7, depthTest: false })); z.ring.scale.setScalar(z.r); z.ring.renderOrder = 7; z.ring.position.set(z.x, Math.max(heightAt(z.x, z.z), 0) + .4, z.z); scene.add(z.ring);
+      if (!z.ring) { z.ring = new THREE.Mesh(zoneGeo, new THREE.MeshBasicMaterial({ color: { meteor: '#ff8a3a', spin: '#ff6a5a', sight: '#9be27a', quake: '#b08a5a', tranq: '#9be27a' }[z.kind] || '#a8e0ff', transparent: true, opacity: .7, depthTest: false })); z.ring.scale.setScalar(z.r); z.ring.renderOrder = 7; z.ring.position.set(z.x, Math.max(heightAt(z.x, z.z), 0) + .4, z.z); scene.add(z.ring);
         if (z.kind === 'meteor') { z.rock = new THREE.Mesh(new THREE.DodecahedronGeometry(2.4, 0), new THREE.MeshBasicMaterial({ color: '#ff6a2a' })); scene.add(z.rock); } }
       let done = false;
       if (z.kind === 'spin') {
         if (z.src.dead) done = true; else { z.x = z.src.x; z.z = z.src.z; z.ring.position.set(z.x, Math.max(heightAt(z.x, z.z), 0) + .4, z.z); z.src.rot += dt * 18; z.next -= dt;
           if (z.next <= 0) { z.next = .5; z.waves--; for (const e of units) if (!e.dead && enemy(z.owner, e.owner) && !e.def.flying && Math.hypot(e.x - z.x, e.z - z.z) < z.r + e.def.radius) damage(e, z.dmg, z.src); if (z.waves <= 0) done = true; } }
+      } else if (z.kind === 'tranq') {
+        if (z.src.dead || z.src.state !== 'channel') done = true;
+        else { z.next -= dt; if (z.next <= 0) { z.next = 1; z.waves--; for (const u of units) if (!u.dead && !enemy(z.owner, u.owner) && !u.def.siege && Math.hypot(u.x - z.x, u.z - z.z) < z.r) { u.hp = Math.min(u.maxHp, u.hp + z.dmg); } burst(z.x, z.z, '#9be27a', z.r / 2.5); if (z.waves <= 0) { done = true; z.src.state = 'idle'; } } }
       } else if (z.kind === 'sight') { z.t -= dt; z.ring.visible = z.owner === 0; if (z.t <= 0) done = true; }
       else if (z.kind === 'quake') {
         if (z.src.dead || z.src.state !== 'channel') done = true;
@@ -483,13 +489,15 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   function bolt(pts) { const g = new THREE.BufferGeometry().setFromPoints(pts.map(p => new THREE.Vector3(p.x, Math.max(heightAt(p.x, p.z), 0) + 4, p.z))); const l = new THREE.Line(g, boltMat); scene.add(l); setTimeout(() => scene.remove(l), 350); }
   let auraT = 0;
   function auras() {
-    for (const u of units) { u.auraArmor = 0; u.auraRegen = 0; u.asAura = 0; u.msAura = 0; u.hpAura = 0; u.lsAura = 0; }
+    for (const u of units) { u.auraArmor = 0; u.auraRegen = 0; u.asAura = 0; u.msAura = 0; u.hpAura = 0; u.lsAura = 0; u.dmgAura = 0; }
+    for (const b of buildings) if (b.done && b.def.wellHeal) for (const u of units) if (!u.dead && u.owner === b.owner && u.hp < u.maxHp && Math.hypot(u.x - b.x, u.z - b.z) < 18) u.hp = Math.min(u.maxHp, u.hp + b.def.wellHeal * .5);
     for (const h of units) { if (!h.def.hero || h.dead) continue;
       for (const id of h.def.abilities) { const A = ABILITIES[id], lv = h.ab[id], m = A.mech || id; if (!lv || A.target !== 'passive' || !A.radius) continue;
         for (const u of units) { if (u.dead || enemy(u.owner, h.owner) || Math.hypot(u.x - h.x, u.z - h.z) > A.radius) continue;
           if (m === 'devotion') u.auraArmor = Math.max(u.auraArmor, A.armor[lv - 1]);
           if (m === 'brilliance') u.auraRegen = Math.max(u.auraRegen, A.regen[lv - 1]);
           if (m === 'endurance') { u.asAura = Math.max(u.asAura, A.as[lv - 1]); u.msAura = Math.max(u.msAura, A.ms[lv - 1]); if (A.hpregen) u.hpAura = Math.max(u.hpAura, A.hpregen[lv - 1]); }
+          if (m === 'trueshot' && atk(u) && atk(u).missile) u.dmgAura = Math.max(u.dmgAura, A.bonus[lv - 1]);
           if (m === 'vamp' && !(atk(u) && atk(u).missile)) u.lsAura = Math.max(u.lsAura, A.steal[lv - 1]); } }
     }
   }
@@ -530,6 +538,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     if (ab('holy') && hurt) return cast(h, X, hurt);
     if (ab('shield') && h.hp < h.maxHp * .3 && near.length) return cast(h, X);
     if (ab('resurrect') && grave.filter(g => !g.used && T - g.t < 40 && g.owner === h.owner && Math.hypot(g.x - h.x, g.z - h.z) < 40).length >= 4) return cast(h, X);
+    if (ab('tranq') && units.filter(a => !a.dead && a.owner === h.owner && a.hp < a.maxHp * .6 && Math.hypot(a.x - h.x, a.z - h.z) < 25).length >= 5) return cast(h, X);
     if (!near.length) return;
     const tgt = near.find(e => e.def.hero) || near.sort((a, b) => b.hp - a.hp)[0];
     if (ab('bolt')) return cast(h, X, tgt);
@@ -570,7 +579,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       s.m.position.set(x, y, z); s.m.lookAt(x + (x - px), y + (y - py), z + (z - pz));
       s.m.visible = fow.isVisible(x, z);
       if (k >= 1) {
-        if (alive(t) && !(t.ab && t.ab.evasion && !s.stun && Math.random() < ABILITIES.evasion.chance[t.ab.evasion - 1])) { damage(t, s.dmg * (t.type === 'building' ? s.bld : 1), s.src); if (s.stun && t.type === 'unit') t.stunT = s.stun; if (s.chill && t.type === 'unit') t.slowT = s.chill; }
+        if (alive(t) && !(pas(t, 'evasion') && !s.stun && Math.random() < ABILITIES.evasion.chance[pas(t, 'evasion') - 1])) { damage(t, s.dmg * (t.type === 'building' ? s.bld : 1), s.src); if (s.stun && t.type === 'unit') t.stunT = s.stun; if (s.chill && t.type === 'unit') t.slowT = s.chill; }
         if (s.splash) { burst(tx, tz, '#ffb347', s.splash * .7); for (const e of units) if (e !== t && !e.dead && !e.def.flying && enemy(s.owner, e.owner) && Math.hypot(e.x - tx, e.z - tz) < s.splash) damage(e, s.dmg * .5, s.src); for (const b of buildings) if (b !== t && enemy(s.owner, b.owner) && Math.hypot(b.x - tx, b.z - tz) < s.splash + b.size / 2) damage(b, s.dmg * .5 * s.bld, s.src); }
         scene.remove(s.m); missiles.splice(i, 1);
       }
@@ -584,7 +593,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     const a = atk(u), d = edgeDist(u, t);
     if (u.swingT != null) {   // mid-swing: finish it
       u.swingT += dt; face(u, Math.atan2(t.x - u.x, t.z - u.z), dt);
-      if (!u.hitDone && u.swingT >= a.hit) { u.hitDone = true; let dmg = (a.dmg[0] + Math.random() * (a.dmg[1] - a.dmg[0])) * (1 + (u.def.creep ? 0 : PL(u.owner).tech.weapon * .12)) * (PL(u.owner).blessed ? 1.1 : 1); if (u.ab && u.ab.bash && t.type === 'unit' && Math.random() < ABILITIES.bash.chance[u.ab.bash - 1]) { dmg += ABILITIES.bash.bonus; t.stunT = Math.max(t.stunT || 0, ABILITIES.bash.stun); burst(t.x, t.z, '#e8d8a0', 1.5); } if (u.ab && u.ab.crit && Math.random() < ABILITIES.crit.chance) { dmg *= ABILITIES.crit.mult[u.ab.crit - 1]; burst(t.x, t.z, '#ff4a3a', 1.6); } if (u.invisT > 0) { dmg += u.wwBonus || 0; u.invisT = 0; burst(t.x, t.z, '#ffffff', 1.6); } if (u.def.siege) u.mesh.userData.fire = 1; if (a.missile) shoot(u, t, dmg, 3.2, a); else if (t.ab && t.ab.evasion && Math.random() < ABILITIES.evasion.chance[t.ab.evasion - 1]) { /* dodged */ } else if (d <= a.range + 1.2) { damage(t, dmg * (t.type === 'building' && a.bld ? a.bld : 1), u); if (u.lsAura > 0) u.hp = Math.min(u.maxHp, u.hp + dmg * u.lsAura); if (a.splash) { burst(t.x, t.z, '#c9a2ff', a.splash / 2); for (const e of units) if (e !== t && !e.dead && !e.def.flying && enemy(u.owner, e.owner) && Math.hypot(e.x - t.x, e.z - t.z) < a.splash) damage(e, dmg * .6, u); } } }
+      if (!u.hitDone && u.swingT >= a.hit) { u.hitDone = true; let dmg = (a.dmg[0] + Math.random() * (a.dmg[1] - a.dmg[0])) * (1 + (u.def.creep ? 0 : PL(u.owner).tech.weapon * .12)) * (PL(u.owner).blessed ? 1.1 : 1) * (1 + (u.dmgAura || 0)); if (pas(u, 'bash') && t.type === 'unit' && Math.random() < ABILITIES.bash.chance[pas(u, 'bash') - 1]) { dmg += ABILITIES.bash.bonus; t.stunT = Math.max(t.stunT || 0, ABILITIES.bash.stun); burst(t.x, t.z, '#e8d8a0', 1.5); } if (pas(u, 'crit') && Math.random() < ABILITIES.crit.chance) { dmg *= ABILITIES.crit.mult[pas(u, 'crit') - 1]; burst(t.x, t.z, '#ff4a3a', 1.6); } if (u.invisT > 0) { dmg += u.wwBonus || 0; u.invisT = 0; burst(t.x, t.z, '#ffffff', 1.6); } if (u.def.siege) u.mesh.userData.fire = 1; if (a.missile) shoot(u, t, dmg, 3.2, a); else if (pas(t, 'evasion') && Math.random() < ABILITIES.evasion.chance[pas(t, 'evasion') - 1]) { /* dodged */ } else if (d <= a.range + 1.2) { damage(t, dmg * (t.type === 'building' && a.bld ? a.bld : 1), u); if (u.lsAura > 0) u.hp = Math.min(u.maxHp, u.hp + dmg * u.lsAura); if (a.splash) { burst(t.x, t.z, '#c9a2ff', a.splash / 2); for (const e of units) if (e !== t && !e.dead && !e.def.flying && enemy(u.owner, e.owner) && Math.hypot(e.x - t.x, e.z - t.z) < a.splash) damage(e, dmg * .6, u); } } }
       if (u.swingT >= Math.min(a.cd * .9, .9)) u.swingT = null;
       return true;
     }

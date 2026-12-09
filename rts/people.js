@@ -55,6 +55,16 @@ Object.assign(OUTFITS, {
   deathknight:{ shirt: [.16, .16, .2], shirtR: [.97, 1.57, .66], over: 'team', overR: [.99, 1.46, .215], pants: [.14, .14, .18], belt: [.5, .7, .9], skin: ['#c8c8d8'] },
   lich:       { shirt: [.24, .34, .55], shirtR: [.97, 1.55, .58], over: [.18, .26, .45], overR: [.08, 1.47, .33], pants: [.18, .26, .45], belt: [.7, .85, 1], skin: ['#b8d8f0'] },
   dreadlord:  { shirt: [.24, .1, .28], shirtR: [.97, 1.57, .66], over: [.16, .06, .2], overR: [.85, 1.4, .25], pants: [.16, .06, .2], belt: 'team', skin: ['#9a6a8a'], bulk: 1.1 },
+  wisp:       { shirt: [.2, .4, .4], shirtR: [.97, 1.53, .52], over: [.28, .2, .12], overR: [.86, 1.43, .205], pants: [.14, .14, .2], belt: 'team', skin: ['#a890d0', '#9a80c8', '#b49ad8'] },
+  sentinel:   { shirt: [.3, .22, .42], shirtR: [.97, 1.57, .66], over: 'team', overR: [.99, 1.46, .215], pants: [.22, .16, .3], belt: [.8, .8, .9], skin: ['#a890d0', '#9a80c8', '#b49ad8'] },
+  earcher:    { shirt: [.2, .36, .3], shirtR: [.97, 1.53, .52], over: [.3, .22, .14], overR: [.84, 1.43, .205], pants: [.16, .2, .18], belt: [.1, .07, .05], skin: ['#a890d0', '#9a80c8', '#b49ad8'] },
+  giant:      { shirt: [.3, .2, .1], shirtR: NOSHIRT, over: [.3, .4, .2], overR: [.8, 1.1, .34], pants: [.3, .36, .22], belt: [.3, .4, .2], skin: ['#9a9488', '#8a8478'], bulk: 1.7 },
+  treant:     { shirt: [.3, .2, .1], shirtR: NOSHIRT, over: [.3, .45, .2], overR: [.8, 1.1, .34], pants: [.36, .26, .16], belt: [.3, .45, .2], skin: ['#7a5a40'], bulk: 1.4 },
+  druid:      { shirt: [.36, .3, .18], shirtR: [.97, 1.55, .58], over: [.3, .36, .2], overR: [.08, 1.47, .33], pants: [.3, .36, .2], belt: 'team', skin: ['#a890d0', '#9a80c8', '#b49ad8'], bulk: 1.1 },
+  dryad:      { shirt: [.3, .5, .25], shirtR: [.97, 1.53, .52], over: [.4, .55, .3], overR: [.86, 1.43, .205], pants: [.36, .28, .18], belt: 'team', skin: ['#8ab070', '#9ac080'] },
+  demonhunter:{ shirt: [.3, .2, .1], shirtR: NOSHIRT, over: [.12, .1, .16], overR: [.08, 1.1, .34], pants: [.12, .1, .16], belt: 'team', skin: ['#a890d0', '#9a80c8', '#b49ad8'], bulk: 1.08 },
+  priestess:  { shirt: [.85, .86, .9], shirtR: [.97, 1.57, .66], over: 'team', overR: [.99, 1.46, .215], pants: [.7, .72, .8], belt: [.8, .8, .95], skin: ['#a890d0', '#9a80c8', '#b49ad8'] },
+  keeper:     { shirt: [.32, .4, .22], shirtR: [.97, 1.55, .58], over: [.26, .34, .18], overR: [.08, 1.47, .33], pants: [.26, .34, .18], belt: 'team', skin: ['#a890d0', '#9a80c8', '#b49ad8'], bulk: 1.1 },
   chieftain:  { shirt: [.3, .2, .1], shirtR: NOSHIRT, over: 'team', overR: [.8, 1.12, .34], pants: [.42, .3, .17], belt: [.85, .66, .22], skin: ['#7a5a40'], bulk: 1.5 }
 });
 const vec = (THREE, c, team) => c === 'team' ? team.clone() : new THREE.Color(c[0], c[1], c[2]);
@@ -160,9 +170,9 @@ export function makePerson(THREE, role, { team = '#4f8fe6', height = 5.6, inject
     if (o.material && o.material.name === 'MI_Superhero_Male') o.material = clothesMat(THREE, o.material, role, team, skin, inject);
     else { const m = o.material.clone(); m.onBeforeCompile = inject; m.customProgramCacheKey = () => 'fow1'; o.material = m; }
   });
-  const hm = role === 'archmage' || role === 'mking' ? HAIR.beard : ['ogre', 'tauren', 'chieftain', 'headhunter', 'witch', 'blademaster', 'abom', 'lich', 'necro', 'dreadlord', 'deathknight', 'banshee'].includes(role) ? HAIR.buzz : rand() < .65 ? HAIR.beard : HAIR.buzz;
+  const hm = role === 'archmage' || role === 'mking' ? HAIR.beard : ['ogre', 'tauren', 'chieftain', 'headhunter', 'witch', 'blademaster', 'abom', 'lich', 'necro', 'dreadlord', 'deathknight', 'banshee', 'wisp', 'sentinel', 'earcher', 'giant', 'treant', 'druid', 'dryad', 'demonhunter', 'priestess', 'keeper'].includes(role) ? HAIR.buzz : rand() < .65 ? HAIR.beard : HAIR.buzz;
   const hair = hm.clone(); hair.bind(sk.skeleton, hm.bindMatrix);
-  hair.material = hm.material.clone(); hair.material.color = new THREE.Color(role === 'archmage' ? '#e8e4dc' : role === 'mking' ? '#a8502a' : role === 'tauren' || role === 'chieftain' ? '#3a2618' : OS ? '#1a1410' : ['#3a2a1e', '#5a3e28', '#2a2420', '#7a5a3a'][Math.floor(rand() * 4)]); hair.material.onBeforeCompile = inject;
+  hair.material = hm.material.clone(); hair.material.color = new THREE.Color(role === 'archmage' ? '#e8e4dc' : role === 'mking' ? '#a8502a' : role === 'tauren' || role === 'chieftain' ? '#3a2618' : ['wisp', 'sentinel', 'earcher', 'demonhunter', 'priestess', 'keeper', 'druid'].includes(role) ? '#2a8a8a' : role === 'dryad' ? '#4a7a2a' : OS ? '#1a1410' : ['#3a2a1e', '#5a3e28', '#2a2420', '#7a5a3a'][Math.floor(rand() * 4)]); hair.material.onBeforeCompile = inject;
   hair.castShadow = shadows; hair.frustumCulled = false; sk.parent.add(hair);
   root.add(body); body.updateMatrixWorld(true);
 
@@ -188,7 +198,16 @@ export function makePerson(THREE, role, { team = '#4f8fe6', height = 5.6, inject
       if (role === 'deathknight') { h.add(mesh(G.helm, M('#2a2a32', { metalness: .6, roughness: .4 })), mesh(G.face, M('#2a2a32', { metalness: .6 }))); for (const sx of [-1, 1]) { const hn = mesh(G.horn, bone); hn.position.set(sx * .13, .1, 0); hn.rotation.z = -sx * .9; h.add(hn); } h.position.y = -.07; }
       if (role === 'lich') { const c = mesh(G.crownR, M('#bfe4ff', { metalness: .5 })); c.position.y = .06; h.add(c); for (let i = 0; i < 5; i++) { const sp = mesh(G.spike, M('#bfe4ff')); const a = i / 5 * 6.28; sp.position.set(Math.cos(a) * .12, .09, Math.sin(a) * .12); h.add(sp); } }
       if (role === 'dreadlord') for (const sx of [-1, 1]) { const hn = mesh(G.bigHorn, M('#2a1a20')); hn.scale.setScalar(.7); hn.position.set(sx * .1, .1, -.02); hn.rotation.set(-.5, 0, -sx * .5); h.add(hn); } }
-    if (!['tauren', 'chieftain'].includes(role) && !DEM) for (const sx of [-1, 1]) { const t = mesh(G.tusk, bone); t.position.set(sx * .035, -.13, .1); h.add(t); }
+    const ELF = ['wisp', 'sentinel', 'earcher', 'giant', 'treant', 'druid', 'dryad', 'demonhunter', 'priestess', 'keeper'].includes(role);
+    if (ELF) { const sk = M(skin);
+      if (!['giant', 'treant'].includes(role)) for (const sx of [-1, 1]) { const e = mesh(G.horn, sk); e.scale.set(.5, .9, .5); e.position.set(sx * .1, -.04, -.01); e.rotation.z = -sx * 1.3; h.add(e); }
+      if (role === 'earcher' || role === 'wisp') { const hd = mesh(G.hood, teamM); hd.position.y = -.06; h.add(hd); }
+      if (role === 'druid' || role === 'keeper') for (const sx of [-1, 1]) { const hn = mesh(G.bigHorn, M('#6a4a30')); hn.scale.setScalar(role === 'keeper' ? 1.2 : .8); hn.position.set(sx * .09, .12, 0); hn.rotation.z = -sx * .4; h.add(hn); }
+      if (role === 'priestess') { const c = mesh(G.crownR, M('#e8e8f4', { metalness: .6 })); c.position.y = .05; h.add(c); }
+      if (role === 'demonhunter') { const m = mesh(G.mask, M('#1a1418')); m.scale.set(1.05, .45, 1); m.position.set(0, .01, .1); h.add(m); }
+      if (role === 'treant') for (let i = 0; i < 4; i++) { const b = mesh(G.bigHorn, M('#5a3a24')); b.scale.setScalar(.6); b.position.set((i - 1.5) * .07, .14, 0); b.rotation.z = (i - 1.5) * .5; h.add(b); }
+    }
+    if (!['tauren', 'chieftain'].includes(role) && !DEM && !ELF) for (const sx of [-1, 1]) { const t = mesh(G.tusk, bone); t.position.set(sx * .035, -.13, .1); h.add(t); }
     if (role === 'headhunter' || role === 'witch') { const m = mesh(G.mohawk, M(role === 'witch' ? '#d8d8d8' : '#c03020')); h.add(m); }
     if (role === 'witch') { const m = mesh(G.mask, teamM); m.position.set(0, -.04, .12); h.add(m); }
     if (role === 'tauren' || role === 'chieftain') for (const sx of [-1, 1]) { const hn = mesh(G.bigHorn, bone); hn.position.set(sx * .17, .02, 0); hn.rotation.z = -sx * 1.1; h.add(hn); }
@@ -204,9 +223,11 @@ export function makePerson(THREE, role, { team = '#4f8fe6', height = 5.6, inject
 
   // right hand: axe (peasant) or sword (footman)
   let tool = null;
-  if (['peasant', 'footman', 'knight', 'bandit', 'paladin', 'mking', 'ogre', 'peon', 'grunt', 'tauren', 'chieftain', 'blademaster', 'acolyte', 'abom', 'deathknight', 'dreadlord'].includes(role)) {
+  if (['peasant', 'footman', 'knight', 'bandit', 'paladin', 'mking', 'ogre', 'peon', 'grunt', 'tauren', 'chieftain', 'blademaster', 'acolyte', 'abom', 'deathknight', 'dreadlord', 'wisp', 'sentinel', 'giant', 'treant', 'demonhunter'].includes(role)) {
     tool = new THREE.Group();
-    if (role === 'peasant' || role === 'peon' || role === 'acolyte') tool.add(mesh(G.handle, wood), mesh(G.axe, steel));
+    if (role === 'peasant' || role === 'peon' || role === 'acolyte' || role === 'wisp') tool.add(mesh(G.handle, wood), mesh(G.axe, steel));
+    else if (role === 'sentinel' || role === 'demonhunter') tool.add(mesh(G.katana, M('#c8d0e0', { metalness: .7, roughness: .3 })), mesh(G.grip, leather));
+    else if (role === 'giant' || role === 'treant') tool.add(mesh(G.totem, M('#5a3a24')));
     else if (role === 'abom') { tool.add(mesh(G.handle, wood), mesh(G.oaxe, steel)); tool.scale.setScalar(1.3); }
     else if (role === 'deathknight') tool.add(mesh(G.great, M('#9ad8ff', { emissive: '#3a7aff', emissiveIntensity: .8 })), mesh(G.guard, steel), mesh(G.grip, leather));
     else if (role === 'dreadlord') tool.add(mesh(G.katana, M('#5a2a6a', { metalness: .6 })), mesh(G.grip, leather));
@@ -217,11 +238,11 @@ export function makePerson(THREE, role, { team = '#4f8fe6', height = 5.6, inject
     else if (role === 'ogre') tool.add(mesh(G.club, wood));
     else tool.add(mesh(role === 'knight' ? G.great : G.blade, steel), mesh(G.guard, steel), mesh(G.grip, leather));
     tool.position.copy(wp(handR)); body.add(tool); handR.attach(tool);
-    if (role === 'peasant' || role === 'peon' || role === 'acolyte') tool.visible = false;
+    if (role === 'peasant' || role === 'peon' || role === 'acolyte' || role === 'wisp') tool.visible = false;
   }
   // left: shield on the forearm (footman) or bow in the hand (archer)
-  if (['priest', 'mage', 'archmage', 'shaman', 'witch', 'farseer', 'necro', 'banshee', 'lich'].includes(role)) {
-    const oc = { necro: ['#9aff8a', '#2acc3a'], banshee: ['#e8f4ff', '#9ac8ff'], lich: ['#bfe4ff', '#3a9cff'], mage: ['#c08aff', '#7a3cff'], priest: ['#fff4c0', '#f0c040'], archmage: ['#a8e0ff', '#3a9cff'], shaman: ['#a8d8ff', '#3a9cff'], witch: ['#a8ff9a', '#3acc3a'], farseer: ['#a8e0ff', '#5a8cff'] }[role];
+  if (['priest', 'mage', 'archmage', 'shaman', 'witch', 'farseer', 'necro', 'banshee', 'lich', 'druid', 'keeper'].includes(role)) {
+    const oc = { druid: ['#9aff8a', '#2acc3a'], keeper: ['#9aff8a', '#2acc3a'], necro: ['#9aff8a', '#2acc3a'], banshee: ['#e8f4ff', '#9ac8ff'], lich: ['#bfe4ff', '#3a9cff'], mage: ['#c08aff', '#7a3cff'], priest: ['#fff4c0', '#f0c040'], archmage: ['#a8e0ff', '#3a9cff'], shaman: ['#a8d8ff', '#3a9cff'], witch: ['#a8ff9a', '#3acc3a'], farseer: ['#a8e0ff', '#5a8cff'] }[role];
     const st = new THREE.Group(); st.add(mesh(G.staff, wood)); const o = new THREE.Mesh(G.orb, M(oc[0], { emissive: oc[1], emissiveIntensity: 1.2 })); if (role === 'archmage') o.scale.setScalar(1.6); const h = wp(handR); o.position.x = -Math.sign(h.x || 1) * .88; st.add(o);
     st.position.set(h.x + Math.sign(h.x) * .1, h.y, h.z); body.add(st); handR.attach(st); tool = st;
   }
@@ -230,11 +251,11 @@ export function makePerson(THREE, role, { team = '#4f8fe6', height = 5.6, inject
     const a = wp(armL); s.position.set(a.x, a.y + .07, a.z);
     body.add(s); armL.attach(s);
   }
-  if (role === 'headhunter') {
+  if (role === 'headhunter' || role === 'dryad') {
     const sp = new THREE.Group(); sp.add(mesh(G.spear, wood), mesh(G.spTip, steel)); sp.position.copy(wp(handR)); body.add(sp); handR.attach(sp); tool = sp; sp.visible = false;
     const back = new THREE.Group(); for (let i = 0; i < 3; i++) { const s2 = new THREE.Group(); s2.add(mesh(G.spear, wood), mesh(G.spTip, steel)); s2.position.x = (i - 1) * .05; back.add(s2); } const sp0 = wp(spine); back.position.set(sp0.x, sp0.y - .1, sp0.z - .17); back.rotation.set(-1.2, 0, .3); body.add(back); spine.attach(back); sp.userData.back = back;
   }
-  if (role === 'archer' || role === 'banditA' || role === 'cultist') {
+  if (role === 'archer' || role === 'banditA' || role === 'cultist' || role === 'earcher' || role === 'priestess') {
     const bow = new THREE.Group(); bow.add(mesh(G.bow, wood));
     const str = new THREE.Mesh(new THREE.CylinderGeometry(.004, .004, .64, 3), M('#e8e0c8')); str.position.z = -.12; bow.add(str);
     bow.position.copy(wp(handL)); body.add(bow); handL.attach(bow); tool = bow; bow.visible = false;
@@ -247,7 +268,7 @@ export function makePerson(THREE, role, { team = '#4f8fe6', height = 5.6, inject
   const s = height / 1.8, bk = OUTFITS[role].bulk || 1;
   body.scale.set(s * bk, s, s * bk);
   let gold = null, log = null;
-  if (role === 'peasant' || role === 'peon' || role === 'acolyte') {
+  if (role === 'peasant' || role === 'peon' || role === 'acolyte' || role === 'wisp') {
     gold = new THREE.Mesh(new THREE.DodecahedronGeometry(.75, 0), M('#f2c14e', { emissive: '#7a5208', emissiveIntensity: .4 }));
     gold.position.set(0, height * .58, height * .12); gold.visible = false; root.add(gold);
     log = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, 2.2, 7).rotateZ(Math.PI / 2), wood);
