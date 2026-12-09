@@ -1,25 +1,26 @@
 /* Asni Wars — step 2 round 1: economy. RTS camera, minimap, fog of war, day/night, selection, orders, building. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth } from './layout.js?v=18';
-import { createFow } from './fow.js?v=18';
-import { buildWorld } from './world.js?v=18';
-import { createGrid } from './grid.js?v=18';
-import { loadAssets, ghost as makeGhost } from './assets.js?v=18';
-import { loadPeople } from './people.js?v=18';
-import { loadKay } from './kayhero.js?v=18';
+import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth } from './layout.js?v=19';
+import { createFow } from './fow.js?v=19';
+import { buildWorld } from './world.js?v=19';
+import { createGrid } from './grid.js?v=19';
+import { loadAssets, ghost as makeGhost } from './assets.js?v=19';
+import { loadPeople } from './people.js?v=19';
+import { loadKay } from './kayhero.js?v=19';
 import { createSfx } from '../moba/sfx.js?v=1210d';
-import { createGame } from './game.js?v=18';
-import { createAudio } from './audio.js?v=18';
+import { createGame } from './game.js?v=19';
+import { createAudio } from './audio.js?v=19';
 const audio = createAudio();
 addEventListener('pointerdown', () => audio.unlock(), { capture: true }); addEventListener('keydown', () => audio.unlock(), { capture: true });
-import { BUILDINGS, ABILITIES, UNITS } from './data.js?v=18';
-import { makeOrcBuilding } from './orcbuild.js?v=18';
-import { makeDemonBuilding } from './demonbuild.js?v=18';
-import { makeElfBuilding } from './elfbuild.js?v=18';
-import { loadCreatures } from './creatures.js?v=18';
-import { commands, renderCommands, renderInfo } from './hud.js?v=18';
-import { createBot } from './bot.js?v=18';
+import { BUILDINGS, ABILITIES, UNITS } from './data.js?v=19';
+import { makeOrcBuilding } from './orcbuild.js?v=19';
+import { makeDemonBuilding } from './demonbuild.js?v=19';
+import { makeElfBuilding } from './elfbuild.js?v=19';
+import { loadCreatures } from './creatures.js?v=19';
+import { commands, renderCommands, renderInfo } from './hud.js?v=19';
+import { createBot } from './bot.js?v=19';
+import { makePortrait } from './portrait.js?v=19';
 
 const $ = s => document.querySelector(s);
 const touchUI = matchMedia('(pointer:coarse)').matches;
@@ -92,7 +93,7 @@ const choice = await new Promise(res => {
     const od = e.target.closest('[data-ond]'); if (od && online && online.role === 'host' && online.partnerRace) { m.hidden = true; res('online:' + od.dataset.ond); return; }
     if (e.target.closest('#onHost') && !online) {
       lobby.hidden = false; msgEl.textContent = 'กำลังสร้างห้อง…';
-      const NET = await import('./net.js?v=18');
+      const NET = await import('./net.js?v=19');
       for (let tries = 0; tries < 3 && !online; tries++) {
         const code = NET.newCode();
         try { const api = await NET.host(code, {
@@ -107,7 +108,7 @@ const choice = await new Promise(res => {
     if (e.target.closest('#lbGo') && !online) {
       const code = $('#lbInput').value.trim().toUpperCase(); if (code.length !== 5) { msgEl.textContent = 'รหัสต้องมี 5 ตัว'; return; }
       msgEl.textContent = 'กำลังเข้าห้อง…';
-      const NET = await import('./net.js?v=18');
+      const NET = await import('./net.js?v=19');
       try { const api = await NET.join(code, { onData: d => { if (d.t === 'go') { m.hidden = true; online.setup = d.setup; res('guest'); } else if (online.onData) online.onData(d); }, onClose: () => { if (online.onClose) online.onClose(); else msgEl.textContent = 'ห้องปิดแล้ว'; } });
         online = { role: 'guest', api }; api.send({ t: 'hi', r: pickV('race') }); $('#lbJoinRow').hidden = true; msgEl.textContent = 'เข้าห้องแล้ว · เลือกเผ่าด้านบนได้ · รอเจ้าของห้องกดเริ่ม…';
       } catch (err) { msgEl.textContent = 'เข้าห้องไม่ได้ (รหัสผิด หรือห้องปิดแล้ว)'; }
@@ -504,6 +505,54 @@ function updatePops(dt) {
   }
 }
 
+/* ---------- work rings: a thin dashed circle round whatever the selected workers are working on ---------- */
+const TASK = { wood: ['#8dff7a', 'ตัดไม้'], gold: ['#ffd84a', 'ขุดทอง'], build: ['#ffb04a', 'ก่อสร้าง'], repair: ['#7ad8ff', 'ซ่อมแซม'] };
+const ringGeos = new Map();
+function dashGeo(r) {
+  const key = Math.round(r * 2) / 2; if (ringGeos.has(key)) return ringGeos.get(key);
+  const n = Math.max(14, Math.round(key * 2.2)), w = .16, pos = [], idx = [];
+  for (let k = 0; k < n; k++) { const a0 = k / n * Math.PI * 2, a1 = a0 + Math.PI * 2 / n * .55;
+    for (let j = 0; j <= 3; j++) { const a = a0 + (a1 - a0) * j / 3; pos.push(Math.cos(a) * (key - w), 0, Math.sin(a) * (key - w), Math.cos(a) * (key + w), 0, Math.sin(a) * (key + w)); }
+    const b = k * 8; for (let j = 0; j < 3; j++) { const q = b + j * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); ringGeos.set(key, g); return g;
+}
+function labelSprite(text, col) {
+  const c = document.createElement('canvas'), x = c.getContext('2d'), f = '600 34px Sarabun, "Noto Sans Thai", system-ui, sans-serif'; x.font = f;
+  const w = Math.ceil(x.measureText(text).width) + 34; c.width = w; c.height = 52; x.font = f;
+  x.fillStyle = 'rgba(14,18,26,.78)'; x.beginPath(); x.roundRect(1, 1, w - 2, 50, 14); x.fill(); x.strokeStyle = col; x.lineWidth = 3; x.stroke();
+  x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, w / 2, 28);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); sp.renderOrder = 12; sp.userData.aspect = w / 52; return sp;
+}
+const workRings = new Map();   // target → { g, mesh, label, text, t, seen }
+function workOf(u) {
+  if (u.type !== 'unit' || u.dead || !u.def.worker || u.owner !== 0) return null;
+  const st = u.state;
+  if (u.site && ['toBuild', 'building'].includes(st)) return [u.site, 'build'];
+  if (u.site && ['toRepair', 'repairing'].includes(st)) return [u.site, 'repair'];
+  if (u.res && ['toRes', 'chop', 'toMine', 'inMine', 'mine', 'toDrop'].includes(st)) return [u.res, u.res.type === 'mine' ? 'gold' : 'wood'];
+  return null;
+}
+function updateWorkRings(dt) {
+  const want = new Map();
+  for (const u of sel) { const w = workOf(u); if (!w) continue; const [t, k] = w, e = want.get(t); if (e) e.n++; else want.set(t, { k, n: 1 }); }
+  for (const [t, R] of workRings) if (!want.has(t)) { scene.remove(R.g); R.label.material.map.dispose(); R.label.material.dispose(); workRings.delete(t); }
+  for (const [t, w] of want) {
+    let R = workRings.get(t); const [col, verb] = TASK[w.k], text = verb + (w.n > 1 ? ` · ${w.n} คน` : '');
+    const r = t.type === 'building' ? t.size * .72 + 1 : t.type === 'mine' ? t.size * .62 + 1.5 : 3.2;
+    if (!R || R.k !== w.k) {
+      if (R) { scene.remove(R.g); workRings.delete(t); }
+      const g = new THREE.Group(), mesh = new THREE.Mesh(dashGeo(r), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide }));
+      mesh.renderOrder = 4; g.add(mesh); scene.add(g); R = { g, mesh, label: null, text: '', t: 0, k: w.k }; workRings.set(t, R);
+    }
+    if (R.text !== text) { if (R.label) { R.g.remove(R.label); R.label.material.map.dispose(); } R.label = labelSprite(text, col); R.g.add(R.label); R.text = text; }
+    R.t += dt; const pop = R.t < .35 ? 1 + (1 - R.t / .35) * .45 : 1;
+    R.g.position.set(t.x, Math.max(heightAt(t.x, t.z), 0) + .3, t.z); R.mesh.scale.setScalar(pop); R.mesh.rotation.y += dt * .35;
+    R.mesh.material.opacity = (R.t < .35 ? R.t / .35 : 1) * (.75 + .2 * Math.sin(R.t * 4));
+    const lh = Math.max(1.4, cam.dist * .028); R.label.scale.set(lh * R.label.userData.aspect, lh, 1); R.label.position.set(0, lh * .7, r + lh * .5);
+  }
+}
+
 /* ---------- HUD refresh ---------- */
 let lastRes = '';
 function updateHUD() {
@@ -569,12 +618,13 @@ function frame(now) {
     sun.target.position.set(cam.x, 0, cam.z - cam.dist * .15); sun.position.copy(sun.target.position).addScaledVector(SUN, 300);
   } else sun.position.copy(SUN).multiplyScalar(300);
 
-  world.tick(TT);
-  renderer.render(scene, camera);
+  world.tick(TT); updateWorkRings(dt);
+  renderer.render(scene, camera); portrait.update(dt, $('#info .por'), sel.length === 1 ? sel[0] : null);
   updateLabels(); updateBars(); updatePops(dt);
   requestAnimationFrame(frame);
 }
 
+const portrait = makePortrait(THREE, game);
 fow.update(game.visionSources());
 syncToggles(); updateHUD();
 window.__game = game; window.__bots = bots; window.__t = { fow, toScreen, doAct, setSel: l => setSel(l), sel: () => sel, cam, treeAt: (x, z) => grid.treeAt(x, z, 2) };   // handy for testing

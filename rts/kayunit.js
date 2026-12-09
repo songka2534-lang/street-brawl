@@ -85,6 +85,13 @@ export function makeKayUnit(THREE, spec, { height, inject, shadows = true, team 
   const H = height || spec.height || 4.6, s = H / Math.max(.01, bb.max.y - bb.min.y); m.scale.setScalar(s); m.position.y = -bb.min.y * s + (spec.float || 0);
   const attach = (slot, wn, sc = 1) => { const sl = m.getObjectByName(slot) || m.getObjectByName(slot.replace('.', '')); if (!sl || !wn || !K.w[wn]) return null; const w = K.w[wn].clone(true); w.scale.setScalar(sc); w.traverse(o => { if (o.isMesh) { o.castShadow = shadows; o.material = mat(o.material, wn); } }); sl.add(w); return w; };
   const wR = attach('handslot.r', spec.wr, spec.wrS), wL = attach('handslot.l', spec.wl, spec.wlS);
+  /* workers swap the axe for a builder's hammer while building or repairing */
+  let hammer = null;
+  if (spec.worker) { const sl = m.getObjectByName('handslot.r') || m.getObjectByName('handslotr'); if (sl) { const M2 = (c, o = {}) => { const x = new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .7, flatShading: true }, o)); if (inject) { x.onBeforeCompile = inject; x.customProgramCacheKey = () => 'fow1'; } return x; };
+    hammer = new THREE.Group(); const hd = new THREE.Mesh(new THREE.CylinderGeometry(.045, .055, .62, 6), M2('#8a5a34')); hd.position.y = .22; hammer.add(hd);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(.3, .14, .14), M2('#9aa2ac', { metalness: .6, roughness: .35 })); head.position.y = .5; hammer.add(head);
+    const claw = new THREE.Mesh(new THREE.BoxGeometry(.08, .1, .1), M2('#9aa2ac', { metalness: .6, roughness: .35 })); claw.position.set(-.18, .52, 0); claw.rotation.z = .5; hammer.add(claw);
+    hammer.traverse(o => { if (o.isMesh) o.castShadow = shadows; }); hammer.visible = false; sl.add(hammer); } }
   const wbox = wn => { const o = K.w[wn]; o.updateMatrixWorld(true); return new THREE.Box3().setFromObject(o); };
   let orb = null, glow = null;
   if (spec.orb && wR) { const b = wbox(spec.wr); orb = new THREE.Object3D(); wR.add(orb); orb.position.set((b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2);
@@ -98,12 +105,12 @@ export function makeKayUnit(THREE, spec, { height, inject, shadows = true, team 
   const mixer = new THREE.AnimationMixer(m), acts = {}; let cur = null;
   const idle = spec.idle || 'Idle_A', run = spec.run || 'Running_A', pick = a => a[Math.floor(Math.random() * a.length)];
   /* the RTS asks for Quaternius clip names; translate them */
-  const name = n => n === 'Idle_Loop' ? idle : n === 'Jog_Fwd_Loop' ? run : n === 'Death01' ? (spec.death || 'Death_A') : n === 'Punch_Jab' ? (spec.shoot || 'Ranged_Magic_Shoot')
-    : (!n || /^Sword_Regular/.test(n)) ? pick(spec.atk || ['Melee_1H_Attack_Chop']) : K.clips[n] ? n : idle;
+  const name = (n, once) => n === 'Idle_Loop' ? idle : n === 'Jog_Fwd_Loop' ? run : n === 'Death01' ? (spec.death || 'Death_A') : n === 'Punch_Jab' ? (spec.shoot || 'Ranged_Magic_Shoot')
+    : n === 'Hammer' ? 'Melee_1H_Attack_Chop' : (!n || /^Sword_Regular/.test(n)) ? (once ? pick(spec.atk || ['Melee_1H_Attack_Chop']) : (spec.atk || ['Melee_1H_Attack_Chop'])[0]) : K.clips[n] ? n : idle;
   function play(n, speed = 1, once = false) {
-    n = name(n); if (!K.clips[n]) n = idle;
+    n = name(n, once); if (!K.clips[n]) n = idle;
     let a = acts[n]; if (!a) a = acts[n] = mixer.clipAction(K.clips[n]);
-    const loop = !once && LOOP.has(n);
+    const loop = !once;
     if (cur === a && !once) { a.timeScale = speed; return; }
     a.reset(); a.timeScale = speed; a.enabled = true; a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce); a.clampWhenFinished = !loop; a.play();
     if (cur && cur !== a) cur.crossFadeTo(a, .15, false); cur = a;
@@ -117,7 +124,7 @@ export function makeKayUnit(THREE, spec, { height, inject, shadows = true, team 
   if (glow) { m.updateMatrixWorld(true); const ws = new THREE.Vector3(); orb.getWorldScale(ws); const gs = H / 4.6 * 1.3 / ws.x, ph = Math.random() * 6; glow.scale.setScalar(gs);
     glow.onBeforeRender = () => glow.scale.setScalar(gs * (1 + .12 * Math.sin(performance.now() * .004 + ph))); }
   mixer.update(Math.random() * 2);
-  return { root, body, mixer, play, tool: spec.worker ? wR : null, gold, log, has: n => !!K.clips[name(n)], orb, model: m };
+  return { root, body, mixer, play, tool: spec.worker ? wR : null, hammer, gold, log, has: n => n === 'Hammer' || !!K.clips[name(n)], orb, model: m, clipLen: n => { const c = K.clips[name(n)]; return c ? c.duration : 1; } };
 }
 let GT = null;
 function glowTex(THREE) {

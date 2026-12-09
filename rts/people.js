@@ -271,6 +271,12 @@ export function makePerson(THREE, role, { team = '#4f8fe6', height = 5.6, inject
     }
     if (role === 'peasant' || role === 'peon' || role === 'acolyte' || role === 'wisp') tool.visible = false;
   }
+  let hammer = null;   // builder's hammer, shown while building or repairing
+  if (role === 'peasant' || role === 'peon' || role === 'acolyte' || role === 'wisp') {
+    hammer = new THREE.Group(); const hh = new THREE.Mesh(new THREE.CylinderGeometry(.016, .02, .5, 6).rotateX(Math.PI / 2).translate(0, 0, .16), wood);
+    const hb = new THREE.Mesh(new THREE.BoxGeometry(.05, .17, .06).translate(0, .02, .42), steel); hammer.add(hh, hb); hammer.traverse(o => { if (o.isMesh) o.castShadow = shadows; });
+    hammer.position.copy(wp(handR)); body.add(hammer); handR.attach(hammer); hammer.visible = false;
+  }
   // left: shield on the forearm (footman) or bow in the hand (archer)
   if (['priest', 'mage', 'archmage', 'shaman', 'witch', 'farseer', 'necro', 'banshee', 'lich', 'druid', 'keeper'].includes(role)) {
     const oc = { druid: ['#9aff8a', '#2acc3a'], keeper: ['#9aff8a', '#2acc3a'], necro: ['#9aff8a', '#2acc3a'], banshee: ['#e8f4ff', '#9ac8ff'], lich: ['#bfe4ff', '#3a9cff'], mage: ['#c08aff', '#7a3cff'], priest: ['#fff4c0', '#f0c040'], archmage: ['#a8e0ff', '#3a9cff'], shaman: ['#a8d8ff', '#3a9cff'], witch: ['#a8ff9a', '#3acc3a'], farseer: ['#a8e0ff', '#5a8cff'] }[role];
@@ -349,7 +355,7 @@ export function makePerson(THREE, role, { team = '#4f8fe6', height = 5.6, inject
     }
   }
   mixer.update(rand() * 2);
-  return { root, body, mixer, play, tool, gold, log, has: n => !!CLIPS[n] };
+  return { root, body, mixer, play, tool, hammer, gold, log, has: n => !!CLIPS[n] };
 }
 
 export const makePeasant = (THREE, opts) => makePerson(THREE, 'peasant', opts);

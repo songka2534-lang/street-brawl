@@ -1,19 +1,19 @@
 /* Asni Wars — game simulation: economy, building, training, and combat for several players.
    Player 0 is you (blue, team 1); bots are other owners (red, team 2). */
-import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut } from './data.js?v=18';
-import { makeOrcBuilding } from './orcbuild.js?v=18';
-import { makeDemonBuilding } from './demonbuild.js?v=18';
-import { makeElfBuilding } from './elfbuild.js?v=18';
-import { makeCreature } from './creatures.js?v=18';
-import { makeCatapult, animateCatapult, makeGolem, animateGolem } from './siege.js?v=18';
-import { model } from './assets.js?v=18';
-import { makePerson } from './people.js?v=18';
-import { makeVFX } from './vfx3d.js?v=18';
-import { kayReady, makeKayHero, kayWeapon } from './kayhero.js?v=18';
-import { KU, kuReady, makeKayUnit } from './kayunit.js?v=18';
-import { makeHawk, animateHawk } from './hawk.js?v=18';
-import { decorate, tickSmoke, BUILDING_FIT } from './decor.js?v=18';
-import { MINES, BASES, RACES, CAMPS, TOWERS, BOSS, heightAt } from './layout.js?v=18';
+import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut } from './data.js?v=19';
+import { makeOrcBuilding } from './orcbuild.js?v=19';
+import { makeDemonBuilding } from './demonbuild.js?v=19';
+import { makeElfBuilding } from './elfbuild.js?v=19';
+import { makeCreature } from './creatures.js?v=19';
+import { makeCatapult, animateCatapult, makeGolem, animateGolem } from './siege.js?v=19';
+import { model } from './assets.js?v=19';
+import { makePerson } from './people.js?v=19';
+import { makeVFX } from './vfx3d.js?v=19';
+import { kayReady, makeKayHero, kayWeapon } from './kayhero.js?v=19';
+import { KU, kuReady, makeKayUnit } from './kayunit.js?v=19';
+import { makeHawk, animateHawk } from './hawk.js?v=19';
+import { decorate, tickSmoke, BUILDING_FIT } from './decor.js?v=19';
+import { MINES, BASES, RACES, CAMPS, TOWERS, BOSS, heightAt } from './layout.js?v=19';
 
 const MINE_SIZE = 14, MINE_TIME = 1.6, CHOP_TIME = 3.2, STAGES = ['neutral/building_scaffolding', 'neutral/building_stage_A', 'neutral/building_stage_B', 'neutral/building_stage_C'];
 const TEAMHEX = { blue: '#4f8fe6', red: '#e0533f' };
@@ -61,6 +61,32 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     mines.push({ type: 'mine', x: m.x, z: m.z, kind: m.kind, gold: m.gold, max: m.gold, mesh, size: MINE_SIZE });
   }
 
+  /* ---------- workers at work: axe for trees, builder's hammer (with sparks and knocks) for building and repairing ---------- */
+  const HAM_SPD = 1.25;
+  const workAnim = (u, st) => st === 'building' || st === 'repairing' ? (u.rig.has('Hammer') ? 'Hammer' : 'Sword_Regular_A') : st === 'chop' ? 'Sword_Regular_A' : 'Idle_Loop';
+  function workGear(u, st, still, dt) {
+    const bld = still && (st === 'building' || st === 'repairing') && u.swingT == null && !(u.militia > 0), ham = u.rig.hammer;
+    if (u.tool) u.tool.visible = st === 'chop' || u.militia > 0 || u.swingT != null || (bld && !ham);
+    if (ham) ham.visible = bld;
+    if (!bld) { u.hamT = 0; return; }
+    const per = (u.rig.clipLen ? u.rig.clipLen('Hammer') : 1.1) / HAM_SPD, k0 = (u.hamT || 0) / per % 1; u.hamT = (u.hamT || 0) + dt; const k1 = u.hamT / per % 1;
+    if (k0 < .42 && k1 >= .42 && u.mesh.visible) {   // the hammer meets the wall
+      const fx = Math.sin(u.rot), fz = Math.cos(u.rot), h = (KU[u.kind] && u.kuOn ? KU[u.kind].height : 5.6), x = u.x + fx * h * .45, z = u.z + fz * h * .45, y = Math.max(heightAt(x, z), 0) + h * .35;
+      if (VX) { VX.sparks(new THREE.Vector3(x, y, z), '#ffd27a', { n: 5, speed: 4, size: .1 }); VX.puff(new THREE.Vector3(x, y - h * .2, z), '#b8a68a', { n: 2, size: .45, rise: .5, spread: .4, life: .6 }); }
+      if ((u.hamN = (u.hamN || 0) + 1) % 2 === 0) onSound && onSound('chop', x, z);
+    }
+  }
+  /* a fresh, unshadowed copy of a unit's figure (for the HUD portrait): { root, tick(dt), chibi, person } */
+  function unitModel(kind, owner) {
+    const def = UNITS[kind], hex = PL(owner).hex, none = m => m;
+    if (def.kay && kayReady(def.kay)) { const p = makeKayHero(THREE, def.kay, { height: 6.4, shadows: false, team: hex }); return { root: p.root, tick: dt => p.mixer.update(dt), chibi: true }; }
+    if (KU[kind] && kuReady(kind)) { const p = makeKayUnit(THREE, KU[kind], { team: hex, shadows: false }); return { root: p.root, tick: dt => p.mixer.update(dt), chibi: true }; }
+    if (def.creature) { const c = makeCreature(THREE, def.creature, { size: def.csize || 3, by: def.flying ? 'len' : 'h', ghostly: !!def.ghost, tint: def.tint || def.ghost || null, inject: () => {} }); c.play(def.flying ? 'fly' : 'idle'); return { root: c.root, tick: dt => c.mixer.update(dt) }; }
+    if (def.flying) { const r = makeHawk(THREE, none); let t = 0; return { root: r, tick: dt => { t += dt; animateHawk(r, t, .8, 0); } }; }
+    if (def.siege) return { root: makeCatapult(THREE, none, hex), tick: () => { } };
+    if (kind === 'golem') return { root: makeGolem(THREE, none), tick: () => { } };
+    const p = makePerson(THREE, def.role, { team: hex, inject: () => {}, shadows: false, height: 5.6 }); p.play('Idle_Loop'); return { root: p.root, tick: dt => p.mixer.update(dt), person: true };
+  }
   /* ---------- units ---------- */
   function spawnUnit(kind, x, z, owner = 0) {
     const def = UNITS[kind], pl = PL(owner);
@@ -988,8 +1014,8 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       } else if (u.rig) {
         const st = u.state, moving = !u.waiting && u.path && u.path.length && ['move', 'toRes', 'toDrop', 'toBuild', 'toRepair', 'amove', 'patrol', 'attack'].includes(st);
         if (u.swingT != null) { /* attack clip already playing */ }
-        else u.rig.play(moving ? 'Jog_Fwd_Loop' : (st === 'chop' || st === 'building' || st === 'repairing') ? 'Sword_Regular_A' : 'Idle_Loop', moving ? 1.05 : 1);
-        if (u.def.worker && u.tool) u.tool.visible = st === 'chop' || st === 'building' || st === 'repairing' || u.militia > 0 || u.swingT != null;
+        else u.rig.play(moving ? 'Jog_Fwd_Loop' : workAnim(u, st), moving ? 1.05 : (st === 'building' || st === 'repairing') ? HAM_SPD : 1);
+        if (u.def.worker) workGear(u, st, !moving, dt);
         if (u.tool && u.tool.userData.back) { const shooting = st === 'attack' || st === 'hold' && u.target; u.tool.visible = !!shooting; u.tool.userData.back.visible = !shooting; }
         if (!u.hidden && u.mesh.visible) u.rig.mixer.update(dt); else if (!u.hidden) u.rig.mixer.update(0);
       }
@@ -1180,8 +1206,8 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       else if (u.def.flying) { u.flap = moving ? .8 : (Math.sin(u.anim * .7) > .85 ? .6 : 0); animateHawk(u.mesh, u.anim, u.flap, 0); }
       else if (u.rig) {
         const st = u.state;
-        if (u.swingT == null || u.swingT > 1) u.rig.play(moving ? 'Jog_Fwd_Loop' : (st === 'chop' || st === 'building' || st === 'repairing') ? 'Sword_Regular_A' : 'Idle_Loop', moving ? 1.05 : 1);
-        if (u.def.worker && u.tool) u.tool.visible = st === 'chop' || st === 'building' || st === 'repairing' || u.militia > 0 || u.swingT != null;
+        if (u.swingT == null || u.swingT > 1) u.rig.play(moving ? 'Jog_Fwd_Loop' : workAnim(u, st), moving ? 1.05 : (st === 'building' || st === 'repairing') ? HAM_SPD : 1);
+        if (u.def.worker) workGear(u, st, !moving, dt);
         if (u.tool && u.tool.userData.back) { const sh = st === 'attack' || st === 'hold'; u.tool.visible = sh; u.tool.userData.back.visible = !sh; }
         if (!u.hidden) u.rig.mixer.update(dt);
       }
@@ -1224,7 +1250,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     get time() { return T; }, get ended() { return ended; },
     onHit: fn => hitListeners.push(fn),
     set onTreeFell(f) { onTreeFell = f; }, set onGain(f) { onGain = f; }, set onSound(f) { onSound = f; }, set view(v) { VIEW = v; },
-    snapshot, applySnap, runRemote, get puppet() { return puppet; }
+    snapshot, applySnap, runRemote, get puppet() { return puppet; }, unitModel
   };
   Object.defineProperty(API, 'hall', { get: () => PL(0).hall });
   Object.defineProperty(API, 'scout', { get: () => scout || PL(0).hall });
