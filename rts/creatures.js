@@ -13,7 +13,7 @@ export async function loadCreatures(THREE, names) {
   const ld = new GLTFLoader();
   await Promise.all(names.map(async n => {
     const g = await ld.loadAsync('../assets/3d/pets/' + n + '.glb');
-    const box = new THREE.Box3().setFromObject(g.scene), size = box.getSize(new THREE.Vector3());
+    g.scene.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(g.scene, true), size = box.getSize(new THREE.Vector3());
     const clips = {}; for (const c of g.animations) clips[c.name.split('|').pop()] = c;
     SRC[n] = { scene: g.scene, clips, h: size.y, len: Math.max(size.x, size.z), minY: box.min.y };
   }));

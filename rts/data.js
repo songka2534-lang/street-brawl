@@ -26,7 +26,7 @@ export const BUILDINGS = {
   workshop:  { name: 'โรงจักรกล', key: 'W', gold: 140, wood: 140, time: 55, size: 12, hp: 1000, armor: 5, model: 'tavern', tier: 2, vision: 24, trains: ['catapult'], desc: 'ผลิตเครื่องยิงหิน ทุบอาคารจากระยะไกล' },
   aviary:    { name: 'รังกริฟฟอน', key: 'G', gold: 140, wood: 150, time: 60, size: 12, hp: 1000, armor: 5, model: 'windmill', tier: 3, vision: 30, trains: ['gryphon'], desc: 'ผลิตกริฟฟอน หน่วยบินตีแรง' }
 };
-export const HALLS = ['hall', 'keep', 'castle', 'greathall', 'stronghold', 'fortress'];
+export const HALLS = ['hall', 'keep', 'castle', 'greathall', 'stronghold', 'fortress', 'necropolis', 'halls', 'citadel'];
 export const BUILD_MENU = ['hall', 'house', 'barracks', 'lumber', 'smith', 'tower', 'altar', 'shop', 'church', 'workshop', 'aviary'];
 
 /* attack: dmg range [min,max], range (edge to edge), cd seconds, hit = seconds into the swing when damage lands */
@@ -167,11 +167,71 @@ Object.assign(ABILITIES, {
   reincarnate:{ name: 'คืนชีพ', key: 'R', target: 'passive', ult: true, cd: 240, desc: 'ตายแล้วฟื้นที่เดิมหลัง 5 วิ (ทุก 240 วิ)' }
 });
 
+/* ================= DEMONS (undead legion) ================= */
+Object.assign(BUILDINGS, {
+  necropolis: { name: 'นครมรณะ', key: 'T', gold: 385, wood: 185, time: 60, size: 20, hp: 1500, armor: 5, demon: true, pop: 12, drop: ['gold', 'wood'], tier: 1, vision: 55, trains: ['acolyte'], upgrades: [{ to: 'halls', key: 'U', gold: 315, wood: 190, time: 60, req: 'crypt' }], desc: 'ผลิตสาวกลัทธิ รับทองและไม้ ให้ประชากร +12' },
+  halls:      { name: 'โถงแห่งความตาย', gold: 700, wood: 375, time: 60, size: 20, hp: 2000, armor: 5, demon: true, pop: 12, drop: ['gold', 'wood'], tier: 2, vision: 60, trains: ['acolyte'], upgrades: [{ to: 'citadel', key: 'U', gold: 325, wood: 230, time: 70, req: 'temple' }], desc: 'Tier 2 · ปลดล็อกวิหารมืดและโรงเชือด' },
+  citadel:    { name: 'ป้อมทมิฬ', gold: 1025, wood: 605, time: 70, size: 20, hp: 2500, armor: 6, demon: true, pop: 12, drop: ['gold', 'wood'], tier: 3, vision: 65, trains: ['acolyte'], desc: 'Tier 3 · ปลดล็อกอสูรเย็บและสุสานมังกร' },
+  ziggurat:   { name: 'ซิกกูแรต', key: 'F', gold: 150, wood: 50, time: 30, size: 10, hp: 650, armor: 5, demon: true, pop: 10, tier: 1, vision: 26, desc: 'เพิ่มประชากร +10' },
+  crypt:      { name: 'สุสานใต้ดิน', key: 'B', gold: 200, wood: 50, time: 45, size: 14, hp: 1200, armor: 5, demon: true, tier: 1, vision: 26, trains: ['skeleton', 'cultist', 'abom'], desc: 'ผลิตทหารโครงกระดูก นักธนูลัทธิ และอสูรเย็บ' },
+  graveyard:  { name: 'ลานหลุมศพ', key: 'L', gold: 120, wood: 0, time: 40, size: 12, hp: 900, armor: 5, demon: true, drop: ['wood'], tier: 1, vision: 24, research: LUMBER_RES, desc: 'จุดส่งไม้ · วิจัยขวานคม' },
+  dforge:     { name: 'เตาหลอมวิญญาณ', key: 'S', gold: 140, wood: 60, time: 45, size: 12, hp: 1000, armor: 5, demon: true, tier: 1, vision: 24, research: SMITH_RES, desc: 'วิจัยอาวุธและเกราะ' },
+  dtower:     { name: 'หอวิญญาณ', key: 'O', gold: 120, wood: 80, time: 30, size: 6, hp: 600, armor: 5, demon: true, tier: 1, vision: 52, attack: { dmg: [17, 21], range: 32, cd: 1.1, missile: 'orbP' }, desc: 'หอยิงลูกวิญญาณ' },
+  daltar:     { name: 'แท่นทมิฬ', key: 'A', gold: 180, wood: 50, time: 45, size: 12, hp: 900, armor: 5, demon: true, tier: 1, vision: 24, trains: ['deathknight', 'lich', 'dreadlord'], desc: 'เรียกฮีโร่ปีศาจและชุบชีวิต' },
+  tomb:       { name: 'สุสานโบราณ', key: 'V', gold: 130, wood: 30, time: 40, size: 12, hp: 800, armor: 5, demon: true, tier: 1, vision: 24, shop: true, desc: 'ขายไอเทมให้ฮีโร่ที่ยืนใกล้ร้าน' },
+  temple:     { name: 'วิหารมืด', key: 'C', gold: 155, wood: 140, time: 55, size: 12, hp: 1000, armor: 5, demon: true, tier: 2, vision: 24, trains: ['necro', 'banshee'], desc: 'ผลิตเนโครแมนเซอร์ (ปลุกศพ) และแบนชี (สาปให้ช้า)' },
+  slaughter:  { name: 'โรงเชือด', key: 'W', gold: 140, wood: 140, time: 55, size: 12, hp: 1000, armor: 5, demon: true, tier: 2, vision: 24, trains: ['wagon'], desc: 'ผลิตรถขนศพ ขว้างศพทุบอาคาร' },
+  boneyard:   { name: 'สุสานมังกร', key: 'G', gold: 150, wood: 150, time: 60, size: 12, hp: 1000, armor: 5, demon: true, tier: 3, vision: 30, trains: ['wyrm'], desc: 'ผลิตมังกรน้ำแข็ง พ่นลมเย็นวงกว้าง' }
+});
+Object.assign(UNITS, {
+  acolyte:  { ...UNITS.peasant, name: 'สาวกลัทธิ', role: 'acolyte', hp: 220, desc: 'คนงานปีศาจ ขุดทอง ตัดไม้ สร้างอาคาร' },
+  skeleton: { name: 'ทหารโครงกระดูก', key: 'K', gold: 130, wood: 0, time: 18, pop: 2, hp: 400, armor: 1, speed: 11.5, vision: 26, radius: 1.6, creature: 'skeleton', csize: 5.6,
+    attack: { dmg: [12, 14], range: 1.4, cd: 1.2, hit: .4 }, desc: 'นักรบกระดูก ถูก เร็ว ตีถี่' },
+  cultist:  { name: 'นักธนูลัทธิมืด', key: 'R', gold: 165, wood: 30, time: 22, pop: 2, hp: 300, armor: 0, speed: 10, vision: 30, radius: 1.6, role: 'cultist',
+    attack: { dmg: [18, 22], range: 26, cd: 1.5, hit: .3, anim: 'Punch_Jab', missile: 'orbP' }, desc: 'ยิงลูกธนูมืดระยะไกล ตีบินได้' },
+  abom:     { name: 'อสูรเย็บ', key: 'A', gold: 260, wood: 70, time: 32, pop: 4, hp: 1100, armor: 2, speed: 10, vision: 26, radius: 2.4, role: 'abom', tier: 3, req: 'dforge', height: 8,
+    attack: { dmg: [30, 36], range: 2, cd: 1.8, hit: .42, anim: ['Sword_Regular_A', 'Sword_Regular_C'], splash: 3 }, desc: 'ยักษ์ศพเย็บ ฟาดโดนหลายตัว' },
+  necro:    { name: 'เนโครแมนเซอร์', key: 'N', gold: 145, wood: 15, time: 22, pop: 2, hp: 260, armor: 0, speed: 10, vision: 28, radius: 1.6, role: 'necro', tier: 2,
+    attack: { dmg: [9, 11], range: 20, cd: 1.8, hit: .35, anim: 'Punch_Jab', missile: 'orbG' }, raise: { range: 26, cd: 9, count: 2, life: 45 }, desc: 'ปลุกศพรอบตัวเป็นโครงกระดูก 2 ตัวอัตโนมัติ' },
+  banshee:  { name: 'แบนชี', key: 'B', gold: 145, wood: 20, time: 22, pop: 2, hp: 260, armor: 0, speed: 11, vision: 30, radius: 1.6, role: 'banshee', tier: 2,
+    attack: { dmg: [11, 13], range: 22, cd: 1.7, hit: .35, anim: 'Punch_Jab', missile: 'orbB' }, slow: { range: 24, cd: 6, dur: 8 }, desc: 'สาปศัตรูให้ช้าลงครึ่งหนึ่ง' },
+  wagon:    { ...UNITS.catapult, name: 'รถขนศพ', key: 'M', tier: 2, desc: 'ขว้างศพไกลมาก แรงกับอาคาร 2.5 เท่า' },
+  wyrm:     { name: 'มังกรน้ำแข็ง', key: 'F', gold: 360, wood: 100, time: 40, pop: 6, hp: 1100, armor: 1, speed: 13, vision: 34, radius: 2.8, flying: true, tier: 3, creature: 'dragon', csize: 12, tint: '#bfe4ff',
+    attack: { dmg: [60, 70], range: 16, cd: 2.4, hit: .4, missile: 'orbB', splash: 4, chill: 4 }, desc: 'พ่นลมเย็นวงกว้าง ทำให้ช้า' },
+  skelsum:  { name: 'โครงกระดูกคืนชีพ', hp: 220, armor: 0, speed: 11, vision: 24, radius: 1.5, pop: 0, summon: true, creature: 'skeleton', csize: 5, attack: { dmg: [10, 12], range: 1.4, cd: 1.3, hit: .4 }, desc: 'อยู่ชั่วคราว 45 วิ' },
+  deathknight:{ ...HERO, name: 'อัศวินมรณะ', key: 'D', role: 'deathknight', hp: 680, armor: 4, speed: 11.5, vision: 32, mana: 240, regen: .55, height: 6.4,
+    grow: { hp: 95, mana: 40, dmg: 3, armor: .3 }, attack: { dmg: [25, 35], range: 1.7, cd: 1.6, hit: .38, anim: ['Sword_Regular_A', 'Sword_Regular_C'] },
+    abilities: ['coil', 'darkaura', 'unholy', 'animate'], desc: 'ฮีโร่เกราะดำ ยิงขดมรณะ ออร่าเร่งพวก' },
+  lich:     { ...HERO, name: 'ลิช', key: 'L', role: 'lich', hp: 460, armor: 1, speed: 10.5, vision: 34, mana: 300, regen: .9,
+    grow: { hp: 70, mana: 60, dmg: 2.5, armor: .2 }, attack: { dmg: [21, 27], range: 24, cd: 1.7, hit: .35, anim: 'Punch_Jab', missile: 'orbB' },
+    abilities: ['frost', 'icestorm', 'darkmind', 'decay'], desc: 'ฮีโร่เวทน้ำแข็ง ระเบิดวงกว้าง' },
+  dreadlord:{ ...HERO, name: 'จอมปีศาจ', key: 'R', role: 'dreadlord', hp: 620, armor: 3, speed: 11, vision: 32, mana: 255, regen: .6, height: 6.6,
+    grow: { hp: 90, mana: 45, dmg: 3, armor: .4 }, attack: { dmg: [26, 34], range: 1.7, cd: 1.5, hit: .36, anim: ['Sword_Regular_A', 'Sword_Regular_B'] },
+    abilities: ['swarm', 'sleep', 'vamp', 'inferno'], desc: 'ฮีโร่ดูดเลือด ฝูงค้างคาว สะกดหลับ' }
+});
+Object.assign(ABILITIES, {
+  coil:     { name: 'ขดมรณะ', key: 'Q', target: 'enemy', range: 28, mana: 75, cd: 6, dmg: [100, 200, 300], desc: 'ยิงพลังมรณะใส่ศัตรู 100/200/300' },
+  darkaura: { name: 'ออร่าทมิฬ', key: 'W', target: 'passive', mech: 'devotion', radius: 30, armor: [2, 4, 6], desc: 'พวกเดียวกันรอบตัวเกราะ +2/4/6' },
+  unholy:   { name: 'ออร่าอสุรา', key: 'E', target: 'passive', mech: 'endurance', radius: 30, as: [0, 0, 0], ms: [.1, .2, .3], hpregen: [1, 2, 3], desc: 'พวกเดียวกันเดินเร็วขึ้น ฟื้นเลือดเอง' },
+  animate:  { name: 'ปลุกกองทัพศพ', key: 'R', target: 'self', mech: 'resurrect', ult: true, mana: 175, cd: 150, radius: 40, count: 6, desc: 'ปลุกทหารที่เพิ่งตายรอบตัว 6 ตัว' },
+  frost:    { name: 'ระเบิดหิมะ', key: 'Q', target: 'enemy', mech: 'nova', range: 30, mana: 100, cd: 8, dmg: [70, 110, 150], radius: 7, dur: [4, 6, 8], desc: 'ระเบิดใส่เป้าหมายและรอบข้าง ทำให้ช้า' },
+  icestorm: { name: 'พายุน้ำแข็ง', key: 'W', target: 'point', mech: 'blizzard', range: 40, mana: 75, cd: 6, radius: 9, waves: [4, 5, 6], dmg: [30, 40, 50], desc: 'น้ำแข็งตกเป็นวง 4/5/6 ระลอก' },
+  darkmind: { name: 'ออร่าความมืด', key: 'E', target: 'passive', mech: 'brilliance', radius: 30, regen: [.75, 1.5, 2.25], desc: 'ฮีโร่รอบตัวฟื้นมานาเร็วขึ้น' },
+  decay:    { name: 'มรณะและผุพัง', key: 'R', target: 'point', mech: 'quake', ult: true, range: 40, mana: 175, cd: 90, radius: 14, waves: [10], dmg: [30], desc: 'พื้นเน่า 10 วิ ดาเมจทุกตัวและอาคาร' },
+  swarm:    { name: 'ฝูงค้างคาว', key: 'Q', target: 'point', mech: 'shockwave', range: 32, mana: 110, cd: 9, dmg: [75, 125, 175], desc: 'ปล่อยฝูงค้างคาวเป็นแนวตรง' },
+  sleep:    { name: 'สะกดหลับ', key: 'W', target: 'enemy', mech: 'bolt', missile: 'orbP', range: 26, mana: 50, cd: 8, dmg: [10, 10, 10], stun: [4, 6, 8], desc: 'สะกดศัตรูหลับ 4/6/8 วิ' },
+  vamp:     { name: 'ออร่าดูดเลือด', key: 'E', target: 'passive', mech: 'vamp', radius: 30, steal: [.15, .25, .35], desc: 'พวกประชิดรอบตัวดูดเลือด 15/25/35%' },
+  inferno:  { name: 'อุกกาบาตนรก', key: 'R', target: 'point', mech: 'meteor', ult: true, range: 40, mana: 175, cd: 90, radius: 12, dmg: [300], desc: 'ไฟนรกตกใส่ 300 และสตัน 2 วิ' }
+});
+
 /* building and unit roles per race, used by the bot, the build menu and the start */
 export const RACE_KIT = {
   human: { hall: 'hall', worker: 'peasant', house: 'house', barracks: 'barracks', lumber: 'lumber', smith: 'smith', tower: 'tower', altar: 'altar', shop: 'shop', caster: 'church', siege: 'workshop', air: 'aviary',
     melee: 'footman', ranged: 'archer', heavy: 'knight', healer: 'priest', support: 'mage', siegeU: 'catapult', airU: 'gryphon', heroes: ['mking', 'paladin', 'archmage'], menu: BUILD_MENU },
   orc:   { hall: 'greathall', worker: 'peon', house: 'burrow', barracks: 'obarracks', lumber: 'warmill', smith: 'forge', tower: 'otower', altar: 'oaltar', shop: 'voodoo', caster: 'lodge', siege: 'siegeworks', air: 'roost',
     melee: 'grunt', ranged: 'headhunter', heavy: 'tauren', healer: 'witch', support: 'shaman', siegeU: 'demolisher', airU: 'wyvern', heroes: ['blademaster', 'farseer', 'chieftain'],
-    menu: ['greathall', 'burrow', 'obarracks', 'warmill', 'forge', 'otower', 'oaltar', 'voodoo', 'lodge', 'siegeworks', 'roost'] }
+    menu: ['greathall', 'burrow', 'obarracks', 'warmill', 'forge', 'otower', 'oaltar', 'voodoo', 'lodge', 'siegeworks', 'roost'] },
+  demon: { hall: 'necropolis', worker: 'acolyte', house: 'ziggurat', barracks: 'crypt', lumber: 'graveyard', smith: 'dforge', tower: 'dtower', altar: 'daltar', shop: 'tomb', caster: 'temple', siege: 'slaughter', air: 'boneyard',
+    melee: 'skeleton', ranged: 'cultist', heavy: 'abom', healer: 'necro', support: 'banshee', siegeU: 'wagon', airU: 'wyrm', heroes: ['deathknight', 'dreadlord', 'lich'],
+    menu: ['necropolis', 'ziggurat', 'crypt', 'graveyard', 'dforge', 'dtower', 'daltar', 'tomb', 'temple', 'slaughter', 'boneyard'] }
 };

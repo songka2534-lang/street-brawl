@@ -1,6 +1,6 @@
 /* Asni Wars — a human bot. Plays the same rules as you: gathers, builds, trains, attacks in waves, defends.
    difficulty: 'easy' | 'normal' | 'hard' */
-import { BUILDINGS, UNITS } from './data.js?v=11';
+import { BUILDINGS, UNITS, HALLS } from './data.js?v=12';
 
 const LEVEL = {
   easy:   { workers: 12, goldWorkers: 6, firstWave: 300, waveEvery: 170, waveSize: 5, grow: 1, barracks: 1, towers: 0, think: 2.2, armyCap: 14, tier: 1 },
@@ -15,7 +15,7 @@ export function createBot(game, grid, owner, difficulty = 'normal') {
   const mine = () => game.units.filter(u => u.owner === owner && !u.dead);
   const blds = () => game.buildings.filter(b => b.owner === owner);
   const count = k => blds().filter(b => b.kind === k).length;
-  const K = me.kit; const HALLK = ['hall', 'keep', 'castle', 'greathall', 'stronghold', 'fortress']; const hall = () => blds().find(b => HALLK.includes(b.kind));
+  const K = me.kit; const HALLK = HALLS; const hall = () => blds().find(b => HALLK.includes(b.kind));
 
   // defend: anything of ours hit by an enemy pulls the army there
   game.onHit((t, src) => {

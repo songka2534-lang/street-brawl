@@ -1,6 +1,6 @@
 /* Life around buildings: a trampled-earth patch under each one, KayKit props (barrels, crates, flags, lumber...)
    in the margin of the footprint, and chimney smoke. Front of a building faces +z. */
-import { scaled } from './assets.js?v=11';
+import { scaled } from './assets.js?v=12';
 
 const K = 8;                       // prop scale so a barrel comes up to a peasant's waist
 const FIT = .9;                   // building model fills 84% of its footprint, props use the margin
@@ -42,7 +42,7 @@ export function decorate(THREE, { kind, size, height, team = 'blue', patch = m =
   const patchMat = patch(new THREE.MeshStandardMaterial({ map: dirtTex, transparent: true, depthWrite: false, roughness: 1 }));
   const dirt = new THREE.Mesh(new THREE.PlaneGeometry(size * 1.45, size * 1.45).rotateX(-Math.PI / 2), patchMat);
   dirt.position.y = .08; dirt.rotation.y = Math.random() * 6.28; dirt.renderOrder = 1; dirt.receiveShadow = true; grp.add(dirt);
-  const ORCK = { greathall: 'ohall', stronghold: 'ohall', fortress: 'ohall', burrow: 'tower', obarracks: 'barracks', warmill: 'lumber', forge: 'osmith', otower: 'tower', oaltar: 'tower', voodoo: 'shop', lodge: 'tower', siegeworks: 'lumber', roost: 'tower' };
+  const ORCK = { necropolis: 'ohall', halls: 'ohall', citadel: 'ohall', ziggurat: 'tower', crypt: 'barracks', graveyard: 'tower', dforge: 'tower', dtower: 'tower', daltar: 'tower', tomb: 'shop', temple: 'tower', slaughter: 'lumber', boneyard: 'tower', greathall: 'ohall', stronghold: 'ohall', fortress: 'ohall', burrow: 'tower', obarracks: 'barracks', warmill: 'lumber', forge: 'osmith', otower: 'tower', oaltar: 'tower', voodoo: 'shop', lodge: 'tower', siegeworks: 'lumber', roost: 'tower' };
   const k2 = ORCK[kind] || { keep: 'hall', castle: 'hall', cannon: 'tower', arcane: 'tower', guard: 'tower' }[kind] || kind;
   for (const [name, fx, fz, ry, sc = 1] of SETS[k2] || []) {
     const path = 'props/' + (name === 'flag_T' ? 'flag_' + team : name);
