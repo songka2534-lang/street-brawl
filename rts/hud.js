@@ -84,6 +84,7 @@ export function commands(game, sel, menu, mode) {
 }
 
 let ICON = null;
+const icoImg = k => { const u = ICON ? ICON(k) : null; return u ? `<img class="pi" src="${u}" alt="" draggable="false">` : ''; };   // a unit's picture in the selection and training-queue boxes
 export const setIconSource = f => { ICON = f; };
 export function renderCommands(el, slots) {
   const html = slots.map((s, i) => !s ? '<div class="cmd empty"></div>' :
@@ -94,6 +95,7 @@ export function renderCommands(el, slots) {
 /* info panel */
 export function renderInfo(el, game, sel, focus) {
   const P = game.P;
+  if (sel.length <= 1) el._multi = null;
   if (!sel.length && !focus) {
     el.innerHTML = `<div class="por" style="background:#27301f"></div><div class="itx"><h2>Asni Wars</h2><div class="isub">ขั้นที่ 3 · ฮีโร่ มอนสเตอร์ และบอส</div><ul class="ili">
       <li>ลากกรอบหรือคลิกเพื่อเลือกชาวนา</li><li>คลิกขวาที่เหมืองทองหรือต้นไม้เพื่อเก็บทรัพยากร</li><li>เลือกชาวนาแล้วกด "สร้างอาคาร" (B)</li></ul></div>`;
@@ -107,8 +109,8 @@ export function renderInfo(el, game, sel, focus) {
     return;
   }
   if (sel.length > 1) {
-    el.innerHTML = `<div class="itx" style="flex:1"><h2>เลือกอยู่ ${sel.length}</h2><div class="multi">${sel.slice(0, 24).map((e, i) =>
-      `<button class="mp" data-pick="${i}" title="${esc(e.def.name)}" style="background:${PORTRAIT[e.kind]}"><span style="width:${Math.round(e.hp / e.maxHp * 100)}%"></span></button>`).join('')}</div></div>`;
+    { const h = `<div class="itx" style="flex:1"><h2>เลือกอยู่ ${sel.length}</h2><div class="multi">${sel.slice(0, 24).map((e, i) =>
+      `<button class="mp" data-pick="${i}" title="${esc(e.def.name)}" style="background:${PORTRAIT[e.kind]}">${icoImg('u:' + e.kind)}<span style="width:${Math.round(e.hp / e.maxHp * 100)}%"></span></button>`).join('')}</div></div>`; if (el._multi !== h) { el._multi = h; el.innerHTML = h; } }
     return;
   }
   const e = sel[0], hp = Math.round(e.hp), pct = Math.round(e.hp / e.maxHp * 100);
@@ -136,7 +138,7 @@ export function renderInfo(el, game, sel, focus) {
   if (e.type === 'building' && (e.upgrading || e.researching)) { const w = e.upgrading || e.researching; extra = `<div class="pbar"><span style="width:${Math.floor(w.t / w.time * 100)}%"></span></div>`; }
   if (e.type === 'building' && !e.done) extra = `<div class="pbar"><span style="width:${Math.floor(e.progress * 100)}%"></span></div>`;
   if (e.type === 'building' && e.done && e.def.trains) {
-    extra = `<div class="queue">${[...Array(e.def.queueMax || 5).keys()].map(i => { const q = e.queue[i]; return q ? `<button class="qs" data-q="${i}" title="คลิกเพื่อยกเลิก (คืนเงิน)" style="background:${PORTRAIT[q.kind]}">${i === 0 ? `<span style="height:${Math.round((1 - q.t / q.total) * 100)}%"></span>` : ''}</button>` : '<div class="qs empty"></div>'; }).join('')}</div>` +
+    extra = `<div class="queue">${[...Array(e.def.queueMax || 5).keys()].map(i => { const q = e.queue[i]; return q ? `<button class="qs" data-q="${i}" title="${esc((UNITS[q.kind] || {}).name || '')} · คลิกเพื่อยกเลิก (คืนเงิน)" style="background:${PORTRAIT[q.kind]}">${icoImg('u:' + q.kind)}${i === 0 ? `<span style="height:${Math.round((1 - q.t / q.total) * 100)}%"></span>` : ''}</button>` : '<div class="qs empty"></div>'; }).join('')}</div>` +
       (e.queue[0] ? `<div class="isub" style="color:#cfd3dc">กำลังผลิต ${esc(UNITS[e.queue[0].kind].name)} · อีก ${Math.ceil(e.queue[0].total - e.queue[0].t)} วิ</div>` : '');
   }
   let heroBar = '';

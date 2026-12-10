@@ -18,7 +18,7 @@ import { makeOrcBuilding } from './orcbuild.js?v=22';
 import { makeDemonBuilding } from './demonbuild.js?v=22';
 import { makeElfBuilding } from './elfbuild.js?v=22';
 import { loadCreatures } from './creatures.js?v=22';
-import { commands, renderCommands, renderInfo, setIconSource } from './hud.js?v=22';
+import { commands, renderCommands, renderInfo, setIconSource } from './hud.js?v=23';
 import { createIcons } from './icons.js?v=22';
 import { createAtmos, PHASE_NAME, SEASONS, SEASON_KEYS } from './atmos.js?v=22';
 import { createBot } from './bot.js?v=22';
@@ -439,7 +439,7 @@ function drawMinimap() {
   for (const u of game.units) { if (u.hidden || u.dead || (u.owner !== 0 && !u.mesh.visible)) continue; c.fillStyle = u.owner === 0 ? '#9be27a' : '#ff5a4a'; const s = Math.max(2, W / 110) * (u.sel ? 1.6 : 1); c.fillRect(m(u.x) * W - s / 2, m(u.z) * H - s / 2, s, s); }
   if (lastAlertPos && performance.now() - lastAlertPos.t < 4000) { const k = ((performance.now() - lastAlertPos.t) % 1000) / 1000; c.strokeStyle = `rgba(255,90,74,${1 - k})`; c.lineWidth = 2; c.beginPath(); c.arc(m(lastAlertPos.x) * W, m(lastAlertPos.z) * H, 4 + k * W / 10, 0, 7); c.stroke(); }
   c.strokeStyle = '#fff'; c.lineWidth = Math.max(1.5, W / 120); c.beginPath();
-  corners.forEach(([u, v], i) => { const g = groundAt(u * innerWidth, v * (innerHeight - (innerWidth > 1000 && innerHeight > 560 ? 200 : 0)), CV); if (!g) return; const x = m(clamp(g.x, -HALF, HALF)) * W, y = m(clamp(g.z, -HALF, HALF)) * H; i ? c.lineTo(x, y) : c.moveTo(x, y); });
+  corners.forEach(([u, v], i) => { const g = groundAt(u * innerWidth, v * (innerHeight - (innerWidth > 1000 && innerHeight > 560 ? 118 : 0)), CV); if (!g) return; const x = m(clamp(g.x, -HALF, HALF)) * W, y = m(clamp(g.z, -HALF, HALF)) * H; i ? c.lineTo(x, y) : c.moveTo(x, y); });
   c.closePath(); c.stroke();
 }
 function mmWorld(e) { const r = mm.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * SIZE - HALF, z: ((e.clientY - r.top) / r.height) * SIZE - HALF }; }
