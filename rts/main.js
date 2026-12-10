@@ -1,27 +1,28 @@
 /* Asni Wars — step 2 round 1: economy. RTS camera, minimap, fog of war, day/night, selection, orders, building. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth } from './layout.js?v=21';
-import { createFow } from './fow.js?v=21';
-import { buildWorld } from './world.js?v=21';
-import { createGrid } from './grid.js?v=21';
-import { loadAssets, ghost as makeGhost } from './assets.js?v=21';
-import { loadPeople } from './people.js?v=21';
-import { loadKay } from './kayhero.js?v=21';
+import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth, SIZE, HALF, WORLD, WHALF } from './layout.js?v=22';
+import { createFow } from './fow.js?v=22';
+import { buildWorld } from './world.js?v=22';
+import { createGrid } from './grid.js?v=22';
+import { loadAssets, ghost as makeGhost } from './assets.js?v=22';
+import { loadPeople } from './people.js?v=22';
+import { loadKay } from './kayhero.js?v=22';
 import { createSfx } from '../moba/sfx.js?v=1210d';
-import { createGame } from './game.js?v=21';
-import { createAudio } from './audio.js?v=21';
+import { createGame } from './game.js?v=22';
+import { createAudio } from './audio.js?v=22';
 const audio = createAudio();
 addEventListener('pointerdown', () => audio.unlock(), { capture: true }); addEventListener('keydown', () => audio.unlock(), { capture: true });
-import { BUILDINGS, ABILITIES, UNITS } from './data.js?v=21';
-import { makeOrcBuilding } from './orcbuild.js?v=21';
-import { makeDemonBuilding } from './demonbuild.js?v=21';
-import { makeElfBuilding } from './elfbuild.js?v=21';
-import { loadCreatures } from './creatures.js?v=21';
-import { commands, renderCommands, renderInfo, setIconSource } from './hud.js?v=21';
-import { createIcons } from './icons.js?v=21';
-import { createBot } from './bot.js?v=21';
-import { makePortrait } from './portrait.js?v=21';
+import { BUILDINGS, ABILITIES, UNITS } from './data.js?v=22';
+import { makeOrcBuilding } from './orcbuild.js?v=22';
+import { makeDemonBuilding } from './demonbuild.js?v=22';
+import { makeElfBuilding } from './elfbuild.js?v=22';
+import { loadCreatures } from './creatures.js?v=22';
+import { commands, renderCommands, renderInfo, setIconSource } from './hud.js?v=22';
+import { createIcons } from './icons.js?v=22';
+import { createAtmos, PHASE_NAME, SEASONS, SEASON_KEYS } from './atmos.js?v=22';
+import { createBot } from './bot.js?v=22';
+import { makePortrait } from './portrait.js?v=22';
 
 const $ = s => document.querySelector(s);
 const touchUI = matchMedia('(pointer:coarse)').matches;
@@ -45,16 +46,16 @@ scene.fog = new THREE.Fog('#9fc8e8', 400, 900);
 const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 1, 2000);
 const hemi = new THREE.HemisphereLight('#bfe3ff', '#5b6b3a', 1.1); scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff1d6', 2.6);
-sun.castShadow = !mobile; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .6;
+sun.castShadow = !mobile; sun.shadow.mapSize.set(4096, 4096); sun.shadow.radius = 3; sun.shadow.bias = -.0006; sun.shadow.normalBias = .6;
 scene.add(sun, sun.target);
 const fow = createFow(THREE);
 
 /* ---------- camera rig ---------- */
 const PITCH = 56 * Math.PI / 180;
 const own = BASES.find(b => b.race === PLAYER_RACE);
-const cam = { x: own.x - 10, z: own.z + 22, dist: 120, want: 120, min: 40, max: 560 };
+const cam = { x: own.x - 10, z: own.z + 22, dist: 120, want: 120, min: 40, max: 680 };
 function placeCamera() {
-  cam.x = clamp(cam.x, -290, 290); cam.z = clamp(cam.z, -290, 300);
+  cam.x = clamp(cam.x, -HALF + 10, HALF - 10); cam.z = clamp(cam.z, -HALF + 10, HALF);
   camera.position.set(cam.x, cam.dist * Math.sin(PITCH), cam.z + cam.dist * Math.cos(PITCH));
   camera.lookAt(cam.x, 0, cam.z);
 }
@@ -94,7 +95,7 @@ const choice = await new Promise(res => {
     const od = e.target.closest('[data-ond]'); if (od && online && online.role === 'host' && online.partnerRace) { m.hidden = true; res('online:' + od.dataset.ond); return; }
     if (e.target.closest('#onHost') && !online) {
       lobby.hidden = false; msgEl.textContent = 'กำลังสร้างห้อง…';
-      const NET = await import('./net.js?v=21');
+      const NET = await import('./net.js?v=22');
       for (let tries = 0; tries < 3 && !online; tries++) {
         const code = NET.newCode();
         try { const api = await NET.host(code, {
@@ -109,7 +110,7 @@ const choice = await new Promise(res => {
     if (e.target.closest('#lbGo') && !online) {
       const code = $('#lbInput').value.trim().toUpperCase(); if (code.length !== 5) { msgEl.textContent = 'รหัสต้องมี 5 ตัว'; return; }
       msgEl.textContent = 'กำลังเข้าห้อง…';
-      const NET = await import('./net.js?v=21');
+      const NET = await import('./net.js?v=22');
       try { const api = await NET.join(code, { onData: d => { if (d.t === 'go') { m.hidden = true; online.setup = d.setup; res('guest'); } else if (online.onData) online.onData(d); }, onClose: () => { if (online.onClose) online.onClose(); else msgEl.textContent = 'ห้องปิดแล้ว'; } });
         online = { role: 'guest', api }; api.send({ t: 'hi', r: pickV('race') }); $('#lbJoinRow').hidden = true; msgEl.textContent = 'เข้าห้องแล้ว · เลือกเผ่าด้านบนได้ · รอเจ้าของห้องกดเริ่ม…';
       } catch (err) { msgEl.textContent = 'เข้าห้องไม่ได้ (รหัสผิด หรือห้องปิดแล้ว)'; }
@@ -117,6 +118,7 @@ const choice = await new Promise(res => {
   });
 });
 const MUL = { easy: .85, normal: 1, hard: 1.2 };
+const choiceSeason = pickV('season');
 const myRace = pickV('race'), botRace = pickV('brace') === 'random' ? ['human', 'orc', 'demon', 'elf'][Math.floor(Math.random() * 4)] : pickV('brace');
 const setup = { players: [{ corner: 'human', color: 'blue', team: 1, race: myRace }] };
 if (choice !== 'none' && !online) setup.players.push({ corner: 'orc', color: 'red', team: 2, ai: true, difficulty: choice, mul: MUL[choice], race: botRace });
@@ -239,7 +241,7 @@ function startPlace(kind) {
   setMode({ act: 'place', kind, ghost: gh, ok: false, x: 0, z: 0, placed: false });
   if (touchUI) toast('แตะตำแหน่งที่จะวาง แล้วแตะซ้ำเพื่อยืนยัน');
 }
-function snap(v, size) { const half = size / 2; return Math.round((v - half + 300) / 2) * 2 - 300 + half; }
+function snap(v, size) { const half = size / 2; return Math.round((v - half + HALF) / 2) * 2 - HALF + half; }
 function updateGhost(cx, cy) {
   if (!mode || mode.act !== 'place') return;
   const g = groundAt(cx, cy); if (!g) return;
@@ -411,10 +413,10 @@ window.addEventListener('keyup', e => keys.delete(e.key));
 const mm = $('#mm'), mctx = mm.getContext('2d');
 const mmBg = document.createElement('canvas'); mmBg.width = mmBg.height = 300;
 const mbx = mmBg.getContext('2d');
-{
-  const gc = world.groundCanvas, s = gc.width / 680;
-  mbx.drawImage(gc, 40 * s, 40 * s, 600 * s, 600 * s, 0, 0, 300, 300);
-  const m = v => (v + 300) / 600 * 300;
+function paintMinimapBg() {
+  const gc = world.groundCanvas, s = gc.width / WORLD;
+  mbx.drawImage(gc, (WHALF - HALF) * s, (WHALF - HALF) * s, SIZE * s, SIZE * s, 0, 0, 300, 300);
+  const m = v => (v + HALF) / SIZE * 300;
   for (const l of world.landmarks) {
     const x = m(l.x), y = m(l.z); mbx.lineWidth = 1.5; mbx.strokeStyle = '#1a1408';
     if (l.type === 'camp') { mbx.fillStyle = '#e08a3f'; mbx.beginPath(); mbx.arc(x, y, 3.5, 0, 7); mbx.fill(); mbx.stroke(); }
@@ -423,23 +425,24 @@ const mbx = mmBg.getContext('2d');
     else if (l.type === 'base') { mbx.fillStyle = RACES[l.race].color; mbx.globalAlpha = .55; mbx.fillRect(x - 10, y - 10, 20, 20); mbx.globalAlpha = 1; }
   }
 }
-game.onTreeFell = t => { const x = (t.x + 300) / 2, y = (t.z + 300) / 2; mbx.fillStyle = '#5f8a3e'; mbx.beginPath(); mbx.arc(x, y, 1.6, 0, 7); mbx.fill(); };
+paintMinimapBg();
+game.onTreeFell = t => { const x = (t.x + HALF) / SIZE * 300, y = (t.z + HALF) / SIZE * 300; mbx.fillStyle = '#5f8a3e'; mbx.beginPath(); mbx.arc(x, y, 1.6, 0, 7); mbx.fill(); };
 function sizeMinimap() { const r = mm.getBoundingClientRect(), d = Math.min(devicePixelRatio, 2); mm.width = Math.round(r.width * d); mm.height = Math.round(r.height * d); }
 sizeMinimap();
 const corners = [[0, 0], [1, 0], [1, 1], [0, 1]], CV = new THREE.Vector3();
 function drawMinimap() {
-  const W = mm.width, H = mm.height, m = v => (v + 300) / 600, c = mctx;
+  const W = mm.width, H = mm.height, m = v => (v + HALF) / SIZE, c = mctx;
   c.clearRect(0, 0, W, H); c.drawImage(mmBg, 0, 0, W, H);
   for (const mi of game.mines) { if (mi.gold <= 0) continue; const x = m(mi.x) * W, y = m(mi.z) * H, s = W / 60; c.fillStyle = '#f2c14e'; c.save(); c.translate(x, y); c.rotate(Math.PI / 4); c.fillRect(-s / 2, -s / 2, s, s); c.restore(); }
   fow.drawMinimap(c, W, H);
-  for (const b of game.buildings) { if (b.owner !== 0 && !b.seen) continue; c.fillStyle = game.players[b.owner].hex; const s = Math.max(3, b.size / 600 * W * 1.4); c.fillRect(m(b.x) * W - s / 2, m(b.z) * H - s / 2, s, s); }
+  for (const b of game.buildings) { if (b.owner !== 0 && !b.seen) continue; c.fillStyle = game.players[b.owner].hex; const s = Math.max(3, b.size / SIZE * W * 1.4); c.fillRect(m(b.x) * W - s / 2, m(b.z) * H - s / 2, s, s); }
   for (const u of game.units) { if (u.hidden || u.dead || (u.owner !== 0 && !u.mesh.visible)) continue; c.fillStyle = u.owner === 0 ? '#9be27a' : '#ff5a4a'; const s = Math.max(2, W / 110) * (u.sel ? 1.6 : 1); c.fillRect(m(u.x) * W - s / 2, m(u.z) * H - s / 2, s, s); }
   if (lastAlertPos && performance.now() - lastAlertPos.t < 4000) { const k = ((performance.now() - lastAlertPos.t) % 1000) / 1000; c.strokeStyle = `rgba(255,90,74,${1 - k})`; c.lineWidth = 2; c.beginPath(); c.arc(m(lastAlertPos.x) * W, m(lastAlertPos.z) * H, 4 + k * W / 10, 0, 7); c.stroke(); }
   c.strokeStyle = '#fff'; c.lineWidth = Math.max(1.5, W / 120); c.beginPath();
-  corners.forEach(([u, v], i) => { const g = groundAt(u * innerWidth, v * (innerHeight - (innerWidth > 1000 && innerHeight > 560 ? 200 : 0)), CV); if (!g) return; const x = m(clamp(g.x, -300, 300)) * W, y = m(clamp(g.z, -300, 300)) * H; i ? c.lineTo(x, y) : c.moveTo(x, y); });
+  corners.forEach(([u, v], i) => { const g = groundAt(u * innerWidth, v * (innerHeight - (innerWidth > 1000 && innerHeight > 560 ? 200 : 0)), CV); if (!g) return; const x = m(clamp(g.x, -HALF, HALF)) * W, y = m(clamp(g.z, -HALF, HALF)) * H; i ? c.lineTo(x, y) : c.moveTo(x, y); });
   c.closePath(); c.stroke();
 }
-function mmWorld(e) { const r = mm.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * 600 - 300, z: ((e.clientY - r.top) / r.height) * 600 - 300 }; }
+function mmWorld(e) { const r = mm.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * SIZE - HALF, z: ((e.clientY - r.top) / r.height) * SIZE - HALF }; }
 let mmDrag = false;
 mm.addEventListener('contextmenu', e => e.preventDefault());
 mm.addEventListener('pointerdown', e => {
@@ -571,21 +574,22 @@ function updateHUD() {
 
 /* ---------- day / night ---------- */
 const clock = { h: 8, day: 1 };
+const atmos = createAtmos(THREE, { scene, renderer, world, fow, game, mobile, HALF });
+atmos.onGroundRepaint = () => paintMinimapBg();
+window.__atmos = { atmos, clock };   // test hook
+const seasonMode = choiceSeason, seasonStart = Math.floor(Math.random() * 4);
+atmos.setSeason(seasonMode === 'auto' ? SEASON_KEYS[seasonStart] : seasonMode);
 const C1 = new THREE.Color(), SUN = new THREE.Vector3();
 const COL = { daySky: new THREE.Color('#9fc8e8'), nightSky: new THREE.Color('#0c1528'), sunDay: new THREE.Color('#fff1d6'), sunWarm: new THREE.Color('#ffb070'), moon: new THREE.Color('#8fa8ff'), hemiDay: new THREE.Color('#bfe3ff'), hemiNight: new THREE.Color('#2a3c6e'), gDay: new THREE.Color('#5b6b3a'), gNight: new THREE.Color('#141824') };
 function updateLight(dt) {
   clock.h += dt / 20; if (clock.h >= 24) { clock.h -= 24; clock.day++; }
+  if (seasonMode === 'auto') { const k = SEASON_KEYS[(seasonStart + Math.floor((clock.day - 1) / 2)) % 4]; if (k !== atmos.season) { atmos.setSeason(k); toast('เข้าสู่ฤดู' + SEASONS[k].name); } }
   const h = clock.h, day = smooth(5.5, 7, h) * (1 - smooth(17.5, 19, h));
   const t = clamp((h - 6) / 12, 0, 1), el = Math.sin(Math.PI * t);
-  if (day > .02) SUN.set(-Math.cos(Math.PI * t) * .9, Math.max(.3, el), .5).normalize(); else SUN.set(.4, .85, .35).normalize();
-  const warm = clamp(day * (1 - el) * 1.6, 0, 1);
-  sun.color.copy(COL.moon).lerp(C1.copy(COL.sunDay).lerp(COL.sunWarm, warm), day);
-  sun.intensity = lerp(.8, 2.6, day);
-  hemi.color.copy(COL.hemiNight).lerp(COL.hemiDay, day); hemi.groundColor.copy(COL.gNight).lerp(COL.gDay, day); hemi.intensity = lerp(.75, 1.1, day);
-  scene.background.copy(COL.nightSky).lerp(COL.daySky, day); scene.fog.color.copy(scene.background);
-  world.waterMat.uniforms.uLight.value = lerp(.5, 1, day);
+  if (day > .02) SUN.set(-Math.cos(Math.PI * t) * .9, Math.max(.22, el), .5).normalize(); else SUN.set(.4, .85, .35).normalize();
+  atmos.update(dt, TT, h, { sun, hemi, fog: scene.fog, camera, camTarget: cam, camDist: cam.dist });
   const hh = Math.floor(h), mmn = Math.floor((h - hh) * 60);
-  const txt = `${day > .5 ? 'กลางวัน' : 'กลางคืน'} ${String(hh).padStart(2, '0')}:${String(mmn).padStart(2, '0')}`;
+  const txt = `ฤดู${SEASONS[atmos.season].name} · ${PHASE_NAME(h)} ${String(hh).padStart(2, '0')}:${String(mmn).padStart(2, '0')}`;
   if (txt !== updateLight.last) { $('#clockTxt').textContent = txt; updateLight.last = txt; }
 }
 
@@ -613,8 +617,9 @@ function frame(now) {
   hudT -= dt; if (hudT <= 0 || hudDirty) { hudT = .25; updateHUD(); }
 
   updateLight(dt);
+  if (!mobile) { const far = cam.dist > (sun.castShadow ? 360 : 320); if (far === sun.castShadow) sun.castShadow = !far; }   // zoomed far out: drop the shadow map, the painted canopy shade carries the look
   if (sun.castShadow) {
-    const sz = Math.ceil((cam.dist * 1.15 + 30) / 20) * 20;
+    const sz = Math.min(400, Math.ceil((cam.dist * 1.15 + 30) / 20) * 20);   // capped so shadow pixels stay small and soft when zoomed out
     if (sz !== shadowSize) { shadowSize = sz; Object.assign(sun.shadow.camera, { left: -sz, right: sz, top: sz, bottom: -sz, near: 1, far: 700 }); sun.shadow.camera.updateProjectionMatrix(); }
     sun.target.position.set(cam.x, 0, cam.z - cam.dist * .15); sun.position.copy(sun.target.position).addScaledVector(SUN, 300);
   } else sun.position.copy(SUN).multiplyScalar(300);

@@ -1,9 +1,9 @@
-/* Fog of war: a 150 x 150 grid over the 600 x 600 map.
+/* Fog of war: a 225 x 225 grid over the 900 x 900 map.
    Each cell is unknown (black), explored (dim) or visible now (bright).
    The grid is uploaded as a texture that every world material samples. */
 
 export function createFow(THREE) {
-  const G = 150, CELL = 600 / G, DARK = 4, SEEN = 112;
+  const G = 225, CELL = 900 / G, DARK = 4, SEEN = 112;
   const data = new Uint8Array(G * G).fill(DARK);
   const explored = new Uint8Array(G * G);
   const light = new Float32Array(G * G);
@@ -24,7 +24,7 @@ export function createFow(THREE) {
   #endif
   vFowW = (modelMatrix * fowP).xyz;`);
     sh.fragmentShader = 'varying vec3 vFowW;\nuniform sampler2D uFow;\nuniform float uFowOn;\n' + sh.fragmentShader.replace('#include <tonemapping_fragment>',
-      `gl_FragColor.rgb *= mix(1.0, texture2D(uFow, (vFowW.xz + 300.0) / 600.0).r, uFowOn);
+      `gl_FragColor.rgb *= mix(1.0, texture2D(uFow, (vFowW.xz + 450.0) / 900.0).r, uFowOn);
   #include <tonemapping_fragment>`);
   }
   function patch(mat) {
@@ -37,10 +37,10 @@ export function createFow(THREE) {
   function update(sources) {
     light.fill(0);
     for (const s of sources) {
-      const i0 = Math.max(0, Math.floor((s.x - s.r + 300) / CELL)), i1 = Math.min(G - 1, Math.ceil((s.x + s.r + 300) / CELL));
-      const j0 = Math.max(0, Math.floor((s.z - s.r + 300) / CELL)), j1 = Math.min(G - 1, Math.ceil((s.z + s.r + 300) / CELL));
+      const i0 = Math.max(0, Math.floor((s.x - s.r + 450) / CELL)), i1 = Math.min(G - 1, Math.ceil((s.x + s.r + 450) / CELL));
+      const j0 = Math.max(0, Math.floor((s.z - s.r + 450) / CELL)), j1 = Math.min(G - 1, Math.ceil((s.z + s.r + 450) / CELL));
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-        const cx = -300 + (i + .5) * CELL, cz = -300 + (j + .5) * CELL;
+        const cx = -450 + (i + .5) * CELL, cz = -450 + (j + .5) * CELL;
         const d = Math.hypot(cx - s.x, cz - s.z);
         if (d > s.r) continue;
         const t = Math.min(1, (s.r - d) / 10), k = j * G + i;
@@ -56,7 +56,7 @@ export function createFow(THREE) {
     tex.needsUpdate = true;
   }
 
-  const at = (x, z) => { const i = Math.floor((x + 300) / CELL), j = Math.floor((z + 300) / CELL); if (i < 0 || j < 0 || i >= G || j >= G) return 0; return data[j * G + i]; };
+  const at = (x, z) => { const i = Math.floor((x + 450) / CELL), j = Math.floor((z + 450) / CELL); if (i < 0 || j < 0 || i >= G || j >= G) return 0; return data[j * G + i]; };
   const isExplored = (x, z) => !on || at(x, z) > DARK + 30;
   const isVisible = (x, z) => !on || at(x, z) > 200;
 

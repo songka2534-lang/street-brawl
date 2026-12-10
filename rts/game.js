@@ -1,19 +1,19 @@
 /* Asni Wars — game simulation: economy, building, training, and combat for several players.
    Player 0 is you (blue, team 1); bots are other owners (red, team 2). */
-import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut, FORT } from './data.js?v=21';
-import { makeOrcBuilding } from './orcbuild.js?v=21';
-import { makeDemonBuilding } from './demonbuild.js?v=21';
-import { makeElfBuilding } from './elfbuild.js?v=21';
-import { makeCreature } from './creatures.js?v=21';
-import { makeCatapult, animateCatapult, makeGolem, animateGolem } from './siege.js?v=21';
-import { model } from './assets.js?v=21';
-import { makePerson } from './people.js?v=21';
-import { makeVFX } from './vfx3d.js?v=21';
-import { kayReady, makeKayHero, kayWeapon } from './kayhero.js?v=21';
-import { KU, kuReady, makeKayUnit } from './kayunit.js?v=21';
-import { makeHawk, animateHawk } from './hawk.js?v=21';
-import { decorate, tickSmoke, BUILDING_FIT } from './decor.js?v=21';
-import { MINES, BASES, RACES, CAMPS, TOWERS, BOSS, heightAt } from './layout.js?v=21';
+import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut, FORT } from './data.js?v=22';
+import { makeOrcBuilding } from './orcbuild.js?v=22';
+import { makeDemonBuilding } from './demonbuild.js?v=22';
+import { makeElfBuilding } from './elfbuild.js?v=22';
+import { makeCreature } from './creatures.js?v=22';
+import { makeCatapult, animateCatapult, makeGolem, animateGolem } from './siege.js?v=22';
+import { model } from './assets.js?v=22';
+import { makePerson } from './people.js?v=22';
+import { makeVFX } from './vfx3d.js?v=22';
+import { kayReady, makeKayHero, kayWeapon } from './kayhero.js?v=22';
+import { KU, kuReady, makeKayUnit } from './kayunit.js?v=22';
+import { makeHawk, animateHawk } from './hawk.js?v=22';
+import { decorate, tickSmoke, BUILDING_FIT } from './decor.js?v=22';
+import { MINES, BASES, RACES, CAMPS, TOWERS, BOSS, heightAt } from './layout.js?v=22';
 
 const MINE_SIZE = 14, MINE_TIME = 1.6, CHOP_TIME = 3.2, STAGES = ['neutral/building_scaffolding', 'neutral/building_stage_A', 'neutral/building_stage_B', 'neutral/building_stage_C'];
 const TEAMHEX = { blue: '#4f8fe6', red: '#e0533f' };

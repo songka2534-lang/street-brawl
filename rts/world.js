@@ -1,10 +1,10 @@
 /* Asni Wars — builds the 3D map: terrain + painted ground, river, forests, rocks,
    gold mines, creep camps, bridges, watchtowers, boss island and the 4 base sites. */
 import {
-  WORLD, WHALF, RACES, BASES, BASE_R, MINES, CAMPS, BRIDGES, TOWERS, ISLAND_R, BOSS, PLAYER_RACE,
+  WORLD, WHALF, SIZE, HALF, RACES, BASES, BASE_R, MINES, CAMPS, BRIDGES, TOWERS, ISLAND_R, BOSS, PLAYER_RACE,
   heightAt, waterMask, pathOpen, rimMask, forestDensity, treeBlocked, riverX, riverZ,
   smooth, lerp, fbm, noise, rng
-} from './layout.js?v=21';
+} from './layout.js?v=22';
 
 const tick = () => new Promise(r => setTimeout(r, 0));
 
@@ -16,7 +16,7 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
 
   /* ---------- terrain mesh ---------- */
   progress('กำลังปั้นภูมิประเทศ…', 12);
-  const SEG = mobile ? 170 : 300;
+  const SEG = mobile ? 220 : 420;
   const tg = new THREE.PlaneGeometry(WORLD, WORLD, SEG, SEG); tg.rotateX(-Math.PI / 2);
   const tp = tg.attributes.position;
   for (let i = 0; i < tp.count; i++) tp.setY(i, heightAt(tp.getX(i), tp.getZ(i)));
@@ -25,13 +25,13 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
 
   /* ---------- painted ground texture ---------- */
   // slow fields sampled on a coarse grid once, then read per pixel
-  const grid = (fn, N = 512) => { const a = new Float32Array(N * N), S = WORLD / (N - 1);
+  const grid = (fn, N = 680) => { const a = new Float32Array(N * N), S = WORLD / (N - 1);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) a[j * N + i] = fn(-WHALF + i * S, -WHALF + j * S);
     return (x, z) => { const fx = Math.min(N - 1.001, Math.max(0, (x + WHALF) / S)), fz = Math.min(N - 1.001, Math.max(0, (z + WHALF) / S)), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = j * N + i;
       return (a[k] * (1 - u) + a[k + 1] * u) * (1 - v) + (a[k + N] * (1 - u) + a[k + N + 1] * u) * v; }; };
   const fdAt = grid(forestDensity), poAt = grid(pathOpen), wAt = grid(waterMask), rimAt = grid(rimMask, 256);
   await tick();
-  const TEX = mobile ? 1024 : 2048;
+  const TEX = mobile ? 1536 : 2560;
   const gc = document.createElement('canvas'); gc.width = gc.height = TEX;
   const gx = gc.getContext('2d'), img = gx.createImageData(TEX, TEX), px = img.data;
   const tints = BASES.map(b => ({ b, t: RACES[b.race].tint, p: RACES[b.race].plaza }));
@@ -59,7 +59,7 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
         if (n2 > .955) { if (wElf > .3) { r = 214; g = 168; b = 236; } else if (wHum > .3) { r = 236; g = 214; b = 96; } }
         // forest floor
         const fd = fdAt(x, z);
-        if (fd > .2) { const t = smooth(.2, .85, fd); r *= 1 - t * .58; g *= 1 - t * .42; b *= 1 - t * .6; }
+        if (fd > .2) { const t = smooth(.2, .85, fd) * .18; r *= 1 - t * .58; g *= 1 - t * .42; b *= 1 - t * .6; }   // faint; the real shade is painted under each tree below
         // corridors: slightly worn, lighter grass (no road)
         const pd = poAt(x, z);
         if (pd < 0) { const t = smooth(0, -8, pd) * .14 * (.4 + 1.2 * n1); r = lerp(r, 150, t); g = lerp(g, 160, t); b = lerp(b, 96, t); }
@@ -108,7 +108,7 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
         vec3 c = mix(vec3(.07,.34,.46), vec3(.24,.62,.66), r);
         c += smoothstep(.8, .97, r) * .32;
         c *= uLight;
-        c *= mix(1.0, texture2D(uFow, (vW.xz + 300.0) / 600.0).r, uFowOn);
+        c *= mix(1.0, texture2D(uFow, (vW.xz + 450.0) / 900.0).r, uFowOn);
         gl_FragColor = vec4(c, .8);
       }`
   });
@@ -126,51 +126,73 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
   };
   const ROUND = { neutral: .35, human: .5, demon: .1, elf: .7, orc: .45 };
   const trees = [];
-  const STEP = mobile ? 7 : 5.6, TRIES = Math.round(600 * 600 / (STEP * STEP) * 1.35);
+  const STEP = mobile ? 7 : 5.6, TRIES = Math.round(SIZE * SIZE / (STEP * STEP) * 1.35);
   for (let n = 0; n < TRIES; n++) {
-    const tx = (rand() - .5) * 600, tz = (rand() - .5) * 600;   // fully random spots: natural clumps and gaps
+    const tx = (rand() - .5) * SIZE, tz = (rand() - .5) * SIZE;   // fully random spots: natural clumps and gaps
     const d = forestDensity(tx, tz); if (d < .02) continue;
     if (rand() > d * .78) continue;
     if (treeBlocked(tx, tz)) continue;
     let best = 'neutral', bw = .35;
-    for (const b of BASES) { const w = smooth(210, 80, Math.hypot(tx - b.x, tz - b.z)); if (w > bw) { bw = w; best = b.race; } }
+    for (const b of BASES) { const w = smooth(260, 80, Math.hypot(tx - b.x, tz - b.z)); if (w > bw) { bw = w; best = b.race; } }
     if (best !== 'neutral' && rand() > bw + .25) best = 'neutral';
     const pal = PAL[best], big = rand();
-    trees.push({ x: tx, z: tz, s: (mobile ? .95 : .8) + big * big * .9, ry: rand() * 6.28, round: rand() < ROUND[best], col: pal[Math.floor(rand() * pal.length)], dead: best === 'demon' });
+    trees.push({ x: tx, z: tz, s: (mobile ? .95 : .8) + big * big * .9, ry: rand() * 6.28, round: rand() < ROUND[best], col: pal[Math.floor(rand() * pal.length)], dead: best === 'demon', race: best });
   }
   const trunkG = new THREE.CylinderGeometry(.28, .44, 2.4, 5).translate(0, 1.2, 0);
   const coneG = mergeGeometries([new THREE.ConeGeometry(2.1, 3.6, 7).translate(0, 3.3, 0), new THREE.ConeGeometry(1.5, 2.8, 7).translate(0, 5.1, 0)]);
   const roundG = mergeGeometries([new THREE.IcosahedronGeometry(2.2, 0).translate(0, 3.7, 0), new THREE.IcosahedronGeometry(1.5, 0).translate(.9, 4.7, .3)]);
-  const nRound = trees.filter(t => t.round).length;
-  const trunkIM = new THREE.InstancedMesh(trunkG, std('#6b4a2e'), trees.length);
-  const coneIM = new THREE.InstancedMesh(coneG, std('#ffffff'), trees.length - nRound);
-  const roundIM = new THREE.InstancedMesh(roundG, std('#ffffff'), nRound);
+  /* trees are split into map chunks (one instanced mesh set per chunk) so three.js can skip chunks outside the camera view */
+  const CH = 6, CW = SIZE / CH, chunks = [];
+  const chunkOf = t => Math.min(CH - 1, Math.max(0, Math.floor((t.x + HALF) / CW))) + Math.min(CH - 1, Math.max(0, Math.floor((t.z + HALF) / CW))) * CH;
+  for (let c = 0; c < CH * CH; c++) chunks.push({ list: [] });
+  for (const t of trees) { t.ch = chunkOf(t); chunks[t.ch].list.push(t); }
+  const trunkMat = std('#6b4a2e'), leafMat = std('#ffffff');
   const M4 = new THREE.Matrix4(), Qt = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color(), Y = new THREE.Vector3(0, 1, 0);
-  let ic = 0, ir = 0;
-  trees.forEach((t, i) => {
-    t.y = heightAt(t.x, t.z);
-    M4.compose(V.set(t.x, t.y, t.z), Qt.setFromAxisAngle(Y, t.ry), S.setScalar(t.s));
-    trunkIM.setMatrixAt(i, M4); trunkIM.setColorAt(i, C.set(t.dead ? '#3a2a24' : '#8a6a48'));
-    C.set(t.col).offsetHSL(0, 0, (rand() - .5) * .06);
-    t.ti = i; t.wood = 50;
-    if (t.round) { t.fi = ir; roundIM.setMatrixAt(ir, M4); roundIM.setColorAt(ir++, C); } else { t.fi = ic; coneIM.setMatrixAt(ic, M4); coneIM.setColorAt(ic++, C); }
-  });
+  for (const ck of chunks) {
+    const L = ck.list, nR = L.filter(t => t.round).length;
+    ck.trunk = new THREE.InstancedMesh(trunkG, trunkMat, Math.max(1, L.length)); ck.cone = new THREE.InstancedMesh(coneG, leafMat, Math.max(1, L.length - nR)); ck.round = new THREE.InstancedMesh(roundG, leafMat, Math.max(1, nR));
+    ck.trunk.count = L.length; ck.cone.count = L.length - nR; ck.round.count = nR;
+    let ic = 0, ir = 0;
+    L.forEach((t, i) => {
+      t.y = heightAt(t.x, t.z);
+      M4.compose(V.set(t.x, t.y, t.z), Qt.setFromAxisAngle(Y, t.ry), S.setScalar(t.s));
+      ck.trunk.setMatrixAt(i, M4); ck.trunk.setColorAt(i, C.set(t.dead ? '#3a2a24' : '#8a6a48'));
+      C.set(t.col).offsetHSL(0, 0, (rand() - .5) * .06);
+      t.ti = i; t.wood = 50; t.leaf = C.getHex();
+      if (t.round) { t.fi = ir; ck.round.setMatrixAt(ir, M4); ck.round.setColorAt(ir++, C); } else { t.fi = ic; ck.cone.setMatrixAt(ic, M4); ck.cone.setColorAt(ic++, C); }
+    });
+    for (const im of [ck.trunk, ck.cone, ck.round]) { if (!im.count) continue; im.computeBoundingSphere(); im.castShadow = true; im.receiveShadow = !mobile; scene.add(im); }
+  }
+  /* soft canopy shade painted onto the ground under every tree (overlapping splats = deep, natural forest floor with soft ragged edges) */
+  {
+    const pxu = TEX / WORLD, R = Math.max(7, Math.round(4.4 * pxu)), sp = document.createElement('canvas'); sp.width = sp.height = R * 2;
+    const sx = sp.getContext('2d'), gr = sx.createRadialGradient(R, R, 0, R, R, R);
+    gr.addColorStop(0, 'rgba(30,44,18,0.62)'); gr.addColorStop(.5, 'rgba(30,44,18,0.36)'); gr.addColorStop(1, 'rgba(38,52,24,0)');
+    sx.fillStyle = gr; sx.fillRect(0, 0, R * 2, R * 2);
+    gx.save(); gx.globalCompositeOperation = 'multiply';
+    for (const t of trees) {
+      const k = t.s * (1.1 + rand() * .5), w = R * 2 * k, cx = (t.x + WHALF) * pxu + 1.2 * pxu, cz = (t.z + WHALF) * pxu + .8 * pxu;   // nudged away from the sun
+      gx.globalAlpha = .75 + rand() * .25; gx.drawImage(sp, cx - w / 2, cz - w / 2, w, w);
+    }
+    gx.restore(); gtex.needsUpdate = true;
+  }
+  const groundBase = gx.getImageData(0, 0, TEX, TEX);   // the summer ground, kept for seasonal repaints
   /* a felled tree: foliage gone, trunk cut down to a stump */
   const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
   function fellTree(t) {
-    (t.round ? roundIM : coneIM).setMatrixAt(t.fi, ZERO); (t.round ? roundIM : coneIM).instanceMatrix.needsUpdate = true;
-    M4.compose(V.set(t.x, t.y, t.z), Qt.setFromAxisAngle(Y, t.ry), S.set(t.s * 1.3, t.s * .22, t.s * 1.3)); trunkIM.setMatrixAt(t.ti, M4); trunkIM.instanceMatrix.needsUpdate = true;
+    const ck = chunks[t.ch], f = t.round ? ck.round : ck.cone;
+    f.setMatrixAt(t.fi, ZERO); f.instanceMatrix.needsUpdate = true;
+    M4.compose(V.set(t.x, t.y, t.z), Qt.setFromAxisAngle(Y, t.ry), S.set(t.s * 1.3, t.s * .22, t.s * 1.3)); ck.trunk.setMatrixAt(t.ti, M4); ck.trunk.instanceMatrix.needsUpdate = true;
   }
-  for (const im of [trunkIM, coneIM, roundIM]) { im.castShadow = true; im.receiveShadow = !mobile; scene.add(im); }
   await tick();
 
   /* ---------- rocks ---------- */
   const rocks = [];
-  for (let i = 0; i < (mobile ? 160 : 320); i++) {
-    const x = (rand() - .5) * 640, z = (rand() - .5) * 640;
+  for (let i = 0; i < (mobile ? 260 : 600); i++) {
+    const x = (rand() - .5) * (SIZE + 40), z = (rand() - .5) * (SIZE + 40);
     const edge = Math.max(Math.abs(x), Math.abs(z));
-    if (edge < 270 && rand() < .7) continue;
-    if (edge < 300 && (pathOpen(x, z) < 2 || BASES.some(b => Math.hypot(x - b.x, z - b.z) < 44) || MINES.some(m => Math.hypot(x - m.x, z - m.z) < 16) || Math.hypot(x, z) < ISLAND_R + 12)) continue;
+    if (edge < HALF - 30 && rand() < .7) continue;
+    if (edge < HALF && (pathOpen(x, z) < 2 || BASES.some(b => Math.hypot(x - b.x, z - b.z) < 44) || MINES.some(m => Math.hypot(x - m.x, z - m.z) < 16) || Math.hypot(x, z) < ISLAND_R + 12)) continue;
     if (waterMask(x, z) > .3) continue;
     rocks.push({ x, z });
   }
@@ -313,7 +335,11 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
 
   progress('เกือบเสร็จแล้ว…', 94);
   return {
-    terrain, groundCanvas: gc, landmarks, trees, waterMat, fellTree, mineMeshes, bridges: bridgeList,
+    terrain, groundCanvas: gc, landmarks, trees, waterMat, fellTree, mineMeshes, bridges: bridgeList, groundBase, groundTex: gtex,
+    /* recolour every tree's foliage: fn(tree) -> THREE.Color */
+    recolorTrees(fn) { for (const ck of chunks) { for (const t of ck.list) (t.round ? ck.round : ck.cone).setColorAt(t.fi, fn(t)); for (const im of [ck.cone, ck.round]) if (im.instanceColor) im.instanceColor.needsUpdate = true; } },
+    /* repaint the ground from the kept summer pixels: fn(data) edits a copy in place */
+    repaintGround(fn) { const img = new ImageData(new Uint8ClampedArray(groundBase.data), groundBase.width, groundBase.height); fn(img.data, img.width); gx.putImageData(img, 0, 0); gtex.needsUpdate = true; },
     tick(t) { waterMat.uniforms.uTime.value = t; for (const f of anim) f(t); }
   };
 }

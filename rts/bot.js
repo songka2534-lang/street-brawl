@@ -1,6 +1,6 @@
 /* Asni Wars — a human bot. Plays the same rules as you: gathers, builds, trains, attacks in waves, defends.
    difficulty: 'easy' | 'normal' | 'hard' */
-import { BUILDINGS, UNITS, HALLS } from './data.js?v=21';
+import { BUILDINGS, UNITS, HALLS } from './data.js?v=22';
 
 const LEVEL = {
   easy:   { creepParty: 3, boss: false, workers: 12, goldWorkers: 6, firstWave: 300, waveEvery: 170, waveSize: 5, grow: 1, barracks: 1, towers: 0, think: 2.2, armyCap: 14, tier: 1 },
@@ -38,9 +38,9 @@ export function createBot(game, grid, owner, difficulty = 'normal') {
       for (let i = 0; i < tries; i++) {
         const a = Math.random() * Math.PI * 2;
         let x = h.x + Math.cos(a) * r, z = h.z + Math.sin(a) * r;
-        x = Math.round((x - size / 2 + 300) / 2) * 2 - 300 + size / 2; z = Math.round((z - size / 2 + 300) / 2) * 2 - 300 + size / 2;
+        x = Math.round((x - size / 2 + 450) / 2) * 2 - 450 + size / 2; z = Math.round((z - size / 2 + 450) / 2) * 2 - 450 + size / 2;
         if (m && segDist(x, z, h.x, h.z, m.x, m.z) < size / 2 + 9) continue;     // keep the mining lane open
-        if (Math.max(Math.abs(x), Math.abs(z)) > 285) continue;
+        if (Math.max(Math.abs(x), Math.abs(z)) > 435) continue;
         if (grid.rectFree(x, z, size + 4)) return { x, z };
       }
     }

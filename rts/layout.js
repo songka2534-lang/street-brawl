@@ -1,9 +1,10 @@
-/* Asni Wars — map layout (world units). x = east, z = south. Map is 600 x 600, centre (0,0).
+/* Asni Wars — map layout (world units). x = east, z = south. Map is 900 x 900 (Dec 2026: 1.5x the first 600 map), centre (0,0).
    Built from the approved 4-corner plan: cross-shaped river, ring road + diagonal roads,
    a base in each corner, 8 expansion mines, 8 creep camps, 4 bridges with watchtowers, boss island. */
 
-export const SIZE = 600, HALF = 300;      // playable area
-export const WORLD = 680, WHALF = 340;    // terrain incl. mountain rim
+export const SIZE = 900, HALF = 450;      // playable area
+export const WORLD = 1020, WHALF = 510;   // terrain incl. mountain rim
+const K = 1.5;                             // scale of the 900 map over the original 600 plan
 
 export const RACES = {
   human: { name: 'มนุษย์', color: '#4f8fe6', plaza: [141, 138, 128], tint: [94, 143, 62], team: 1 },
@@ -17,44 +18,61 @@ const Q = [['human', 1, 1], ['demon', -1, 1], ['elf', 1, -1], ['orc', -1, -1]];
 const quad = (x, z) => Q.map(([race, sx, sz]) => ({ race, x: x * sx, z: z * sz }));
 
 export const BASE_R = 52;
-export const BASES = quad(-222, -222);
+export const BASES = quad(-333, -333);
 export const PLAYER_RACE = 'human';
 
 export const MINES = [
-  ...quad(-262, -212).map(p => ({ ...p, kind: 'main', gold: 15000 })),
-  ...quad(-125, -258).map(p => ({ ...p, kind: 'near', gold: 12500 })),
-  ...quad(-86, -160).map(p => ({ ...p, kind: 'mid', gold: 20000 }))
+  ...quad(-373, -323).map(p => ({ ...p, kind: 'main', gold: 15000 })),
+  ...quad(-188, -387).map(p => ({ ...p, kind: 'near', gold: 12500 })),
+  ...quad(-387, -188).map(p => ({ ...p, kind: 'near', gold: 12500 })),
+  ...quad(-165, -165).map(p => ({ ...p, kind: 'mid', gold: 20000 }))
 ];
 
 export const CAMPS = [
-  ...quad(-164, -70).map(p => ({ ...p, level: 2 })),
-  ...quad(-42, -187).map(p => ({ ...p, level: 3 }))
+  ...quad(-246, -105).map(p => ({ ...p, level: 2 })),
+  ...quad(-105, -246).map(p => ({ ...p, level: 2 })),
+  ...quad(-63, -280).map(p => ({ ...p, level: 3 })),
+  ...quad(-280, -63).map(p => ({ ...p, level: 3 }))
 ];
 
 /* bridges where the ring road crosses the river, and 4 short bridges onto the boss island */
 export const BRIDGES = [
-  { x: 0, z: -228, rot: 0, len: 40 }, { x: 0, z: 228, rot: 0, len: 40 },
-  { x: -228, z: 0, rot: Math.PI / 2, len: 40 }, { x: 228, z: 0, rot: Math.PI / 2, len: 40 },
-  ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => ({ x: sx * 39, z: sz * 39, rot: Math.atan2(sz, sx) * -1 + 0, len: 24, diag: true }))
+  { x: 0, z: -342, rot: 0, len: 40 }, { x: 0, z: 342, rot: 0, len: 40 },
+  { x: -342, z: 0, rot: Math.PI / 2, len: 40 }, { x: 342, z: 0, rot: Math.PI / 2, len: 40 },
+  { x: 0, z: -165, rot: 0, len: 40 }, { x: 0, z: 165, rot: 0, len: 40 },               // mid-river crossings (900 map)
+  { x: -165, z: 0, rot: Math.PI / 2, len: 40 }, { x: 165, z: 0, rot: Math.PI / 2, len: 40 },
+  ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => ({ x: sx * 50, z: sz * 50, rot: Math.atan2(sz, sx) * -1 + 0, len: 24, diag: true }))
 ];
 
-export const TOWERS = [{ x: 0, z: -186 }, { x: 0, z: 186 }, { x: -186, z: 0 }, { x: 186, z: 0 }];
-export const ISLAND_R = 44;
+export const TOWERS = [{ x: 0, z: -279 }, { x: 0, z: 279 }, { x: -279, z: 0 }, { x: 279, z: 0 },
+  { x: -48, z: -210 }, { x: 48, z: 210 }, { x: -210, z: 48 }, { x: 210, z: -48 }];
+export const ISLAND_R = 60;
 export const BOSS = { x: 0, z: 0, name: 'อสูรอัสนี' };
 
 /* no roads: the map is dense forest. Armies move along open grass corridors (polylines, world units),
    drawn for the top-left quadrant and mirrored to the other three. */
-const PX = v => (v - 540) * 600 / 1080;
+const PX = v => (v - 540) * 600 * K / 1080;
 const PATHS_TL = [
   [[140, 140], [315, 112], [470, 128], [540, 130]],   // base -> along the top -> river bridge
   [[140, 140], [112, 315], [128, 470], [130, 540]],   // base -> along the side -> river bridge
   [[140, 140], [290, 250], [415, 290], [470, 470]],   // base -> mid mine -> boss island bridge
   [[112, 330], [244, 414], [330, 380]],               // side branch through camp A
-  [[315, 112], [464, 204], [415, 290]]                // side branch through camp B
+  [[315, 112], [464, 204], [415, 290]],               // side branch through camp B
+  [[290, 250], [342, 342], [250, 290]],               // through the mid mine on the diagonal (900 map)
+  [[342, 342], [540, 342]], [[342, 342], [342, 540]]  // mid mine -> the mid-river bridges
 ];
+for (const p of PATHS_TL.slice(0, 5)) PATHS_TL.push(p.map(([a, b]) => [b, a]));   // mirror across the diagonal: both sides of each base match
 export const PATHS = [];
 for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) for (const p of PATHS_TL) PATHS.push(p.map(([a, b]) => [PX(a) * sx, PX(b) * sz]));
 const SEGS = []; for (const p of PATHS) for (let i = 1; i < p.length; i++) SEGS.push([p[i - 1][0], p[i - 1][1], p[i][0], p[i][1]]);
+/* every mine, camp and tower gets a spur to the nearest corridor, so nothing sits sealed in the forest */
+{
+  const near = (x, z) => { let best = null, bd = 1e9; for (const [x1, z1, x2, z2] of SEGS) { const dx = x2 - x1, dz = z2 - z1, t = Math.max(0, Math.min(1, ((x - x1) * dx + (z - z1) * dz) / (dx * dx + dz * dz))); const px = x1 + dx * t, pz = z1 + dz * t, d = Math.hypot(x - px, z - pz); if (d < bd) { bd = d; best = [px, pz]; } } return [best, bd]; };
+  const spots = [...MINES.filter(m => m.kind !== 'main'), ...CAMPS, ...TOWERS];
+  const add = [];
+  for (const o of spots) { const [p, d] = near(o.x, o.z); if (d > 10) add.push([o.x, o.z, p[0], p[1]]); }
+  SEGS.push(...add);
+}
 
 /* open clearings in the forest */
 export const CLEARINGS = [
@@ -100,15 +118,15 @@ export function segDist(x, z, s) {
   return Math.hypot(x - x1 - dx * t, z - z1 - dz * t);
 }
 /* distance to the nearest corridor centre-line, from a precomputed 2-unit grid (fast enough for per-pixel use) */
-const FG = 341, FS = 680 / (FG - 1); let PD = null;
-function buildPD() { PD = new Float32Array(FG * FG); for (let j = 0; j < FG; j++) for (let i = 0; i < FG; i++) { const x = -340 + i * FS, z = -340 + j * FS; let m = 1e9; for (const s of SEGS) { const d = segDist(x, z, s); if (d < m) m = d; } PD[j * FG + i] = m; } }
+const FG = 341, FS = WORLD / (FG - 1); let PD = null;
+function buildPD() { PD = new Float32Array(FG * FG); for (let j = 0; j < FG; j++) for (let i = 0; i < FG; i++) { const x = -WHALF + i * FS, z = -WHALF + j * FS; let m = 1e9; for (const s of SEGS) { const d = segDist(x, z, s); if (d < m) m = d; } PD[j * FG + i] = m; } }
 export function pathDist(x, z) {
   if (!PD) buildPD();
-  const fx = clamp((x + 340) / FS, 0, FG - 1.001), fz = clamp((z + 340) / FS, 0, FG - 1.001), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * FG + i;
+  const fx = clamp((x + WHALF) / FS, 0, FG - 1.001), fz = clamp((z + WHALF) / FS, 0, FG - 1.001), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * FG + i;
   return (PD[k] * (1 - u) + PD[k + 1] * u) * (1 - v) + (PD[k + FG] * (1 - u) + PD[k + FG + 1] * u) * v;
 }
 /* corridors wander: sample the path field through a noise warp, held still near bridges so paths still meet them */
-const BRIDGE_PTS = [[0, -228], [0, 228], [-228, 0], [228, 0], [39, 39], [-39, 39], [39, -39], [-39, -39]];
+const BRIDGE_PTS = BRIDGES.map(b => [b.x, b.z]);
 export const pathHalf = (x, z) => 6.5 + 8 * noise(x * .022 + 17, z * .022 - 4);
 export function pathOpen(x, z) {
   let bd = 1e9; for (const [bx, bz] of BRIDGE_PTS) { const d = Math.hypot(x - bx, z - bz); if (d < bd) bd = d; }
@@ -134,7 +152,7 @@ export const baseCore = (x, z) => BASES.some(b => Math.hypot(x - b.x, z - b.z) <
 
 
 /* mountain rim outside the playable square */
-export const rimMask = (x, z) => smooth(282, 318, Math.max(Math.abs(x), Math.abs(z)));
+export const rimMask = (x, z) => smooth(HALF - 18, HALF + 18, Math.max(Math.abs(x), Math.abs(z)));
 
 export function heightAt(x, z) {
   let h = Math.max(-.2, (fbm(x * .018 + 11, z * .018 + 5, 3) - .5) * 1.8 + .15);
@@ -162,7 +180,7 @@ export function forestDensity(x, z) {
 /* places a tree may not grow */
 export function treeBlocked(x, z) {
   if (waterMask(x, z) > .02) return true;
-  if (Math.max(Math.abs(x), Math.abs(z)) > 300) return true;
+  if (Math.max(Math.abs(x), Math.abs(z)) > HALF) return true;
   if (Math.hypot(x, z) < ISLAND_R + 8) return true;
   for (const m of MINES) if (Math.hypot(x - m.x, z - m.z) < 17) return true;
   for (const t of TOWERS) if (Math.hypot(x - t.x, z - t.z) < 14) return true;
@@ -171,5 +189,5 @@ export function treeBlocked(x, z) {
 
 /* which base's "land" a point belongs to (for colours) — weights sum to <= 1 */
 export function raceWeights(x, z) {
-  return BASES.map(b => ({ race: b.race, w: smooth(200, 70, Math.hypot(x - b.x, z - b.z)) }));
+  return BASES.map(b => ({ race: b.race, w: smooth(260, 80, Math.hypot(x - b.x, z - b.z)) }));
 }

@@ -1,12 +1,12 @@
-/* Walkability grid (2-unit cells over the 600 x 600 map) and A* pathfinding.
+/* Walkability grid (2-unit cells over the 900 x 900 map) and A* pathfinding.
    Blocked: trees, buildings, gold mines, the deep middle of the river (bridges stay open), the rim. */
 
-export const CELL = 2, N = 300;
+export const CELL = 2, N = 450;
 export const FREE = 0, TREE = 1, BUILDING = 2, WATER = 3, ROCK = 4;
 
 export function createGrid({ waterMask, bridges, trees, mines }) {
   const block = new Uint8Array(N * N);
-  const ci = x => Math.floor((x + 300) / CELL), cx = i => -300 + (i + .5) * CELL;
+  const ci = x => Math.floor((x + 450) / CELL), cx = i => -450 + (i + .5) * CELL;
   const inside = (i, j) => i >= 0 && j >= 0 && i < N && j < N;
   const idx = (i, j) => j * N + i;
 
@@ -14,12 +14,12 @@ export function createGrid({ waterMask, bridges, trees, mines }) {
   const onBridge = (x, z) => bridges.some(b => { const dx = x - b.x, dz = z - b.z, c = Math.cos(b.rot), s = Math.sin(b.rot); const u = dx * c - dz * s, v = dx * s + dz * c; return Math.abs(u) < b.len / 2 + 2 && Math.abs(v) < b.w / 2 - .5; });
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = cx(i), z = cx(j);
-    if (Math.max(Math.abs(x), Math.abs(z)) > 294) { block[idx(i, j)] = ROCK; continue; }
+    if (Math.max(Math.abs(x), Math.abs(z)) > 444) { block[idx(i, j)] = ROCK; continue; }
     if (waterMask(x, z) > .5 && !onBridge(x, z)) block[idx(i, j)] = WATER;
   }
   // trees: spatial hash for fast lookups, cells within 2.4 units of a trunk are blocked
-  const TH = 8, TN = 75, tHash = Array.from({ length: TN * TN }, () => []);
-  const th = (x, z) => Math.min(TN - 1, Math.max(0, Math.floor((x + 300) / TH))) + Math.min(TN - 1, Math.max(0, Math.floor((z + 300) / TH))) * TN;
+  const TH = 8, TN = 113, tHash = Array.from({ length: TN * TN }, () => []);
+  const th = (x, z) => Math.min(TN - 1, Math.max(0, Math.floor((x + 450) / TH))) + Math.min(TN - 1, Math.max(0, Math.floor((z + 450) / TH))) * TN;
   const TR = 2.4;
   function stampTree(t, on) {
     const i0 = ci(t.x - TR), i1 = ci(t.x + TR), j0 = ci(t.z - TR), j1 = ci(t.z + TR);
@@ -31,7 +31,7 @@ export function createGrid({ waterMask, bridges, trees, mines }) {
     }
   }
   function treesNear(x, z, r) {
-    const a = Math.floor((x + 300) / TH), b = Math.floor((z + 300) / TH);
+    const a = Math.floor((x + 450) / TH), b = Math.floor((z + 450) / TH);
     for (let q = b - 1; q <= b + 1; q++) for (let p = a - 1; p <= a + 1; p++) {
       if (p < 0 || q < 0 || p >= TN || q >= TN) continue;
       for (const t of tHash[q * TN + p]) if (t.wood > 0 && Math.hypot(t.x - x, t.z - z) <= r) return t;
@@ -40,7 +40,7 @@ export function createGrid({ waterMask, bridges, trees, mines }) {
   }
   for (const t of trees) { tHash[th(t.x, t.z)].push(t); stampTree(t, true); }
   function nearestTree(x, z, maxR = 40, skip) {
-    let best = null, bd = 1e9; const R = Math.ceil(maxR / TH), a = Math.floor((x + 300) / TH), b = Math.floor((z + 300) / TH);
+    let best = null, bd = 1e9; const R = Math.ceil(maxR / TH), a = Math.floor((x + 450) / TH), b = Math.floor((z + 450) / TH);
     for (let q = b - R; q <= b + R; q++) for (let p = a - R; p <= a + R; p++) {
       if (p < 0 || q < 0 || p >= TN || q >= TN) continue;
       for (const t of tHash[q * TN + p]) { if (t.wood <= 0 || t === skip) continue; const d = Math.hypot(t.x - x, t.z - z); if (d < bd && d <= maxR) { bd = d; best = t; } }
