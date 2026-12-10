@@ -1,26 +1,27 @@
 /* Asni Wars — step 2 round 1: economy. RTS camera, minimap, fog of war, day/night, selection, orders, building. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth } from './layout.js?v=20';
-import { createFow } from './fow.js?v=20';
-import { buildWorld } from './world.js?v=20';
-import { createGrid } from './grid.js?v=20';
-import { loadAssets, ghost as makeGhost } from './assets.js?v=20';
-import { loadPeople } from './people.js?v=20';
-import { loadKay } from './kayhero.js?v=20';
+import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth } from './layout.js?v=21';
+import { createFow } from './fow.js?v=21';
+import { buildWorld } from './world.js?v=21';
+import { createGrid } from './grid.js?v=21';
+import { loadAssets, ghost as makeGhost } from './assets.js?v=21';
+import { loadPeople } from './people.js?v=21';
+import { loadKay } from './kayhero.js?v=21';
 import { createSfx } from '../moba/sfx.js?v=1210d';
-import { createGame } from './game.js?v=20';
-import { createAudio } from './audio.js?v=20';
+import { createGame } from './game.js?v=21';
+import { createAudio } from './audio.js?v=21';
 const audio = createAudio();
 addEventListener('pointerdown', () => audio.unlock(), { capture: true }); addEventListener('keydown', () => audio.unlock(), { capture: true });
-import { BUILDINGS, ABILITIES, UNITS } from './data.js?v=20';
-import { makeOrcBuilding } from './orcbuild.js?v=20';
-import { makeDemonBuilding } from './demonbuild.js?v=20';
-import { makeElfBuilding } from './elfbuild.js?v=20';
-import { loadCreatures } from './creatures.js?v=20';
-import { commands, renderCommands, renderInfo } from './hud.js?v=20';
-import { createBot } from './bot.js?v=20';
-import { makePortrait } from './portrait.js?v=20';
+import { BUILDINGS, ABILITIES, UNITS } from './data.js?v=21';
+import { makeOrcBuilding } from './orcbuild.js?v=21';
+import { makeDemonBuilding } from './demonbuild.js?v=21';
+import { makeElfBuilding } from './elfbuild.js?v=21';
+import { loadCreatures } from './creatures.js?v=21';
+import { commands, renderCommands, renderInfo, setIconSource } from './hud.js?v=21';
+import { createIcons } from './icons.js?v=21';
+import { createBot } from './bot.js?v=21';
+import { makePortrait } from './portrait.js?v=21';
 
 const $ = s => document.querySelector(s);
 const touchUI = matchMedia('(pointer:coarse)').matches;
@@ -93,7 +94,7 @@ const choice = await new Promise(res => {
     const od = e.target.closest('[data-ond]'); if (od && online && online.role === 'host' && online.partnerRace) { m.hidden = true; res('online:' + od.dataset.ond); return; }
     if (e.target.closest('#onHost') && !online) {
       lobby.hidden = false; msgEl.textContent = 'กำลังสร้างห้อง…';
-      const NET = await import('./net.js?v=20');
+      const NET = await import('./net.js?v=21');
       for (let tries = 0; tries < 3 && !online; tries++) {
         const code = NET.newCode();
         try { const api = await NET.host(code, {
@@ -108,7 +109,7 @@ const choice = await new Promise(res => {
     if (e.target.closest('#lbGo') && !online) {
       const code = $('#lbInput').value.trim().toUpperCase(); if (code.length !== 5) { msgEl.textContent = 'รหัสต้องมี 5 ตัว'; return; }
       msgEl.textContent = 'กำลังเข้าห้อง…';
-      const NET = await import('./net.js?v=20');
+      const NET = await import('./net.js?v=21');
       try { const api = await NET.join(code, { onData: d => { if (d.t === 'go') { m.hidden = true; online.setup = d.setup; res('guest'); } else if (online.onData) online.onData(d); }, onClose: () => { if (online.onClose) online.onClose(); else msgEl.textContent = 'ห้องปิดแล้ว'; } });
         online = { role: 'guest', api }; api.send({ t: 'hi', r: pickV('race') }); $('#lbJoinRow').hidden = true; msgEl.textContent = 'เข้าห้องแล้ว · เลือกเผ่าด้านบนได้ · รอเจ้าของห้องกดเริ่ม…';
       } catch (err) { msgEl.textContent = 'เข้าห้องไม่ได้ (รหัสผิด หรือห้องปิดแล้ว)'; }
@@ -619,12 +620,13 @@ function frame(now) {
   } else sun.position.copy(SUN).multiplyScalar(300);
 
   world.tick(TT); updateWorkRings(dt);
-  renderer.render(scene, camera); portrait.update(dt, $('#info .por'), sel.length === 1 ? sel[0] : null);
+  renderer.render(scene, camera); icons.pump(2); portrait.update(dt, $('#info .por'), sel.length === 1 ? sel[0] : null);
   updateLabels(); updateBars(); updatePops(dt);
   requestAnimationFrame(frame);
 }
 
 const portrait = makePortrait(THREE, game);
+const icons = createIcons(THREE, game); setIconSource(k => icons.get(k)); icons.onReady = () => { hudDirty = true; };
 fow.update(game.visionSources());
 syncToggles(); updateHUD();
 window.__game = game; window.__bots = bots; window.__t = { fow, toScreen, doAct, setSel: l => setSel(l), sel: () => sel, cam, treeAt: (x, z) => grid.treeAt(x, z, 2) };   // handy for testing

@@ -328,3 +328,27 @@ export const RACE_KIT = {
     melee: 'sentinel', ranged: 'earcher', heavy: 'giant', healer: 'druid', support: 'dryad', siegeU: 'glaive', airU: 'moonbat', heroes: ['keeper', 'demonhunter', 'priestess'],
     menu: ['treelife', 'moonwell', 'ancientwar', 'grove', 'hunterhall', 'etower', 'ealtar', 'eshop', 'lore', 'glaivehall', 'wind'] }
 };
+
+/* ---------- building upgrades (Dec 2026): bigger houses, level-2 barracks, and "fortify" research for every building ---------- */
+const HOUSE_UP = {     // base → [new kind, name, pop, hp, extra]
+  house:    ['house2', 'บ้านใหญ่', 10, 800, { model: 'tavern' }],
+  burrow:   ['burrow2', 'โพรงใหญ่', 14, 1000, { attack: { dmg: [14, 18], range: 22, cd: 1.8, missile: 'spear' } }],
+  ziggurat: ['ziggurat2', 'ซิกกูแรตวิญญาณ', 14, 900, {}],
+  moonwell: ['moonwell2', 'บ่อจันทราใหญ่', 14, 850, { wellHeal: 7 }]
+};
+for (const [base, [to, name, pop, hp, extra]] of Object.entries(HOUSE_UP)) {
+  const d = BUILDINGS[base];
+  BUILDINGS[to] = { ...d, ...extra, name, pop, hp, key: undefined, base, up: true, upgrades: undefined, desc: `เพิ่มประชากร +${pop}` + (extra.wellHeal ? ' · ฟื้นเลือดรอบบ่อแรงขึ้น' : extra.attack ? ' · ยิงหอกแรงขึ้น' : '') };
+  d.upgrades = [{ to, key: 'U', gold: 100, wood: 40, time: 25, tier: 2 }];
+}
+const BARRACKS_UP = { barracks: 'ค่ายทหาร Lv2', obarracks: 'ค่ายนักรบ Lv2', crypt: 'สุสานใต้ดิน Lv2', ancientwar: 'บรรพไม้แห่งสงคราม Lv2' };
+for (const [base, name] of Object.entries(BARRACKS_UP)) {
+  const d = BUILDINGS[base], to = base + '2';
+  BUILDINGS[to] = { ...d, name, hp: d.hp + 400, key: undefined, base, up: true, upgrades: undefined, trainMul: 1 / .75, queueMax: 7, model: base === 'barracks' ? 'barracks' : d.model, desc: d.desc + ' · ผลิตเร็วขึ้น 25% คิว 7 ตัว' };
+  d.upgrades = [{ to, key: 'U', gold: 150, wood: 80, time: 40, tier: 2 }];
+}
+/* fortify: on the lumber mill of every race (they share one research list) — +15% hp and +1 armor per level on all our buildings */
+BUILDINGS.lumber.research.push({ id: 'fort', name: 'เสริมโครงสร้าง', key: 'M', desc: 'อาคารทุกหลังของเรา เลือด +15% และเกราะ +1 ต่อระดับ',
+  levels: [{ gold: 125, wood: 75, time: 45 }, { gold: 175, wood: 150, time: 55, tier: 2 }, { gold: 225, wood: 225, time: 65, tier: 3 }] });
+export const FORT = { hp: .15, armor: 1 };
+for (const k of Object.keys(RACE_KIT)) { const K = RACE_KIT[k]; K.house2 = K.house + '2'; K.barracks2 = K.barracks + '2'; }

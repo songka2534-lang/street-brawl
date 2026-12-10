@@ -1,6 +1,6 @@
 /* Asni Wars — a human bot. Plays the same rules as you: gathers, builds, trains, attacks in waves, defends.
    difficulty: 'easy' | 'normal' | 'hard' */
-import { BUILDINGS, UNITS, HALLS } from './data.js?v=20';
+import { BUILDINGS, UNITS, HALLS } from './data.js?v=21';
 
 const LEVEL = {
   easy:   { creepParty: 3, boss: false, workers: 12, goldWorkers: 6, firstWave: 300, waveEvery: 170, waveSize: 5, grow: 1, barracks: 1, towers: 0, think: 2.2, armyCap: 14, tier: 1 },
@@ -15,7 +15,7 @@ export function createBot(game, grid, owner, difficulty = 'normal') {
   let creep = null;                                  // { camp, party[] } while the hero is out levelling on a neutral camp
   const mine = () => game.units.filter(u => u.owner === owner && !u.dead);
   const blds = () => game.buildings.filter(b => b.owner === owner);
-  const count = k => blds().filter(b => b.kind === k).length;
+  const count = k => blds().filter(b => b.kind === k || b.def.base === k).length;
   const K = me.kit; const HALLK = HALLS; const hall = () => blds().find(b => HALLK.includes(b.kind));
 
   // defend: anything of ours hit by an enemy pulls the army there
@@ -163,6 +163,17 @@ export function createBot(game, grid, owner, difficulty = 'normal') {
       for (const t of blds().filter(b => b.kind === K.tower && b.done && !b.upgrading)) game.upgrade(t, 1);
     }
     if (T >= 3 && count(K.air) < 1) tryBuild(K.air);
+    // building upgrades: bigger houses (saves building more), a faster barracks, fortify research at the lumber mill
+    if (T >= 2 && !saving && army.length >= 6) {
+      const spare = me.gold > (difficulty === 'hard' ? 280 : 450) && me.wood > 150;
+      const brk = blds().find(b => b.kind === K.barracks && b.done && !b.queue.length && !b.upgrading);
+      if (brk && spare && difficulty !== 'easy') game.upgrade(brk, 0);
+      const hs = blds().find(b => b.kind === K.house && b.done && !b.upgrading);
+      if (hs && spare && me.popCap < 100 && !blds().some(b => b.upgrading && b.def.pop)) game.upgrade(hs, 0);
+      const lm = blds().find(b => b.kind === K.lumber && b.done && !b.researching);
+      const fi = lm ? lm.def.research.findIndex(r => r.id === 'fort') : -1;
+      if (lm && fi >= 0 && spare && difficulty !== 'easy' && (me.tech.fort || 0) < T) game.research(lm, fi);
+    }
     const sm = blds().find(b => b.kind === K.smith && b.done && !b.researching);
     if (sm && army.length >= 6 && !saving) game.research(sm, (me.tech.weapon <= me.tech.armor) ? 0 : 1);
     // army (hold back while saving for the next tier)
@@ -171,7 +182,7 @@ export function createBot(game, grid, owner, difficulty = 'normal') {
       const cnt = army.filter(u => u.kind === k).length;
       if (cnt < (k === K.siegeU ? 3 : k === K.airU ? 6 : 4)) game.train(b, k);
     }
-    if (army.length < L.armyCap && !saving) for (const b of blds().filter(b => b.kind === K.barracks && b.done && b.queue.length < 2)) {
+    if (army.length < L.armyCap && !saving) for (const b of blds().filter(b => (b.kind === K.barracks || b.kind === K.barracks2) && b.done && b.queue.length < 2)) {
       const archers = army.filter(u => u.kind === K.ranged).length;
       game.train(b, game.tier(owner) >= 3 && game.hasDone(owner, K.smith) && Math.random() < .4 ? K.heavy : archers < army.length * .45 ? K.ranged : K.melee);
     }

@@ -1,19 +1,19 @@
 /* Asni Wars — game simulation: economy, building, training, and combat for several players.
    Player 0 is you (blue, team 1); bots are other owners (red, team 2). */
-import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut } from './data.js?v=20';
-import { makeOrcBuilding } from './orcbuild.js?v=20';
-import { makeDemonBuilding } from './demonbuild.js?v=20';
-import { makeElfBuilding } from './elfbuild.js?v=20';
-import { makeCreature } from './creatures.js?v=20';
-import { makeCatapult, animateCatapult, makeGolem, animateGolem } from './siege.js?v=20';
-import { model } from './assets.js?v=20';
-import { makePerson } from './people.js?v=20';
-import { makeVFX } from './vfx3d.js?v=20';
-import { kayReady, makeKayHero, kayWeapon } from './kayhero.js?v=20';
-import { KU, kuReady, makeKayUnit } from './kayunit.js?v=20';
-import { makeHawk, animateHawk } from './hawk.js?v=20';
-import { decorate, tickSmoke, BUILDING_FIT } from './decor.js?v=20';
-import { MINES, BASES, RACES, CAMPS, TOWERS, BOSS, heightAt } from './layout.js?v=20';
+import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut, FORT } from './data.js?v=21';
+import { makeOrcBuilding } from './orcbuild.js?v=21';
+import { makeDemonBuilding } from './demonbuild.js?v=21';
+import { makeElfBuilding } from './elfbuild.js?v=21';
+import { makeCreature } from './creatures.js?v=21';
+import { makeCatapult, animateCatapult, makeGolem, animateGolem } from './siege.js?v=21';
+import { model } from './assets.js?v=21';
+import { makePerson } from './people.js?v=21';
+import { makeVFX } from './vfx3d.js?v=21';
+import { kayReady, makeKayHero, kayWeapon } from './kayhero.js?v=21';
+import { KU, kuReady, makeKayUnit } from './kayunit.js?v=21';
+import { makeHawk, animateHawk } from './hawk.js?v=21';
+import { decorate, tickSmoke, BUILDING_FIT } from './decor.js?v=21';
+import { MINES, BASES, RACES, CAMPS, TOWERS, BOSS, heightAt } from './layout.js?v=21';
 
 const MINE_SIZE = 14, MINE_TIME = 1.6, CHOP_TIME = 3.2, STAGES = ['neutral/building_scaffolding', 'neutral/building_stage_A', 'neutral/building_stage_B', 'neutral/building_stage_C'];
 const TEAMHEX = { blue: '#4f8fe6', red: '#e0533f' };
@@ -31,7 +31,9 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   const enemy = (a, b) => PL(a).team !== PL(b).team;
   const alive = e => e && !e.dead && (e.type === 'unit' ? units.includes(e) : buildings.includes(e));
   const tier = o => buildings.reduce((t, b) => b.owner === o && b.done && HALLS.includes(b.kind) ? Math.max(t, b.def.tier) : t, 0);
-  const hasDone = (o, k) => buildings.some(b => b.owner === o && b.done && b.kind === k);
+  const hasDone = (o, k) => buildings.some(b => b.owner === o && b.done && (b.kind === k || b.def.base === k));
+  const fortHp = (def, o) => Math.round(def.hp * (1 + FORT.hp * (PL(o).tech.fort || 0)));
+  const recalcPop = o => { PL(o).popCap = Math.min(POP_MAX, buildings.reduce((n, b) => n + (b.owner === o && b.done ? b.def.pop || 0 : 0), 0)); };
   const fx = [];
   const healGeo = new THREE.RingGeometry(.8, 1.3, 20).rotateX(-Math.PI / 2);
   const EV = []; let onSound = null, VIEW = null;
@@ -118,7 +120,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     u.ring.position.set(u.x, gy + .2, u.z); u.ring.visible = u.sel && !u.hidden && !u.dead && u.mesh.visible;
   }
   const atk = u => u.militia > 0 ? MILITIA : u.atkC || u.def.attack;
-  const armorOf = e => e.type === 'unit' ? (e.militia > 0 ? MILITIA.armor : e.def.armor || 0) + (e.def.siege || e.def.creep ? 0 : PL(e.owner).tech.armor * 2) + (e.heroArmor || 0) + (e.auraArmor || 0) : e.def.armor || 0;
+  const armorOf = e => e.type === 'unit' ? (e.militia > 0 ? MILITIA.armor : e.def.armor || 0) + (e.def.siege || e.def.creep ? 0 : PL(e.owner).tech.armor * 2) + (e.heroArmor || 0) + (e.auraArmor || 0) : (e.def.armor || 0) + (PL(e.owner).tech.fort || 0) * FORT.armor;
   const pas = (u, m) => { if (!u.ab) return 0; for (const id of u.def.abilities) if ((ABILITIES[id].mech || id) === m && u.ab[id]) return u.ab[id]; return 0; };
   const spd = u => (u.def.speed + (u.speedBonus || 0)) * (u.slowT > 0 ? .5 : 1) * (1 + (u.msB || 0)) * (u.invisT > 0 ? 1.4 : 1);
   function heroStats(u) {
@@ -137,7 +139,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   /* ---------- buildings ---------- */
   function addBuilding(kind, x, z, done, owner = 0) {
     const def = BUILDINGS[kind], pl = PL(owner);
-    const b = { id: nextId++, type: 'building', kind, def, owner, x, z, size: def.size, hp: done ? def.hp : def.hp * .1, maxHp: def.hp, progress: done ? 1 : 0, done, queue: [], rally: null, builders: new Set(), sel: false, stageIdx: -1, cd: 0, lastHit: -99, seen: owner === 0 };
+    const b = { id: nextId++, type: 'building', kind, def, owner, x, z, size: def.size, hp: done ? fortHp(def, owner) : def.hp * .1, maxHp: fortHp(def, owner), progress: done ? 1 : 0, done, queue: [], rally: null, builders: new Set(), sel: false, stageIdx: -1, cd: 0, lastHit: -99, seen: owner === 0 };
     setModel(b);
     b.ring = makeRing(def.size / 2 + 1, true, owner); b.ring.position.set(x, heightAt(x, z) + .25, z); scene.add(b.ring);
     grid.stampRect(x, z, def.size, 2);
@@ -150,12 +152,45 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   function setModel(b) {
     const def = b.def, col = PL(b.owner).color;
     if (b.final) { scene.remove(b.final); scene.remove(b.decor); }
-    const mdl = Array.isArray(def.model) ? def.model[Math.floor(Math.random() * def.model.length)] : def.model;
-    b.final = (def.orc || def.demon || def.elf) ? (() => { const w = new THREE.Group(), o = (def.demon ? makeDemonBuilding : def.elf ? makeElfBuilding : makeOrcBuilding)(THREE, b.kind, def.size, PL(b.owner).hex, m => fow.patch(m)); w.add(o); w.userData.height = o.userData.height; return w; })() : model(THREE, `${col}/building_${mdl}_${col}`, def.size * BUILDING_FIT);
-    if (def.corners) for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const t = model(THREE, `${col}/building_tower_A_${col}`, def.size * .3); t.position.set(sx * def.size * .42, 0, sz * def.size * .42); b.final.add(t); }
+    b.final = makeFinal(b.kind, b.owner);
     b.final.position.set(b.x, heightAt(b.x, b.z), b.z); scene.add(b.final); b.final.visible = b.done;
-    const dec = decorate(THREE, { kind: b.kind, size: def.size, height: b.final.userData.height, team: col, patch: m => fow.patch(m) });
+    const dec = decorate(THREE, { kind: def.base || b.kind, size: def.size, height: b.final.userData.height, team: col, patch: m => fow.patch(m) });
     b.decor = dec.group; b.smoke = dec.smoke; b.decor.position.copy(b.final.position); b.decor.visible = b.done; scene.add(b.decor);
+  }
+  /* the finished look of a building (also used for the command-card icons) */
+  function makeFinal(kind, owner) {
+    const def = BUILDINGS[kind], col = PL(owner).color, b = { kind, owner };
+    const mdl = Array.isArray(def.model) ? def.model[Math.floor(Math.random() * def.model.length)] : def.model;
+    b.final = (def.orc || def.demon || def.elf) ? (() => { const w = new THREE.Group(), o = (def.demon ? makeDemonBuilding : def.elf ? makeElfBuilding : makeOrcBuilding)(THREE, def.base || b.kind, def.size, PL(b.owner).hex, m => fow.patch(m)); if (def.up) o.scale.multiplyScalar(1.12); w.add(o); w.userData.height = o.userData.height; return w; })() : model(THREE, `${col}/building_${mdl}_${col}`, def.size * BUILDING_FIT);
+    if (def.corners) for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const t = model(THREE, `${col}/building_tower_A_${col}`, def.size * .3); t.position.set(sx * def.size * .42, 0, sz * def.size * .42); b.final.add(t); }
+    if (kind === 'house2') {   // big house: two houses joined into one homestead
+      b.final = new THREE.Group(); const A = model(THREE, `${col}/building_home_A_${col}`, def.size * .78), B = model(THREE, `${col}/building_home_B_${col}`, def.size * .62);
+      A.position.set(-def.size * .2, 0, -def.size * .08); B.position.set(def.size * .3, 0, def.size * .18); B.rotation.y = -Math.PI / 2; b.final.add(A, B); b.final.userData.height = Math.max(A.userData.height, B.userData.height);
+    }
+    if (def.up) upgradeMarks(b);
+    return b.final;
+  }
+  /* an upgraded house / barracks: team banners on poles at two corners and a stone footing, so Lv2 reads at a glance */
+  function upgradeMarks(b) {
+    const def = BUILDINGS[b.kind], s = def.size, h = (b.final.userData.height || s) , hex = PL(b.owner).hex;
+    const pole = new THREE.MeshStandardMaterial({ color: '#5a4030', roughness: .8 }), cloth = new THREE.MeshStandardMaterial({ color: hex, roughness: .7, side: THREE.DoubleSide }), gold = new THREE.MeshStandardMaterial({ color: '#d8b04a', metalness: .6, roughness: .35 });
+    [pole, cloth, gold].forEach(m => fow.patch(m));
+    const H = Math.max(6, h * .75);
+    for (const sx of [-1, 1]) {
+      const g = new THREE.Group(); g.position.set(sx * s * .46, 0, s * .46);
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(.18, .22, H, 6), pole); p.position.y = H / 2; g.add(p);
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 2.6, 1, 3), cloth); f.position.set(.95, H - 1.5, 0); g.add(f);
+      const k = new THREE.Mesh(new THREE.SphereGeometry(.3, 8, 6), gold); k.position.y = H + .2; g.add(k);
+      b.final.add(g);
+    }
+    const stone = new THREE.MeshStandardMaterial({ color: '#8a8478', roughness: .95 }); fow.patch(stone);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(s * 1.02, .5, s * 1.02), stone); foot.position.y = .1; foot.receiveShadow = true; b.final.add(foot);
+    if (def.orc || def.demon || def.elf) {
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(.9, 0), new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: .9, roughness: .3 }));
+      gem.position.y = h * 1.12 + 1.2; b.final.add(gem);
+      const ringM = new THREE.MeshStandardMaterial({ color: '#d8b04a', metalness: .7, roughness: .3 }); fow.patch(ringM);
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(1.3, .12, 6, 20), ringM); halo.rotation.x = Math.PI / 2; halo.position.y = gem.position.y; b.final.add(halo);
+    }
   }
   function setStage(b, i) {
     if (b.stageIdx === i) return;
@@ -285,7 +320,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     const warn = b.owner === 0;
     if (def.tier && def.tier > tier(b.owner)) { warn && toast(`ต้องยกระดับเป็น Tier ${def.tier} ก่อน`); return false; }
     if (def.req && !hasDone(b.owner, def.req)) { warn && toast('ต้องมี' + BUILDINGS[def.req].name + 'ก่อน'); return false; }
-    if (b.queue.length >= 5) { warn && toast('คิวเต็มแล้ว (สูงสุด 5)'); return false; }
+    const qMax = b.def.queueMax || 5; if (b.queue.length >= qMax) { warn && toast(`คิวเต็มแล้ว (สูงสุด ${qMax})`); return false; }
     if (def.hero) { if (hasHero(b.owner, kind)) { warn && toast('มีฮีโร่ตัวนี้แล้ว'); return false; } if (heroCount(b.owner) >= Math.max(1, tier(b.owner))) { warn && toast(`มีฮีโร่ได้ ${Math.max(1, tier(b.owner))} ตัวใน Tier นี้`); return false; } }
     if (pl.popUsed + (def.pop || 0) > pl.popCap) { warn && toast(pl.popCap >= POP_MAX ? 'ประชากรเต็มเพดานแล้ว' : 'ประชากรเต็ม: สร้างบ้านเพิ่ม'); return false; }
     if (!canAfford(def, b.owner, warn)) return false;
@@ -737,7 +772,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   const hasHero = (o, k) => units.some(u => u.owner === o && u.kind === k && !u.dead) || PL(o).fallen.some(h => h.kind === k) || buildings.some(b => b.owner === o && b.queue.some(q => q.kind === k));
   function revive(b, h) {
     const pl = PL(b.owner), cost = { gold: 110 + h.level * 40, wood: 0 };
-    if (!b.done || !b.def.trains || !b.def.trains.includes(h.kind) || !pl.fallen.includes(h) || b.queue.length >= 5) return false;
+    if (!b.done || !b.def.trains || !b.def.trains.includes(h.kind) || !pl.fallen.includes(h) || b.queue.length >= (b.def.queueMax || 5)) return false;
     if (!canAfford(cost, b.owner, b.owner === 0)) return false;
     pay(cost, b.owner); pl.fallen.splice(pl.fallen.indexOf(h), 1); pl.popUsed += h.def.pop;
     b.queue.push({ kind: h.kind, t: 0, total: 25 + h.level * 4, revive: h, gold: cost.gold, wood: 0 }); return true;
@@ -1036,12 +1071,12 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
         if (n) { const rate = (1 + .6 * (n - 1)) / b.def.time * PL(b.owner).mul; b.progress = Math.min(1, b.progress + rate * dt); b.hp = Math.min(b.maxHp, b.hp + b.maxHp * .9 * rate * dt); setStage(b, Math.min(3, Math.floor(b.progress * 4))); if (b.progress >= 1) finish(b); }
       } else if (b.upgrading) {
         const up = b.upgrading; up.t += dt;
-        if (up.t >= up.time) { const frac = b.hp / b.maxHp; b.upgrading = null; b.kind = up.to; b.def = BUILDINGS[up.to]; b.maxHp = b.def.hp; b.hp = b.maxHp * frac; setModel(b); b.final.visible = b.decor.visible = true; if (b.owner === 0) toast('ยกระดับเสร็จ: ' + b.def.name); }
+        if (up.t >= up.time) { const frac = b.hp / b.maxHp; b.upgrading = null; b.kind = up.to; b.def = BUILDINGS[up.to]; b.maxHp = fortHp(b.def, b.owner); b.hp = b.maxHp * frac; setModel(b); recalcPop(b.owner); b.final.visible = b.decor.visible = true; if (b.owner === 0) toast('ยกระดับเสร็จ: ' + b.def.name); }
       } else if (b.researching) {
         const r = b.researching; r.t += dt;
-        if (r.t >= r.time) { PL(b.owner).tech[r.id] = r.lvl; b.researching = null; if (b.owner === 0) toast(`วิจัยเสร็จ: ${r.name} ระดับ ${r.lvl}`); }
+        if (r.t >= r.time) { PL(b.owner).tech[r.id] = r.lvl; b.researching = null; if (r.id === 'fort') for (const o of buildings) if (o.owner === b.owner) { const f = o.hp / o.maxHp; o.maxHp = fortHp(o.def, o.owner); o.hp = o.maxHp * f; } if (b.owner === 0) toast(`วิจัยเสร็จ: ${r.name} ระดับ ${r.lvl}`); }
       } else if (b.queue.length) {
-        const q = b.queue[0]; q.t += dt * PL(b.owner).mul;
+        const q = b.queue[0]; q.t += dt * PL(b.owner).mul * (b.def.trainMul || 1);
         if (q.t >= q.total) { b.queue.shift(); if (q.revive) reviveHero(b, q.revive); else spawnFrom(b, q.kind); }
       }
       if (b.done && b.def.attack) {   // towers
@@ -1253,7 +1288,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     get time() { return T; }, get ended() { return ended; },
     onHit: fn => hitListeners.push(fn),
     set onTreeFell(f) { onTreeFell = f; }, set onGain(f) { onGain = f; }, set onSound(f) { onSound = f; }, set view(v) { VIEW = v; },
-    snapshot, applySnap, runRemote, get puppet() { return puppet; }, unitModel
+    snapshot, applySnap, runRemote, get puppet() { return puppet; }, unitModel, _iconBuilding: (k, o = 0) => makeFinal(k, o)
   };
   Object.defineProperty(API, 'hall', { get: () => PL(0).hall });
   Object.defineProperty(API, 'scout', { get: () => scout || PL(0).hall });
