@@ -211,7 +211,7 @@ markRing.renderOrder = 7; markRing.visible = false; scene.add(markRing); let mar
 /* order marker: three broad, bent 3D arrows (shaft then a hook down to a wide head) dip down together onto the clicked spot, ripple, fade (Warcraft-style) */
 const bentArrowGeo = (() => {
   // side profile in the x/y plane: the shaft runs forward, then hooks down to the tip at the origin
-  const c = new THREE.CubicBezierCurve3(new THREE.Vector3(-5.6, 3.4, 0), new THREE.Vector3(-2.6, 4.9, 0), new THREE.Vector3(-1.5, 2.1, 0), new THREE.Vector3(0, 0, 0));
+  const c = new THREE.CubicBezierCurve3(new THREE.Vector3(-5.2, 3.6, 0), new THREE.Vector3(-2.2, 5.2, 0), new THREE.Vector3(-.35, 3.0, 0), new THREE.Vector3(0, 0, 0));
   const N = 26, HEAD = .64, th = .42, Z = new THREE.Vector3(0, 0, 1), rings = [];
   const width = (u, head) => head ? 2.9 * (1 - (u - HEAD) / (1 - HEAD)) + .02 : 1.25;
   for (let i = 0; i <= N; i++) { const u = i / N; if (u >= HEAD && (i === 0 || (i - 1) / N < HEAD)) { rings.push([HEAD, false]); rings.push([HEAD, true]); } rings.push([u, u >= HEAD]); }
@@ -232,7 +232,7 @@ function ping(p, col) {
     const legs = []; for (let i = 0; i < 3; i++) { const g = new THREE.Group(), m = new THREE.Mesh(bentArrowGeo, mat), e = new THREE.Mesh(bentArrowGeo, edgeMat); e.scale.setScalar(1.06); g.add(e, m); scene.add(g); legs.push(g); }
     const ring = new THREE.Mesh(arrowRingGeo, new THREE.MeshBasicMaterial({ color: '#8dff6a', transparent: true, depthTest: false, depthWrite: false })); ring.renderOrder = 7; scene.add(ring);
     A = { legs, mat, edgeMat, ring, t: 9 }; arrows.push(A); } }
-  A.x = p.x; A.z = p.z; A.y = Math.max(heightAt(p.x, p.z), 0); A.s = clamp(cam.dist / 90, .8, 3.5); A.t = 0;
+  A.x = p.x; A.z = p.z; A.y = Math.max(heightAt(p.x, p.z), 0); A.s = clamp(cam.dist / 150, .5, 2.2); A.t = 0;
   A.legs.forEach((g, i) => { const ang = [Math.PI * .95, Math.PI * .05, -Math.PI / 2][i], dx = Math.cos(ang), dz = Math.sin(ang); g.userData.d = [dx, dz]; g.rotation.set(0, Math.atan2(dz, -dx), 0); g.scale.setScalar(A.s); g.visible = true; });
 }
 function updateArrows(dt) {
