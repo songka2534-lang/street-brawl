@@ -673,9 +673,20 @@ function autoQuality(rdt) {
   toast('ปรับคุณภาพภาพลงเพื่อให้เกมลื่นขึ้น (ระดับ ' + QL + '/3)');
 }
 window.__ql = () => QL;
+/* keep the game running when the tab is hidden or the window is covered: the browser stops drawing frames then,
+   so a worker timer (not throttled like page timers) steps the simulation in 0.1 s ticks until frames come back */
+let bgLast = performance.now();
+try {
+  const wk = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 100)'], { type: 'text/javascript' })));
+  wk.onmessage = () => {
+    const now = performance.now(); if (now - bgLast < 300) return;   // frames are still running
+    let left = Math.min(2, (now - bgLast) / 1000); bgLast = now;
+    try { while (left > 1e-3) { const d = Math.min(.1, left); left -= d; TT += d; game.update(d); for (const b of bots) b.update(d); if (online && online.tick) online.tick(d); clock.h += d / 20; if (clock.h >= 24) { clock.h -= 24; clock.day++; } } fow.update(game.visionSources()); } catch (e) { console.warn('bg tick', e); }
+  };
+} catch (e) { console.warn('no background worker', e); }
 let PF = null; window.__prof = on => { PF = on ? {} : null; return PF; }; window.__profGet = () => PF;
 function frame(now) {
-  const rawDt = (now - last) / 1000, dt = Math.min(.05, rawDt); last = now; TT += dt; autoQuality(rawDt);
+  const rawDt = (now - last) / 1000, dt = Math.min(.05, rawDt); last = now; TT += dt; autoQuality(rawDt); bgLast = performance.now();
   let px = 0, pz = 0;
   if (keys.has('ArrowLeft')) px--; if (keys.has('ArrowRight')) px++; if (keys.has('ArrowUp')) pz--; if (keys.has('ArrowDown')) pz++;
   if (mouse.in && !touchUI && !drag && !mmDrag && document.hasFocus() && !$('#help').open) { const E = 10; if (mouse.x < E) px--; if (mouse.x > innerWidth - E) px++; if (mouse.y < E) pz--; if (mouse.y > innerHeight - E) pz++; }
