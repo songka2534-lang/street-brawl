@@ -148,7 +148,7 @@ export function renderInfo(el, game, sel, focus) {
       <div class="isub" style="color:#f2c14e">ระดับ ${e.level}${e.level < 10 ? ` · EXP ${Math.floor(e.xp)}/${nx}` : ' (สูงสุด)'}${e.points ? ` · แต้มสกิล ${e.points}` : ''}</div>
       ${e.owner === 0 ? `<div class="inv">${e.items.map((k, i) => k ? `<button class="it" data-item="${i}" title="${esc(ITEMS[k].name)} — ${esc(ITEMS[k].desc)}${ITEMS[k].use ? ' (คลิกเพื่อใช้)' : ''}" style="background:${ITEMS[k].color}">${esc(ITEMS[k].name.slice(0, 2))}</button>` : '<div class="it empty"></div>').join('')}</div>` : ''}`;
   }
-  el.innerHTML = `<div class="por" style="background:${PORTRAIT[e.kind]};border-color:${e.def.hero ? '#f2c14e' : '#9be27a'}"></div>
+  el.innerHTML = `<div class="por" style="background:${PORTRAIT[e.kind]};border-color:${e.def.hero ? '#f2c14e' : '#9be27a'}">${e.type === 'building' ? icoImg('b:' + e.kind) : ''}</div>
     <div class="itx"><h2>${esc(e.def.name)}</h2><div class="hpt">HP ${hp} / ${e.maxHp}</div><div class="hpb"><span style="width:${pct}%"></span></div>${heroBar}
     <ul class="ili">${lines.map(l => `<li>${l}</li>`).join('')}</ul>${extra}</div>`;
 }

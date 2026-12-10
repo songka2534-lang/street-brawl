@@ -102,7 +102,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 @media (max-width:1000px) and (min-height:561px) and (min-width:700px){#cmds{grid-template-columns:repeat(4,60px);grid-template-rows:repeat(3,52px)}}
 
 /* dynamic HUD pieces */
-.por{width:62px;height:72px;border-radius:8px;flex:none;border:2px solid var(--gold);background:#2a2f3a}
+.por{width:62px;height:72px;border-radius:8px;flex:none;border:2px solid var(--gold);background:#2a2f3a;position:relative;overflow:hidden}.por .pi{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;background:radial-gradient(#3a4a30,#1c2418)}
 .itx{display:flex;flex-direction:column;flex-wrap:wrap;align-content:flex-start;column-gap:18px;gap:2px 18px;overflow:hidden;min-width:0;height:100%}
 .itx>*{max-width:260px}
 .itx>.multi{width:470px;max-width:none}.hpb.mp{height:8px}.mp .pi,.qs .pi{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:4px;pointer-events:none}.mp span,.qs span{z-index:1}.cmd:has(.ic):has(.cost) .cl{-webkit-line-clamp:1}
@@ -304,6 +304,6 @@ dialog .close{margin-top:16px;background:var(--gold);color:#1a1408;border:0;bord
   window.addEventListener('error', e => { const el = document.getElementById('ldErr'); if (el && !document.getElementById('load').classList.contains('done')) { el.hidden = false; el.textContent = 'โหลดไม่สำเร็จ ลองรีเฟรชหน้านี้อีกครั้ง (' + (e.message || 'error') + ')'; } });
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="./main.js?v=28"></script>
+<script type="module" src="./main.js?v=30"></script>
 </body>
 </html>

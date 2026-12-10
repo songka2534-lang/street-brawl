@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth, SIZE, HALF, WORLD, WHALF } from './layout.js?v=22';
 import { createFow } from './fow.js?v=22';
-import { buildWorld } from './world.js?v=23';
+import { buildWorld } from './world.js?v=24';
 import { createGrid } from './grid.js?v=22';
 import { loadAssets, ghost as makeGhost } from './assets.js?v=22';
 import { loadPeople } from './people.js?v=22';
@@ -18,9 +18,9 @@ import { makeOrcBuilding } from './orcbuild.js?v=22';
 import { makeDemonBuilding } from './demonbuild.js?v=22';
 import { makeElfBuilding } from './elfbuild.js?v=22';
 import { loadCreatures } from './creatures.js?v=22';
-import { commands, renderCommands, renderInfo, setIconSource } from './hud.js?v=23';
+import { commands, renderCommands, renderInfo, setIconSource } from './hud.js?v=24';
 import { createIcons } from './icons.js?v=22';
-import { createAtmos, PHASE_NAME, SEASONS, SEASON_KEYS } from './atmos.js?v=23';
+import { createAtmos, PHASE_NAME, SEASONS, SEASON_KEYS } from './atmos.js?v=24';
 import { createBot } from './bot.js?v=22';
 import { makePortrait } from './portrait.js?v=22';
 
@@ -367,7 +367,7 @@ const ACT = {
   home() { cam.x = game.hall.x; cam.z = game.hall.z + 14; cam.want = 120; placeCamera(); },
   fog() { fow.setOn(!fow.on); syncToggles(); toast(fow.on ? 'เปิดหมอกบังวิสัยทัศน์' : 'ปิดหมอก: เห็นทั้งแผนที่'); },
   labels() { $('#labels').classList.toggle('off'); syncToggles(); },
-  time() { if (clock.h >= 6 && clock.h < 18.5) { clock.h = 18.6; toast('ข้ามไปช่วงค่ำ'); } else { if (clock.h >= 18.5) clock.day++; clock.h = 5.9; toast('ข้ามไปเช้าวันใหม่'); } },
+  time() { const day = clock.h >= 6 && clock.h < 18.5; const tgt = day ? 18.6 : 5.9; clock.skip = (tgt - clock.h + 24) % 24; toast(day ? 'ข้ามไปช่วงค่ำ' : 'ข้ามไปเช้าวันใหม่'); },
   overview() { cam.x = 0; cam.z = 70; cam.want = cam.want > 400 ? 120 : 540; },
   help() { $('#help').showModal(); },
   idle() { const list = game.idleWorkers(); if (!list.length) { toast('ไม่มีคนงานว่าง'); return; } ACT.idleI = ((ACT.idleI || 0) + 1) % list.length; setSel([list[ACT.idleI]]); centerOn(sel); },
@@ -600,11 +600,12 @@ const atmos = createAtmos(THREE, { scene, renderer, world, fow, game, mobile, HA
 atmos.onGroundRepaint = () => paintMinimapBg();
 window.__atmos = { atmos, clock };   // test hook
 const seasonMode = choiceSeason, seasonStart = Math.floor(Math.random() * 4);
-atmos.setSeason(seasonMode === 'auto' ? SEASON_KEYS[seasonStart] : seasonMode);
+atmos.setSeason(seasonMode === 'auto' ? SEASON_KEYS[seasonStart] : seasonMode, true);
 const C1 = new THREE.Color(), SUN = new THREE.Vector3();
 const COL = { daySky: new THREE.Color('#9fc8e8'), nightSky: new THREE.Color('#0c1528'), sunDay: new THREE.Color('#fff1d6'), sunWarm: new THREE.Color('#ffb070'), moon: new THREE.Color('#8fa8ff'), hemiDay: new THREE.Color('#bfe3ff'), hemiNight: new THREE.Color('#2a3c6e'), gDay: new THREE.Color('#5b6b3a'), gNight: new THREE.Color('#141824') };
 function updateLight(dt) {
-  clock.h += dt / 20; if (clock.h >= 24) { clock.h -= 24; clock.day++; }
+  let adv = dt / 20; if (clock.skip > 0) { const f = Math.min(clock.skip, Math.max(dt * 4, clock.skip * dt * 1.2)); adv += f; clock.skip -= f; }
+  clock.h += adv; if (clock.h >= 24) { clock.h -= 24; clock.day++; }
   if (seasonMode === 'auto') { const k = SEASON_KEYS[(seasonStart + Math.floor((clock.day - 1) / 2)) % 4]; if (k !== atmos.season) { atmos.setSeason(k); toast('เข้าสู่ฤดู' + SEASONS[k].name); } }
   const h = clock.h, day = smooth(5.5, 7, h) * (1 - smooth(17.5, 19, h));
   const t = clamp((h - 6) / 12, 0, 1), el = Math.sin(Math.PI * t);

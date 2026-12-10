@@ -120,11 +120,11 @@ export function createAtmos(THREE, { scene, renderer, world, fow, game, mobile, 
 
   /* ---------- seasons ---------- */
   const hash = (x, z) => { let h = Math.imul((x * 73856093) | 0, 1) ^ Math.imul((z * 19349663) | 0, 1); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-  function treeColor(t, S) {
-    C1.setHex(t.leaf); if (!S.leaves) return C1;
+  function treeColor(t, k) {
+    const S = SEASONS[k]; C1.setHex(t.leaf); if (!S.leaves) return C1;
     const r = hash(Math.round(t.x * 10), Math.round(t.z * 10));
-    if (season === 'spring' && t.race !== 'demon') { if (r < S.blossom) return C1.set(S.leaves[4 + (r * 20 | 0) % 2]); return C1.lerp(C2.set(S.leaves[(r * 37 | 0) % 4]), .45); }
-    if (t.race === 'demon' || t.race === 'elf') return C1.lerp(C2.set(S.leaves[(r * 37 | 0) % S.leaves.length]), season === 'winter' ? .6 : .25);
+    if (k === 'spring' && t.race !== 'demon') { if (r < S.blossom) return C1.set(S.leaves[4 + (r * 20 | 0) % 2]); return C1.lerp(C2.set(S.leaves[(r * 37 | 0) % 4]), .45); }
+    if (t.race === 'demon' || t.race === 'elf') return C1.lerp(C2.set(S.leaves[(r * 37 | 0) % S.leaves.length]), k === 'winter' ? .6 : .25);
     return C1.set(S.leaves[(r * 37 | 0) % S.leaves.length]).offsetHSL(0, 0, (r - .5) * .06);
   }
   function groundFn(k) {
@@ -140,13 +140,38 @@ export function createAtmos(THREE, { scene, renderer, world, fow, game, mobile, 
     };
   }
   let onGround = null;
-  function setSeason(k) {
-    if (!SEASONS[k]) return; season = k; const S = SEASONS[k];
-    world.recolorTrees(t => treeColor(t, S));
-    world.repaintGround(groundFn(k)); onGround && onGround();
-    wCfg = S.weather; weather.visible = !!wCfg;
+  /* seasons change slowly: trees and ground cross-fade over SEASON_FADE seconds, weather fades out then in */
+  const SEASON_FADE = 40, GROUND_STEPS = 24;
+  let tr = null, fromS = null, wFade = 1;
+  const CA = new THREE.Color();
+  function applyWeather(k) {
+    const S = SEASONS[k]; wCfg = S.weather; weather.visible = !!wCfg;
     if (wCfg) { wCount = Math.round(wCfg.n * (mobile ? .4 : 1)); wg.setDrawRange(0, wCount); wMat.map = flake[wCfg.shape]; wMat.color.set(wCfg.col); wMat.size = wCfg.size; wMat.needsUpdate = true; seedWeather(lastCam.x, lastCam.z); }
-    world.waterMat.uniforms.uIce && (world.waterMat.uniforms.uIce.value = k === 'winter' ? 1 : 0);
+  }
+  function setSeason(k, instant) {
+    if (!SEASONS[k] || (k === season && !tr && !instant)) return;
+    if (instant || !season) {
+      tr = null; fromS = null; season = k; wFade = 1;
+      world.recolorTrees(t => treeColor(t, k));
+      world.repaintGround(groundFn(k)); onGround && onGround();
+      applyWeather(k); return;
+    }
+    const from = tr ? tr.to : season;
+    tr = { from, to: k, p: 0, treeT: 0, step: -1, weatherSwapped: false,
+      A: world.groundLayer(groundFn(from)), B: world.groundLayer(groundFn(k)), cols: new Map() };
+    for (const t of world.trees) { const a = treeColor(t, from).getHex(), b = treeColor(t, k).getHex(); tr.cols.set(t, [a, b]); }
+    fromS = SEASONS[from]; season = k;
+  }
+  function stepSeason(dt) {
+    if (!tr) return;
+    tr.p = Math.min(1, tr.p + dt / SEASON_FADE); const p = tr.p, s = p * p * (3 - 2 * p);
+    tr.treeT -= dt;
+    if (tr.treeT <= 0 || p >= 1) { tr.treeT = .25; world.recolorTrees(t => { const c = tr.cols.get(t); if (!c) return C1.setHex(t.leaf); return C1.setHex(c[0]).lerp(CA.setHex(c[1]), s); }); }
+    const step = p >= 1 ? GROUND_STEPS : Math.floor(s * GROUND_STEPS);
+    if (step !== tr.step) { tr.step = step; world.blendGround(tr.A, tr.B, step / GROUND_STEPS); onGround && onGround(); }
+    // weather: old fades out over the first half, new fades in over the second
+    if (p < .5) wFade = 1 - p * 2; else { if (!tr.weatherSwapped) { tr.weatherSwapped = true; applyWeather(tr.to); } wFade = p * 2 - 1; }
+    if (p >= 1) { tr = null; fromS = null; wFade = 1; }
   }
   const lastCam = { x: 0, z: 0 };
 
@@ -162,17 +187,19 @@ export function createAtmos(THREE, { scene, renderer, world, fow, game, mobile, 
   const tint = (col, tt, night) => { if (tt) col.lerp(C3.set(tt[0]), tt[1] * (night ? .35 : 1)); return col; };
 
   return {
-    get season() { return season; }, setSeason, set onGroundRepaint(f) { onGround = f; },
+    get season() { return season; }, get fade() { return tr ? tr.p : 1; }, setSeason, set onGroundRepaint(f) { onGround = f; },
     /* h = game hour 0..24, sunDir = normalised direction to the sun/moon, light handles from main */
     update(dt, t, h, { sun, hemi, fog, camera, camTarget, camDist }) {
-      const L = blend(h), S = SEASONS[season], night = L.stars > .5;
-      skyMat.uniforms.top.value.copy(tint(C1.copy(L.top), S.tint.top, night));
-      skyMat.uniforms.hor.value.copy(tint(C1.copy(L.hor), S.tint.hor, night));
-      skyMat.uniforms.bot.value.copy(tint(C1.copy(L.bot), S.tint.hor, night));
+      stepSeason(dt);
+      const L = blend(h), S = SEASONS[season], night = L.stars > .5, F = fromS, fp = tr ? (tr.p * tr.p * (3 - 2 * tr.p)) : 1;
+      const tt = (base, key) => { tint(C1.copy(base), S.tint[key], night); if (F) C1.lerp(tint(C2.copy(base), F.tint[key], night), 1 - fp); return C1; };
+      skyMat.uniforms.top.value.copy(tt(L.top, 'top'));
+      skyMat.uniforms.hor.value.copy(tt(L.hor, 'hor'));
+      skyMat.uniforms.bot.value.copy(tt(L.bot, 'hor'));
       skyMat.uniforms.sunDir.value.copy(sun.position).sub(sun.target.position).normalize(); skyMat.uniforms.sunCol.value.copy(L.sun); skyMat.uniforms.sunK.value = 1 - L.stars * .6;
       sky.position.copy(camera.position); stars.position.copy(camera.position); starMat.opacity = L.stars * .9;
       sun.color.copy(L.sun); sun.intensity = L.sunI;
-      hemi.color.copy(L.hs); hemi.groundColor.copy(tint(C1.copy(L.hg), S.tint.hg, night)); hemi.intensity = L.hi;
+      hemi.color.copy(L.hs); hemi.groundColor.copy(tt(L.hg, 'hg')); hemi.intensity = L.hi;
       fog.color.copy(skyMat.uniforms.hor.value).lerp(C2.copy(skyMat.uniforms.bot.value), .3);
       renderer.toneMappingExposure = L.exp; world.waterMat.uniforms.uLight.value = L.water;
       // mist takes the colour of the sky near the horizon, a little brighter
@@ -191,7 +218,7 @@ export function createAtmos(THREE, { scene, renderer, world, fow, game, mobile, 
           if (wp[k] < camTarget.x - half) wp[k] += wBox; else if (wp[k] > camTarget.x + half) wp[k] -= wBox;
           if (wp[k + 2] < camTarget.z - half) wp[k + 2] += wBox; else if (wp[k + 2] > camTarget.z + half) wp[k + 2] -= wBox;
         }
-        wg.attributes.position.needsUpdate = true; wMat.opacity = night ? .6 : .9;
+        wg.attributes.position.needsUpdate = true; wMat.opacity = (night ? .6 : .9) * wFade;
       }
       lastCam.x = camTarget.x; lastCam.z = camTarget.z;
       syncGlows(L.glow);
