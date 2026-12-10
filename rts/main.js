@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth, SIZE, HALF, WORLD, WHALF } from './layout.js?v=22';
 import { createFow } from './fow.js?v=22';
-import { buildWorld } from './world.js?v=22';
+import { buildWorld } from './world.js?v=23';
 import { createGrid } from './grid.js?v=22';
 import { loadAssets, ghost as makeGhost } from './assets.js?v=22';
 import { loadPeople } from './people.js?v=22';

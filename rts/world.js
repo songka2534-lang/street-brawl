@@ -56,7 +56,7 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
         r *= v; g *= v; b *= v;
         if (wOrc > .2) { const dry = smooth(.45, .7, fbm(x * .03 + 5, z * .03, 2)) * wOrc; r = lerp(r, 176, dry * .6); g = lerp(g, 156, dry * .6); b = lerp(b, 92, dry * .6); }
         if (wDemon > .2) { const c = Math.abs(fbm(x * .07 + 3, z * .07 + 9, 2) - .5); if (c < .014 * wDemon) { r = 196; g = 74; b = 34; } }
-        if (n2 > .955) { if (wElf > .3) { r = 214; g = 168; b = 236; } else if (wHum > .3) { r = 236; g = 214; b = 96; } }
+        // (tiny yellow/purple flower specks removed at the user's request, Dec 2026)
         // forest floor
         const fd = fdAt(x, z);
         if (fd > .2) { const t = smooth(.2, .85, fd) * .18; r *= 1 - t * .58; g *= 1 - t * .42; b *= 1 - t * .6; }   // faint; the real shade is painted under each tree below
