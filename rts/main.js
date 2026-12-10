@@ -20,7 +20,7 @@ import { makeElfBuilding } from './elfbuild.js?v=22';
 import { loadCreatures } from './creatures.js?v=22';
 import { commands, renderCommands, renderInfo, setIconSource } from './hud.js?v=29';
 import { createIcons } from './icons.js?v=28';
-import { createAtmos, PHASE_NAME, SEASONS, SEASON_KEYS } from './atmos.js?v=25';
+import { createAtmos, PHASE_NAME, SEASONS, SEASON_KEYS } from './atmos.js?v=26';
 import { createBot } from './bot.js?v=26';
 import { makePortrait } from './portrait.js?v=23';
 
@@ -640,14 +640,14 @@ const clock = { h: 8, day: 1 };
 const atmos = createAtmos(THREE, { scene, renderer, world, fow, game, mobile, HALF });
 atmos.onGroundRepaint = () => paintMinimapBg();
 window.__atmos = { atmos, clock }; window.__world = world;   // test hooks
-const seasonMode = choiceSeason, seasonStart = Math.floor(Math.random() * 4);
+const seasonMode = SEASON_KEYS.includes(choiceSeason) ? choiceSeason : 'auto', seasonStart = Math.floor(Math.random() * SEASON_KEYS.length);
 atmos.setSeason(seasonMode === 'auto' ? SEASON_KEYS[seasonStart] : seasonMode, true);
 const C1 = new THREE.Color(), SUN = new THREE.Vector3();
 const COL = { daySky: new THREE.Color('#9fc8e8'), nightSky: new THREE.Color('#0c1528'), sunDay: new THREE.Color('#fff1d6'), sunWarm: new THREE.Color('#ffb070'), moon: new THREE.Color('#8fa8ff'), hemiDay: new THREE.Color('#bfe3ff'), hemiNight: new THREE.Color('#2a3c6e'), gDay: new THREE.Color('#5b6b3a'), gNight: new THREE.Color('#141824') };
 function updateLight(dt) {
   let adv = dt / 20; if (clock.skip > 0) { const f = Math.min(clock.skip, Math.max(dt * 4, clock.skip * dt * 1.2)); adv += f; clock.skip -= f; }
   clock.h += adv; if (clock.h >= 24) { clock.h -= 24; clock.day++; }
-  if (seasonMode === 'auto') { const k = SEASON_KEYS[(seasonStart + Math.floor((clock.day - 1) / 2)) % 4]; if (k !== atmos.season) { atmos.setSeason(k); toast('เข้าสู่ฤดู' + SEASONS[k].name); } }
+  if (seasonMode === 'auto') { const k = SEASON_KEYS[(seasonStart + Math.floor((clock.day - 1) / 2)) % SEASON_KEYS.length]; if (k !== atmos.season) { atmos.setSeason(k); toast('เข้าสู่ฤดู' + SEASONS[k].name); } }
   const h = clock.h, day = smooth(5.5, 7, h) * (1 - smooth(17.5, 19, h));
   const t = clamp((h - 6) / 12, 0, 1), el = Math.sin(Math.PI * t);
   if (day > .02) SUN.set(-Math.cos(Math.PI * t) * .9, Math.max(.22, el), .5).normalize(); else SUN.set(.4, .85, .35).normalize();

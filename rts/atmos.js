@@ -23,7 +23,7 @@ export const SEASONS = {
   winter: { name: 'หนาว', leaves: ['#e8f0f5', '#d8e4ec', '#cbd9e3', '#a9c7d4', '#bcd6e1', '#7f9fae'], tint: { top: ['#7fa9d6', .25], hor: ['#e8f0f6', .4], hg: ['#d6e2ea', .55] },
     weather: { col: '#ffffff', n: 1400, speed: 7, drift: 1.2, size: 1.4, shape: 'snow' } }
 };
-export const SEASON_KEYS = ['spring', 'summer', 'autumn', 'winter'];
+export const SEASON_KEYS = ['spring', 'summer', 'winter'];   // autumn removed at the user's request (Dec 2026); its data stays unused
 
 export function createAtmos(THREE, { scene, renderer, world, fow, game, mobile, HALF }) {
   const C1 = new THREE.Color(), C2 = new THREE.Color(), C3 = new THREE.Color();

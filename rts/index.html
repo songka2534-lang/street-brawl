@@ -244,7 +244,7 @@ dialog .close{margin-top:16px;background:var(--gold);color:#1a1408;border:0;bord
   <p>4 เผ่า: มนุษย์ ออร์ค ปีศาจ เอลฟ์ · คุณคือฝ่ายน้ำเงิน (มุมซ้ายบน) · บอทคือฝ่ายแดง (มุมขวาล่าง) · ทำลายอาคารศัตรูให้หมดเพื่อชนะ</p>
   <div class="mrow pick" data-group="race"><span>เผ่าของคุณ</span><button class="mtog" data-v="human" aria-pressed="true">มนุษย์</button><button class="mtog" data-v="orc" aria-pressed="false">ออร์ค</button><button class="mtog" data-v="demon" aria-pressed="false">ปีศาจ</button><button class="mtog" data-v="elf" aria-pressed="false">เอลฟ์</button></div>
   <div class="mrow pick" data-group="brace"><span>เผ่าบอท</span><button class="mtog" data-v="random" aria-pressed="true">สุ่ม</button><button class="mtog" data-v="human" aria-pressed="false">มนุษย์</button><button class="mtog" data-v="orc" aria-pressed="false">ออร์ค</button><button class="mtog" data-v="demon" aria-pressed="false">ปีศาจ</button><button class="mtog" data-v="elf" aria-pressed="false">เอลฟ์</button></div>
-  <div class="mrow pick" data-group="season"><span>ฤดู</span><button class="mtog" data-v="auto" aria-pressed="true">เปลี่ยนเองทุก 2 วัน</button><button class="mtog" data-v="spring" aria-pressed="false">ใบไม้ผลิ</button><button class="mtog" data-v="summer" aria-pressed="false">ร้อน</button><button class="mtog" data-v="autumn" aria-pressed="false">ใบไม้ร่วง</button><button class="mtog" data-v="winter" aria-pressed="false">หนาว</button></div>
+  <div class="mrow pick" data-group="season"><span>ฤดู</span><button class="mtog" data-v="auto" aria-pressed="true">เปลี่ยนเองทุก 2 วัน</button><button class="mtog" data-v="spring" aria-pressed="false">ใบไม้ผลิ</button><button class="mtog" data-v="summer" aria-pressed="false">ร้อน</button><button class="mtog" data-v="winter" aria-pressed="false">หนาว</button></div>
   <div class="mrow">
     <button class="mbtn" data-diff="easy">ง่าย<small>บอทช้า บุกน้อย</small></button>
     <button class="mbtn go" data-diff="normal">ปกติ<small>แนะนำ</small></button>
@@ -307,6 +307,6 @@ dialog .close{margin-top:16px;background:var(--gold);color:#1a1408;border:0;bord
   window.addEventListener('error', e => { const el = document.getElementById('ldErr'); if (el && !document.getElementById('load').classList.contains('done')) { el.hidden = false; el.textContent = 'โหลดไม่สำเร็จ ลองรีเฟรชหน้านี้อีกครั้ง (' + (e.message || 'error') + ')'; } });
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="./main.js?v=44"></script>
+<script type="module" src="./main.js?v=45"></script>
 </body>
 </html>
