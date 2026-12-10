@@ -171,7 +171,7 @@ export function createAtmos(THREE, { scene, renderer, world, fow, game, mobile, 
     if (step !== tr.step) { tr.step = step; world.blendGround(tr.A, tr.B, step / GROUND_STEPS); onGround && onGround(); }
     // weather: old fades out over the first half, new fades in over the second
     if (p < .5) wFade = 1 - p * 2; else { if (!tr.weatherSwapped) { tr.weatherSwapped = true; applyWeather(tr.to); } wFade = p * 2 - 1; }
-    if (p >= 1) { tr = null; fromS = null; wFade = 1; }
+    if (p >= 1) { world.repaintGround(groundFn(tr.to)); onGround && onGround(); tr = null; fromS = null; wFade = 1; }
   }
   const lastCam = { x: 0, z: 0 };
 

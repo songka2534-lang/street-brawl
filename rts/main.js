@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth, SIZE, HALF, WORLD, WHALF } from './layout.js?v=22';
 import { createFow } from './fow.js?v=22';
-import { buildWorld } from './world.js?v=24';
+import { buildWorld } from './world.js?v=25';
 import { createGrid } from './grid.js?v=22';
 import { loadAssets, ghost as makeGhost } from './assets.js?v=22';
 import { loadPeople } from './people.js?v=22';
@@ -20,7 +20,7 @@ import { makeElfBuilding } from './elfbuild.js?v=22';
 import { loadCreatures } from './creatures.js?v=22';
 import { commands, renderCommands, renderInfo, setIconSource } from './hud.js?v=25';
 import { createIcons } from './icons.js?v=25';
-import { createAtmos, PHASE_NAME, SEASONS, SEASON_KEYS } from './atmos.js?v=24';
+import { createAtmos, PHASE_NAME, SEASONS, SEASON_KEYS } from './atmos.js?v=25';
 import { createBot } from './bot.js?v=25';
 import { makePortrait } from './portrait.js?v=22';
 
@@ -476,7 +476,7 @@ function drawMinimap() {
   if (idleLong.length && (performance.now() % 800) < 520) { const r = Math.max(2.5, W / 55); c.lineWidth = Math.max(1.2, W / 160); for (const u of idleLong) { c.fillStyle = '#ffb020'; c.strokeStyle = '#fff'; c.beginPath(); c.arc(m(u.x) * W, m(u.z) * H, r, 0, 7); c.fill(); c.stroke(); } }
   if (lastAlertPos && performance.now() - lastAlertPos.t < 4000) { const k = ((performance.now() - lastAlertPos.t) % 1000) / 1000; c.strokeStyle = `rgba(255,90,74,${1 - k})`; c.lineWidth = 2; c.beginPath(); c.arc(m(lastAlertPos.x) * W, m(lastAlertPos.z) * H, 4 + k * W / 10, 0, 7); c.stroke(); }
   c.strokeStyle = '#fff'; c.lineWidth = Math.max(1.5, W / 120); c.beginPath();
-  corners.forEach(([u, v], i) => { const g = groundAt(u * innerWidth, v * (innerHeight - (innerWidth > 1000 && innerHeight > 560 ? 150 : 0)), CV); if (!g) return; const x = m(clamp(g.x, -HALF, HALF)) * W, y = m(clamp(g.z, -HALF, HALF)) * H; i ? c.lineTo(x, y) : c.moveTo(x, y); });
+  corners.forEach(([u, v], i) => { const g = groundAt(u * innerWidth, v * (innerHeight - (innerWidth > 1000 && innerHeight > 560 ? 112 : 0)), CV); if (!g) return; const x = m(clamp(g.x, -HALF, HALF)) * W, y = m(clamp(g.z, -HALF, HALF)) * H; i ? c.lineTo(x, y) : c.moveTo(x, y); });
   c.closePath(); c.stroke();
 }
 function mmWorld(e) { const r = mm.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * SIZE - HALF, z: ((e.clientY - r.top) / r.height) * SIZE - HALF }; }
@@ -639,7 +639,7 @@ function updateHUD() {
 const clock = { h: 8, day: 1 };
 const atmos = createAtmos(THREE, { scene, renderer, world, fow, game, mobile, HALF });
 atmos.onGroundRepaint = () => paintMinimapBg();
-window.__atmos = { atmos, clock };   // test hook
+window.__atmos = { atmos, clock }; window.__world = world;   // test hooks
 const seasonMode = choiceSeason, seasonStart = Math.floor(Math.random() * 4);
 atmos.setSeason(seasonMode === 'auto' ? SEASON_KEYS[seasonStart] : seasonMode, true);
 const C1 = new THREE.Color(), SUN = new THREE.Vector3();

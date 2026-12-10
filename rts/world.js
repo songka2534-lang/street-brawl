@@ -163,26 +163,42 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
     });
     for (const im of [ck.trunk, ck.cone, ck.round]) { if (!im.count) continue; im.computeBoundingSphere(); im.castShadow = true; im.receiveShadow = !mobile; scene.add(im); }
   }
+  let preShade = null, shadeSprite = null, curGroundFn = null;
   /* soft canopy shade painted onto the ground under every tree (overlapping splats = deep, natural forest floor with soft ragged edges) */
   {
     const pxu = TEX / WORLD, R = Math.max(7, Math.round(4.4 * pxu)), sp = document.createElement('canvas'); sp.width = sp.height = R * 2;
     const sx = sp.getContext('2d'), gr = sx.createRadialGradient(R, R, 0, R, R, R);
     gr.addColorStop(0, 'rgba(30,44,18,0.62)'); gr.addColorStop(.5, 'rgba(30,44,18,0.36)'); gr.addColorStop(1, 'rgba(38,52,24,0)');
     sx.fillStyle = gr; sx.fillRect(0, 0, R * 2, R * 2);
+    preShade = gx.getImageData(0, 0, TEX, TEX); shadeSprite = sp;
     gx.save(); gx.globalCompositeOperation = 'multiply';
     for (const t of trees) {
       const k = t.s * (1.1 + rand() * .5), w = R * 2 * k, cx = (t.x + WHALF) * pxu + 1.2 * pxu, cz = (t.z + WHALF) * pxu + .8 * pxu;   // nudged away from the sun
-      gx.globalAlpha = .75 + rand() * .25; gx.drawImage(sp, cx - w / 2, cz - w / 2, w, w);
+      t.sh = [cx - w / 2, cz - w / 2, w, .75 + rand() * .25]; gx.globalAlpha = t.sh[3]; gx.drawImage(sp, t.sh[0], t.sh[1], w, w);
     }
     gx.restore(); gtex.needsUpdate = true;
   }
   const groundBase = gx.getImageData(0, 0, TEX, TEX);   // the summer ground, kept for seasonal repaints
-  /* a felled tree: foliage gone, trunk cut down to a stump */
+  /* a felled tree disappears completely (no stump) and its shade is lifted off the ground */
   const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+  function clearShade(t) {
+    if (!t.sh || !preShade) return;
+    const [sx0, sz0, w] = t.sh, x0 = Math.max(0, Math.floor(sx0) - 1), z0 = Math.max(0, Math.floor(sz0) - 1), x1 = Math.min(TEX, Math.ceil(sx0 + w) + 1), z1 = Math.min(TEX, Math.ceil(sz0 + w) + 1), W = x1 - x0, H = z1 - z0;
+    if (W <= 0 || H <= 0) return;
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const cx = c.getContext('2d'), reg = cx.createImageData(W, H);
+    for (let j = 0; j < H; j++) reg.data.set(preShade.data.subarray(((z0 + j) * TEX + x0) * 4, ((z0 + j) * TEX + x1) * 4), j * W * 4);
+    cx.putImageData(reg, 0, 0); cx.globalCompositeOperation = 'multiply';
+    for (const o of trees) { if (o === t || o.wood <= 0 || !o.sh) continue; const [ox, oz, ow, oa] = o.sh; if (ox > x1 || oz > z1 || ox + ow < x0 || oz + ow < z0) continue; cx.globalAlpha = oa; cx.drawImage(shadeSprite, ox - x0, oz - z0, ow, ow); }
+    const out = cx.getImageData(0, 0, W, H);
+    for (let j = 0; j < H; j++) groundBase.data.set(out.data.subarray(j * W * 4, (j + 1) * W * 4), ((z0 + j) * TEX + x0) * 4);
+    if (curGroundFn) curGroundFn(out.data, W);
+    gx.putImageData(out, x0, z0); gtex.needsUpdate = true;
+  }
   function fellTree(t) {
     const ck = chunks[t.ch], f = t.round ? ck.round : ck.cone;
     f.setMatrixAt(t.fi, ZERO); f.instanceMatrix.needsUpdate = true;
-    M4.compose(V.set(t.x, t.y, t.z), Qt.setFromAxisAngle(Y, t.ry), S.set(t.s * 1.3, t.s * .22, t.s * 1.3)); ck.trunk.setMatrixAt(t.ti, M4); ck.trunk.instanceMatrix.needsUpdate = true;
+    ck.trunk.setMatrixAt(t.ti, ZERO); ck.trunk.instanceMatrix.needsUpdate = true;
+    t.wood = 0; clearShade(t);
   }
   await tick();
 
@@ -341,7 +357,7 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
     /* repaint the ground from the kept summer pixels: fn(data) edits a copy in place */
     groundLayer(fn) { const c = document.createElement('canvas'); c.width = groundBase.width; c.height = groundBase.height; const img = new ImageData(new Uint8ClampedArray(groundBase.data), groundBase.width, groundBase.height); fn(img.data, img.width); c.getContext('2d').putImageData(img, 0, 0); return c; },
     blendGround(a, b, p) { gx.save(); gx.globalCompositeOperation = 'copy'; gx.globalAlpha = 1; gx.drawImage(a, 0, 0); gx.globalCompositeOperation = 'source-over'; if (p > 0) { gx.globalAlpha = p; gx.drawImage(b, 0, 0); } gx.restore(); gtex.needsUpdate = true; },
-    repaintGround(fn) { const img = new ImageData(new Uint8ClampedArray(groundBase.data), groundBase.width, groundBase.height); fn(img.data, img.width); gx.putImageData(img, 0, 0); gtex.needsUpdate = true; },
+    repaintGround(fn) { curGroundFn = fn; const img = new ImageData(new Uint8ClampedArray(groundBase.data), groundBase.width, groundBase.height); fn(img.data, img.width); gx.putImageData(img, 0, 0); gtex.needsUpdate = true; },
     tick(t) { waterMat.uniforms.uTime.value = t; for (const f of anim) f(t); }
   };
 }
