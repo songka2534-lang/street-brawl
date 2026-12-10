@@ -35,7 +35,8 @@ export function createAudio({ base = '../moba/snd/', music = '../moba/mus/lobby.
     done: () => { tone(660, 660, .25, 'triangle', .12); tone(990, 990, .35, 'triangle', .1, .12); },
     level: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, f, .3, 'triangle', .11, i * .08)),
     alert: () => { tone(220, 200, .5, 'sawtooth', .07); tone(330, 300, .5, 'sawtooth', .05, .25); },
-    error: () => tone(200, 150, .15, 'square', .05)
+    error: () => tone(200, 150, .15, 'square', .05),
+    idle: () => { tone(587, 587, .16, 'triangle', .09); tone(440, 440, .22, 'triangle', .08, .14); }
   };
   /* kind, world position (optional), camera {x,z,dist} */
   function play(kind, x, z, cam) {

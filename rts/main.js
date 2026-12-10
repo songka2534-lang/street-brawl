@@ -10,7 +10,7 @@ import { loadPeople } from './people.js?v=22';
 import { loadKay } from './kayhero.js?v=22';
 import { createSfx } from '../moba/sfx.js?v=1210d';
 import { createGame } from './game.js?v=22';
-import { createAudio } from './audio.js?v=22';
+import { createAudio } from './audio.js?v=24';
 const audio = createAudio();
 addEventListener('pointerdown', () => audio.unlock(), { capture: true }); addEventListener('keydown', () => audio.unlock(), { capture: true });
 import { BUILDINGS, ABILITIES, UNITS } from './data.js?v=22';
@@ -437,6 +437,7 @@ function drawMinimap() {
   fow.drawMinimap(c, W, H);
   for (const b of game.buildings) { if (b.owner !== 0 && !b.seen) continue; c.fillStyle = game.players[b.owner].hex; const s = Math.max(3, b.size / SIZE * W * 1.4); c.fillRect(m(b.x) * W - s / 2, m(b.z) * H - s / 2, s, s); }
   for (const u of game.units) { if (u.hidden || u.dead || (u.owner !== 0 && !u.mesh.visible)) continue; c.fillStyle = u.owner === 0 ? '#9be27a' : '#ff5a4a'; const s = Math.max(2, W / 110) * (u.sel ? 1.6 : 1); c.fillRect(m(u.x) * W - s / 2, m(u.z) * H - s / 2, s, s); }
+  if (idleLong.length && (performance.now() % 800) < 520) { const r = Math.max(2.5, W / 55); c.lineWidth = Math.max(1.2, W / 160); for (const u of idleLong) { c.fillStyle = '#ffb020'; c.strokeStyle = '#fff'; c.beginPath(); c.arc(m(u.x) * W, m(u.z) * H, r, 0, 7); c.fill(); c.stroke(); } }
   if (lastAlertPos && performance.now() - lastAlertPos.t < 4000) { const k = ((performance.now() - lastAlertPos.t) % 1000) / 1000; c.strokeStyle = `rgba(255,90,74,${1 - k})`; c.lineWidth = 2; c.beginPath(); c.arc(m(lastAlertPos.x) * W, m(lastAlertPos.z) * H, 4 + k * W / 10, 0, 7); c.stroke(); }
   c.strokeStyle = '#fff'; c.lineWidth = Math.max(1.5, W / 120); c.beginPath();
   corners.forEach(([u, v], i) => { const g = groundAt(u * innerWidth, v * (innerHeight - (innerWidth > 1000 && innerHeight > 560 ? 118 : 0)), CV); if (!g) return; const x = m(clamp(g.x, -HALF, HALF)) * W, y = m(clamp(g.z, -HALF, HALF)) * H; i ? c.lineTo(x, y) : c.moveTo(x, y); });
@@ -509,6 +510,27 @@ function updatePops(dt) {
   }
 }
 
+/* ---------- idle-worker warning: "z" badge over the head, blinking minimap dot, toast + soft chime ---------- */
+const idleSince = new Map(), zzEl = $('#zz'), zzPool = []; let idleLong = [], idleWarnT = -99, idleWarnN = 0;
+function updateIdle() {
+  const now = game.time, list = game.idleWorkers(), keep = new Set();
+  idleLong = [];
+  for (const u of list) { keep.add(u); if (!idleSince.has(u)) idleSince.set(u, now); if (now - idleSince.get(u) >= 3) idleLong.push(u); }
+  for (const u of idleSince.keys()) if (!keep.has(u)) idleSince.delete(u);
+  if (idleLong.length > idleWarnN && now > 25 && now - idleWarnT > 20) {
+    idleWarnT = now; audio.play('idle');
+    toast(`⚒ คนงานว่าง ${idleLong.length} คน` + (touchUI ? ' (แตะปุ่มคนงานว่าง)' : ' (กด F8 เพื่อไปหา)'));
+  }
+  idleWarnN = idleLong.length;
+  if ($('#idle').classList.contains('warn') !== idleLong.length > 0) hudDirty = true;
+  while (zzPool.length < idleLong.length) { const d = document.createElement('div'); d.className = 'zz'; d.textContent = 'z'; zzEl.appendChild(d); zzPool.push(d); }
+  zzPool.forEach((d, i) => {
+    const u = idleLong[i]; if (!u || u.hidden || !u.mesh.visible) { d.style.display = 'none'; return; }
+    const s = toScreen(u.x, Math.max(heightAt(u.x, u.z), 0) + 5.4, u.z); if (!s.ok) { d.style.display = 'none'; return; }
+    d.style.display = ''; d.style.transform = `translate(${s.x}px,${s.y}px) translate(-50%,-100%)`;
+  });
+}
+
 /* ---------- work rings: a thin dashed circle round whatever the selected workers are working on ---------- */
 const TASK = { wood: ['#8dff7a', 'ตัดไม้'], gold: ['#ffd84a', 'ขุดทอง'], build: ['#ffb04a', 'ก่อสร้าง'], repair: ['#7ad8ff', 'ซ่อมแซม'] };
 const ringGeos = new Map();
@@ -568,7 +590,7 @@ function updateHUD() {
   }
   cmdSlots = commands(game, sel, menu, mode); renderCommands($('#cmds'), cmdSlots);
   renderInfo($('#info'), game, sel, focus);
-  const idle = game.idleWorkers().length; $('#idle').hidden = !idle; $('#idle').textContent = `คนงานว่าง ${idle}` + (touchUI ? '' : ' · F8');
+  const idle = game.idleWorkers().length; $('#idle').hidden = !idle; $('#idle').textContent = `คนงานว่าง ${idle}` + (touchUI ? '' : ' · F8'); $('#idle').classList.toggle('warn', idleLong.length > 0);
   hudDirty = false;
 }
 
@@ -626,7 +648,7 @@ function frame(now) {
 
   world.tick(TT); updateWorkRings(dt);
   renderer.render(scene, camera); icons.pump(2); portrait.update(dt, $('#info .por'), sel.length === 1 ? sel[0] : null);
-  updateLabels(); updateBars(); updatePops(dt);
+  updateLabels(); updateBars(); updatePops(dt); updateIdle();
   requestAnimationFrame(frame);
 }
 
