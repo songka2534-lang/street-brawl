@@ -85,29 +85,36 @@ export function createGrid({ waterMask, bridges, trees, mines }) {
   const g = new Float32Array(N * N), came = new Int32Array(N * N), stamp = new Uint32Array(N * N), closed = new Uint32Array(N * N);
   let gen = 1;
   const heap = new Int32Array(N * N), hf = new Float32Array(N * N); let hn = 0;
-  const push = (k, f) => { let i = hn++; heap[i] = k; hf[i] = f; while (i > 0) { const p = (i - 1) >> 1; if (hf[p] <= hf[i]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; [hf[p], hf[i]] = [hf[i], hf[p]]; i = p; } };
-  const pop = () => { const top = heap[0]; hn--; heap[0] = heap[hn]; hf[0] = hf[hn]; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < hn && hf[l] < hf[m]) m = l; if (r < hn && hf[r] < hf[m]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; [hf[m], hf[i]] = [hf[i], hf[m]]; i = m; } return top; };
-  const DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+  function push(k, f) { let i = hn++; while (i > 0) { const p = (i - 1) >> 1; if (hf[p] <= f) break; heap[i] = heap[p]; hf[i] = hf[p]; i = p; } heap[i] = k; hf[i] = f; }
+  function pop() { const top = heap[0]; hn--; if (hn > 0) { const k = heap[hn], f = hf[hn]; let i = 0; for (;;) { const l = 2 * i + 1; if (l >= hn) break; const r = l + 1, m = r < hn && hf[r] < hf[l] ? r : l; if (hf[m] >= f) break; heap[i] = heap[m]; hf[i] = hf[m]; i = m; } heap[i] = k; hf[i] = f; } return top; }
+  const DI = [1, -1, 0, 0, 1, -1, 1, -1], DJ = [0, 0, 1, -1, 1, 1, -1, -1], OFF = DI.map((d, i) => d + DJ[i] * N), COST = DI.map((d, i) => (d && DJ[i] ? Math.SQRT2 : 1) * CELL);
+  const HW = 1.18;   // a little greedier than exact A*: far fewer cells searched, paths stay natural after smoothing
 
-  function findPath(sx, sz, goal, maxNodes = 60000) {
-    const reached = (x, z) => goal.half != null ? (Math.abs(x - goal.x) <= goal.half + 1.6 && Math.abs(z - goal.z) <= goal.half + 1.6) : Math.hypot(x - goal.x, z - goal.z) <= (goal.r || 1.2);
+  function findPath(sx, sz, goal, maxNodes = 40000) {
+    const gx0 = goal.x, gz0 = goal.z, gh = goal.half != null ? goal.half + 1.6 : -1, gr2 = (goal.r || 1.2) ** 2;
+    // aim the search at the nearest open cell when the goal itself is blocked (a tree, a wall of forest): no flood-filling the map looking for it
+    let gx = gx0, gz = gz0, alt = -1;
+    if (gh < 0 && block[idx(ci(gx0), ci(gz0))] !== 0) { const f = nearestFree(gx0, gz0, 14); if (f) { gx = f.x; gz = f.z; alt = idx(ci(f.x), ci(f.z)); } }
+    const reached = (x, z) => gh >= 0 ? (Math.abs(x - gx0) <= gh && Math.abs(z - gz0) <= gh) : (x - gx0) * (x - gx0) + (z - gz0) * (z - gz0) <= gr2;
     if (reached(sx, sz)) return [];
     const st = nearestFree(sx, sz, 6); if (!st) return null;
     gen++; hn = 0;
     const s = idx(ci(st.x), ci(st.z)); g[s] = 0; stamp[s] = gen; came[s] = -1; push(s, 0);
-    let best = s, bestH = 1e9, nodes = 0;
+    let best = s, bestH = 1e18, nodes = 0;
     while (hn > 0 && nodes++ < maxNodes) {
       const k = pop(); if (closed[k] === gen) continue; closed[k] = gen;
-      const i = k % N, j = (k / N) | 0, x = cx(i), z = cx(j);
-      if (reached(x, z)) { best = k; bestH = 0; break; }
-      const hcur = Math.hypot(x - goal.x, z - goal.z); if (hcur < bestH) { bestH = hcur; best = k; }
-      for (const [di, dj, c] of DIRS) {
-        const ni = i + di, nj = j + dj; if (!walk(ni, nj)) continue;
-        if (di && dj && (!walk(i + di, j) || !walk(i, j + dj))) continue;
-        const nk = idx(ni, nj), ng = g[k] + c * CELL;
+      const i = k % N, j = (k - i) / N, x = -450 + (i + .5) * CELL, z = -450 + (j + .5) * CELL;
+      if (k === alt || reached(x, z)) { best = k; bestH = 0; break; }
+      const ddx = x - gx, ddz = z - gz, hcur = ddx * ddx + ddz * ddz; if (hcur < bestH) { bestH = hcur; best = k; }
+      const gk = g[k];
+      for (let d = 0; d < 8; d++) {
+        const nk = k + OFF[d]; if (block[nk] !== 0) continue;
+        if (d >= 4 && (block[k + DI[d]] !== 0 || block[k + DJ[d] * N] !== 0)) continue;
+        const ng = gk + COST[d];
         if (stamp[nk] === gen && ng >= g[nk]) continue;
         stamp[nk] = gen; g[nk] = ng; came[nk] = k;
-        push(nk, ng + Math.hypot(cx(ni) - goal.x, cx(nj) - goal.z) * 1.05);
+        const ax = Math.abs(x + DI[d] * CELL - gx), az = Math.abs(z + DJ[d] * CELL - gz);
+        push(nk, ng + (ax > az ? ax + .4142 * az : az + .4142 * ax) * HW);
       }
     }
     // rebuild + smooth

@@ -163,6 +163,7 @@ i.gd{border-radius:50%;background:#d9a441}i.wd{border-radius:2px;background:#9a6
   .mp{height:40px;border-color:#b08a3e}.multi{gap:4px;grid-template-columns:repeat(12,38px);max-width:none}.itx>.multi{width:auto}
   .qs{border-color:#5a4828}
   #idle{bottom:122px}
+  .itx.msel{flex:1;flex-direction:row;flex-wrap:nowrap;align-items:flex-start;gap:14px}.itx.msel h2{white-space:nowrap}.itx.msel .multi{margin:0;width:auto;max-width:none;gap:3px}.itx.msel .mp{height:auto;width:auto}.mp.more{display:flex;align-items:center;justify-content:center;background:#2a2318;color:#ffe4a0;font:600 12px Kanit,sans-serif}
   .itx .queue{margin-top:3px}.itx .qs{width:28px;height:28px}.itx .qs:first-child{width:30px;height:30px}
   .qprog{width:230px}.ili.sm{font-size:12px;gap:0;line-height:1.25;max-width:230px}.qprog .pbar{height:6px;margin:2px 0 4px}
 }
@@ -306,6 +307,6 @@ dialog .close{margin-top:16px;background:var(--gold);color:#1a1408;border:0;bord
   window.addEventListener('error', e => { const el = document.getElementById('ldErr'); if (el && !document.getElementById('load').classList.contains('done')) { el.hidden = false; el.textContent = 'โหลดไม่สำเร็จ ลองรีเฟรชหน้านี้อีกครั้ง (' + (e.message || 'error') + ')'; } });
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="./main.js?v=39"></script>
+<script type="module" src="./main.js?v=42"></script>
 </body>
 </html>

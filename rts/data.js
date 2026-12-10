@@ -3,7 +3,7 @@
 export const START = { gold: 500, wood: 150, peasants: 5 };
 export const CARRY = 10;           // per trip, gold and wood
 export const TREE_WOOD = 50;       // per tree, trees never grow back
-export const POP_MAX = 100;
+export const POP_MAX = 200;
 
 /* size = footprint edge in world units (multiple of 2). model = KayKit file stem (team colour added at load). */
 export const BUILDINGS = {

@@ -1,7 +1,7 @@
 /* Asni Wars — command-card icons rendered from the game's own 3D models (soldiers, buildings, weapons, props),
    so every button shows the real thing. Rendered once each on a small offscreen renderer, a couple per frame, then cached
    as image URLs. Keys: 'u:<unit>' · 'b:<building>' · 'a:<ability>:<hero>' · 'i:<item>' · 'x:<command>'. */
-import { UNITS, BUILDINGS, ABILITIES } from './data.js?v=25';
+import { UNITS, BUILDINGS, ABILITIES } from './data.js?v=26';
 import { KU, kuReady, kayReady, kayWeapon } from './kayunit.js?v=22';
 import { model } from './assets.js?v=22';
 
@@ -11,7 +11,7 @@ const TINT = { n: '#3a4a2e', u: '#34475e', b: '#4a4636', a: '#3a2c52', i: '#523a
 export function createIcons(THREE, game) {
   let WORLD = null;
   let ren = null;
-  try { ren = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); ren.setSize(SIZE, SIZE); ren.outputColorSpace = THREE.SRGBColorSpace; } catch (e) { console.warn('icons', e); }
+  try { ren = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); ren.setSize(SIZE, SIZE); ren.outputColorSpace = THREE.SRGBColorSpace; ren.debug.checkShaderErrors = false; } catch (e) { console.warn('icons', e); }
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight('#ffffff', '#5a6a4a', 1.5));
   const key = new THREE.DirectionalLight('#fff2dc', 2.4); key.position.set(3, 5, 6); scene.add(key);

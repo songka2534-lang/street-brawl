@@ -5,7 +5,7 @@ export function makePortrait(THREE, game) {
   Object.assign(cv.style, { position: 'fixed', left: '0', top: '0', pointerEvents: 'none', zIndex: 30, borderRadius: '6px', display: 'none' });
   document.body.appendChild(cv);
   let ren = null;
-  try { ren = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true }); ren.outputColorSpace = THREE.SRGBColorSpace; ren.setPixelRatio(Math.min(2, devicePixelRatio || 1)); } catch (e) { console.warn('portrait', e); }
+  try { ren = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true }); ren.outputColorSpace = THREE.SRGBColorSpace; ren.debug.checkShaderErrors = false; ren.setPixelRatio(Math.min(2, devicePixelRatio || 1)); } catch (e) { console.warn('portrait', e); }
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight('#ffffff', '#5a6a4a', 1.5));
   const key = new THREE.DirectionalLight('#fff2dc', 2.2); key.position.set(3, 5, 6); scene.add(key);

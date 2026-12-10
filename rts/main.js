@@ -4,25 +4,25 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth, SIZE, HALF, WORLD, WHALF } from './layout.js?v=22';
 import { createFow } from './fow.js?v=22';
 import { buildWorld } from './world.js?v=26';
-import { createGrid } from './grid.js?v=22';
+import { createGrid } from './grid.js?v=26';
 import { loadAssets, ghost as makeGhost } from './assets.js?v=22';
 import { loadPeople } from './people.js?v=22';
 import { loadKay } from './kayhero.js?v=22';
 import { createSfx } from '../moba/sfx.js?v=1210d';
-import { createGame } from './game.js?v=25';
+import { createGame } from './game.js?v=26';
 import { createAudio } from './audio.js?v=24';
 const audio = createAudio();
 addEventListener('pointerdown', () => audio.unlock(), { capture: true }); addEventListener('keydown', () => audio.unlock(), { capture: true });
-import { BUILDINGS, ABILITIES, UNITS } from './data.js?v=25';
+import { BUILDINGS, ABILITIES, UNITS } from './data.js?v=26';
 import { makeOrcBuilding } from './orcbuild.js?v=22';
 import { makeDemonBuilding } from './demonbuild.js?v=22';
 import { makeElfBuilding } from './elfbuild.js?v=22';
 import { loadCreatures } from './creatures.js?v=22';
-import { commands, renderCommands, renderInfo, setIconSource } from './hud.js?v=27';
-import { createIcons } from './icons.js?v=26';
+import { commands, renderCommands, renderInfo, setIconSource } from './hud.js?v=29';
+import { createIcons } from './icons.js?v=28';
 import { createAtmos, PHASE_NAME, SEASONS, SEASON_KEYS } from './atmos.js?v=25';
-import { createBot } from './bot.js?v=25';
-import { makePortrait } from './portrait.js?v=22';
+import { createBot } from './bot.js?v=26';
+import { makePortrait } from './portrait.js?v=23';
 
 const $ = s => document.querySelector(s);
 const touchUI = matchMedia('(pointer:coarse)').matches;
@@ -31,7 +31,7 @@ const progress = (t, p) => { $('#ldt').textContent = t; $('#ldb').style.width = 
 
 /* ---------- renderer / scene ---------- */
 const renderer = new THREE.WebGLRenderer({ antialias: !mobile, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.5 : 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.25 : 1.5)); renderer.debug.checkShaderErrors = false;   // skipping the shader error check makes new materials compile without a hitch
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -46,7 +46,7 @@ scene.fog = new THREE.Fog('#9fc8e8', 400, 900);
 const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 1, 2000);
 const hemi = new THREE.HemisphereLight('#bfe3ff', '#5b6b3a', 1.1); scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff1d6', 2.6);
-sun.castShadow = !mobile; sun.shadow.mapSize.set(4096, 4096); sun.shadow.radius = 3; sun.shadow.bias = -.0006; sun.shadow.normalBias = .6;
+sun.castShadow = !mobile; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 3; sun.shadow.bias = -.0006; sun.shadow.normalBias = .6;
 scene.add(sun, sun.target);
 const fow = createFow(THREE);
 
@@ -661,8 +661,21 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 
 /* ---------- main loop ---------- */
 let last = performance.now(), TT = 0, fowT = 0, mmT = 0, hudT = 0, shadowSize = 0;
+/* automatic quality: if the game runs below ~45 fps for a few seconds, step the graphics down one notch (never back up within a game) */
+let QL = 0, qEma = 16, qSlow = 0, qWarm = 5;
+function autoQuality(rdt) {
+  if (rdt > .25 || document.hidden) return; qWarm -= rdt; if (qWarm > 0 || QL >= 3) return;
+  qEma += (rdt * 1000 - qEma) * .05; qSlow = qEma > 22 ? qSlow + rdt : Math.max(0, qSlow - rdt * 2);
+  if (qSlow < 3) return; qSlow = 0; qEma = 16; qWarm = 4; QL++;
+  if (QL === 1) { renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.needsUpdate = true; }
+  else if (QL === 2) renderer.setPixelRatio(1);
+  else if (QL === 3) { sun.castShadow = false; renderer.shadowMap.enabled = false; }
+  toast('ปรับคุณภาพภาพลงเพื่อให้เกมลื่นขึ้น (ระดับ ' + QL + '/3)');
+}
+window.__ql = () => QL;
+let PF = null; window.__prof = on => { PF = on ? {} : null; return PF; }; window.__profGet = () => PF;
 function frame(now) {
-  const dt = Math.min(.05, (now - last) / 1000); last = now; TT += dt;
+  const rawDt = (now - last) / 1000, dt = Math.min(.05, rawDt); last = now; TT += dt; autoQuality(rawDt);
   let px = 0, pz = 0;
   if (keys.has('ArrowLeft')) px--; if (keys.has('ArrowRight')) px++; if (keys.has('ArrowUp')) pz--; if (keys.has('ArrowDown')) pz++;
   if (mouse.in && !touchUI && !drag && !mmDrag && document.hasFocus() && !$('#help').open) { const E = 10; if (mouse.x < E) px--; if (mouse.x > innerWidth - E) px++; if (mouse.y < E) pz--; if (mouse.y > innerHeight - E) pz++; }
@@ -673,25 +686,26 @@ function frame(now) {
   if ((px || pz) && mode && mode.act === 'place' && !touchUI) updateGhost(mouse.x, mouse.y);
 
   game.view = { x: cam.x, z: cam.z - cam.dist * .15, r: cam.dist * 1.25 + 40 };
-  game.update(dt); for (const b of bots) b.update(dt); if (online && online.tick) online.tick(dt);
+  let _t = PF ? performance.now() : 0; const _m = k => { if (PF) { const n = performance.now(); PF[k] = (PF[k] || 0) + n - _t; _t = n; } };
+  game.update(dt); _m('game'); for (const b of bots) b.update(dt); if (online && online.tick) online.tick(dt); _m('bots');
   updateArrows(dt);
   if (markT > 0) { markT -= dt; markRing.scale.setScalar(1 + (1 - markT / .7) * 1.2); markRing.material.opacity = Math.max(0, markT / .7); if (markT <= 0) markRing.visible = false; }
 
-  fowT -= dt; if (fowT <= 0) { fowT = .12; fow.update(game.visionSources()); }
-  mmT -= dt; if (mmT <= 0) { mmT = .1; drawMinimap(); }
-  hudT -= dt; if (hudT <= 0 || hudDirty) { hudT = .25; updateHUD(); }
+  _m('misc'); fowT -= dt; if (fowT <= 0) { fowT = .12; fow.update(game.visionSources()); } _m('fow');
+  mmT -= dt; if (mmT <= 0) { mmT = .1; drawMinimap(); } _m('minimap');
+  hudT -= dt; if (hudT <= 0 || hudDirty) { hudT = .25; updateHUD(); } _m('hud');
 
   updateLight(dt);
-  if (!mobile) { const far = cam.dist > (sun.castShadow ? 360 : 320); if (far === sun.castShadow) sun.castShadow = !far; }   // zoomed far out: drop the shadow map, the painted canopy shade carries the look
+  if (!mobile && QL < 3) { const far = cam.dist > (sun.castShadow ? 360 : 320); if (far === sun.castShadow) sun.castShadow = !far; }   // zoomed far out: drop the shadow map, the painted canopy shade carries the look
   if (sun.castShadow) {
     const sz = Math.min(400, Math.ceil((cam.dist * 1.15 + 30) / 20) * 20);   // capped so shadow pixels stay small and soft when zoomed out
     if (sz !== shadowSize) { shadowSize = sz; Object.assign(sun.shadow.camera, { left: -sz, right: sz, top: sz, bottom: -sz, near: 1, far: 700 }); sun.shadow.camera.updateProjectionMatrix(); }
     sun.target.position.set(cam.x, 0, cam.z - cam.dist * .15); sun.position.copy(sun.target.position).addScaledVector(SUN, 300);
   } else sun.position.copy(SUN).multiplyScalar(300);
 
-  world.tick(TT); updateWorkRings(dt);
-  renderer.render(scene, camera); icons.pump(2); portrait.update(dt, $('#info .por'), sel.length === 1 ? sel[0] : null);
-  updateLabels(); updateBars(); updatePops(dt); updateIdle();
+  _m('light'); world.tick(TT); updateWorkRings(dt); _m('world');
+  renderer.render(scene, camera); _m('render'); icons.pump(2); portrait.update(dt, $('#info .por'), sel.length === 1 ? sel[0] : null); _m('portrait');
+  updateLabels(); _m('labels'); updateBars(); _m('bars'); updatePops(dt); updateIdle(); _m('idle'); if (PF) PF.frames = (PF.frames || 0) + 1;
   requestAnimationFrame(frame);
 }
 
@@ -699,6 +713,6 @@ const portrait = makePortrait(THREE, game);
 const icons = createIcons(THREE, game); icons.world = world; setIconSource(k => icons.get(k)); icons.onReady = () => { hudDirty = true; };
 fow.update(game.visionSources());
 syncToggles(); updateHUD();
-window.__game = game; window.__bots = bots; window.__t = { fow, toScreen, doAct, setSel: l => setSel(l), sel: () => sel, cam, treeAt: (x, z) => grid.treeAt(x, z, 2) };   // handy for testing
+window.__game = game; window.__bots = bots; window.__t = { fow, toScreen, doAct, setSel: l => setSel(l), sel: () => sel, cam, treeAt: (x, z) => grid.treeAt(x, z, 2), grid, renderer };   // handy for testing
 requestAnimationFrame(t => { last = t; frame(t); });
 setTimeout(() => { toast(touchUI ? 'แตะชาวนาแล้วแตะเหมืองทองเพื่อเริ่มขุด' : 'ลากกรอบเลือกชาวนา แล้วคลิกขวาที่เหมืองทอง'); }, 250);

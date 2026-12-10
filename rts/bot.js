@@ -1,6 +1,6 @@
 /* Asni Wars — a human bot. Plays the same rules as you: gathers, builds, trains, attacks in waves, defends.
    difficulty: 'easy' | 'normal' | 'hard' */
-import { BUILDINGS, UNITS, HALLS } from './data.js?v=25';
+import { BUILDINGS, UNITS, HALLS, POP_MAX } from './data.js?v=26';
 
 const LEVEL = {
   easy:   { creepParty: 3, boss: false, workers: 12, goldWorkers: 6, firstWave: 300, waveEvery: 170, waveSize: 5, grow: 1, barracks: 1, towers: 0, think: 2.2, armyCap: 14, tier: 1 },
@@ -133,7 +133,7 @@ export function createBot(game, grid, owner, difficulty = 'normal') {
     }
     // supply first
     const free = me.popCap - me.popUsed, building = sites.some(b => b.kind === K.house);
-    if (free < 4 && me.popCap < 100 && !building) { if (tryBuild(K.house)) return; }
+    if (free < 4 && me.popCap < POP_MAX && !building) { if (tryBuild(K.house)) return; }
     // workers
     if (workers.length + h.queue.length < L.workers && h.queue.length < 2) game.train(h, K.worker);
     // tech: barracks, lumber mill, towers, smith
@@ -169,7 +169,7 @@ export function createBot(game, grid, owner, difficulty = 'normal') {
       const brk = blds().find(b => b.kind === K.barracks && b.done && !b.queue.length && !b.upgrading);
       if (brk && spare && difficulty !== 'easy') game.upgrade(brk, 0);
       const hs = blds().find(b => b.kind === K.house && b.done && !b.upgrading);
-      if (hs && spare && me.popCap < 100 && !blds().some(b => b.upgrading && b.def.pop)) game.upgrade(hs, 0);
+      if (hs && spare && me.popCap < POP_MAX && !blds().some(b => b.upgrading && b.def.pop)) game.upgrade(hs, 0);
       const lm = blds().find(b => b.kind === K.lumber && b.done && !b.researching);
       const fi = lm ? lm.def.research.findIndex(r => r.id === 'fort') : -1;
       if (lm && fi >= 0 && spare && difficulty !== 'easy' && (me.tech.fort || 0) < T) game.research(lm, fi);
