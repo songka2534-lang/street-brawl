@@ -831,7 +831,6 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     const [geo, mat] = MIS[a.missile] || MIS.arrow; const m = new THREE.Mesh(geo, mat);
     const sy = (from.type === 'building' ? (from.final.userData.height || 10) * .85 : height) + heightAt(from.x, from.z);
     m.position.set(from.x, sy, from.z); scene.add(m);
-    snd('shot', from.x, from.z);
     EV.push(['m', a.missile || 'arrow', Math.round(from.x * 10) / 10, Math.round(sy * 10) / 10, Math.round(from.z * 10) / 10, target.id]);
     missiles.push({ m, x0: from.x, y0: sy, z0: from.z, target, dmg, src: from, t: 0, owner: from.owner, splash: a.splash || 0, bld: a.bld || 1, slow: a.missile === 'rock' ? .7 : 1, stun: a.stun || 0, chill: a.chill || 0 });
   }
@@ -846,7 +845,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       s.m.visible = fow.isVisible(x, z);
       if (k >= 1) {
         if (alive(t) && !(pas(t, 'evasion') && !s.stun && Math.random() < ABILITIES.evasion.chance[pas(t, 'evasion') - 1])) { damage(t, s.dmg * (t.type === 'building' ? s.bld : 1), s.src); if (s.stun && t.type === 'unit') t.stunT = s.stun; if (s.chill && t.type === 'unit') t.slowT = s.chill; }
-        snd(s.splash || s.slow < 1 ? 'boom' : s.stun ? 'zap' : 'hit', tx, tz);
+        if (s.splash || s.slow < 1) snd('boom', tx, tz);
         if (s.splash) { burst(tx, tz, '#ffb347', s.splash * .7); for (const e of units) if (e !== t && !e.dead && !e.def.flying && enemy(s.owner, e.owner) && Math.hypot(e.x - tx, e.z - tz) < s.splash) damage(e, s.dmg * .5, s.src); for (const b of buildings) if (b !== t && enemy(s.owner, b.owner) && Math.hypot(b.x - tx, b.z - tz) < s.splash + b.size / 2) damage(b, s.dmg * .5 * s.bld, s.src); }
         scene.remove(s.m); missiles.splice(i, 1);
       }
@@ -860,7 +859,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     const a = atk(u), d = edgeDist(u, t);
     if (u.swingT != null) {   // mid-swing: finish it
       u.swingT += dt; face(u, Math.atan2(t.x - u.x, t.z - u.z), dt);
-      if (!u.hitDone && u.swingT >= a.hit) { u.hitDone = true; let dmg = (a.dmg[0] + Math.random() * (a.dmg[1] - a.dmg[0])) * (1 + (u.def.creep ? 0 : PL(u.owner).tech.weapon * .12)) * (PL(u.owner).blessed ? 1.1 : 1) * (1 + (u.dmgAura || 0)); if (pas(u, 'bash') && t.type === 'unit' && Math.random() < ABILITIES.bash.chance[pas(u, 'bash') - 1]) { dmg += ABILITIES.bash.bonus; t.stunT = Math.max(t.stunT || 0, ABILITIES.bash.stun); burst(t.x, t.z, '#e8d8a0', 1.5); } if (pas(u, 'crit') && Math.random() < ABILITIES.crit.chance) { dmg *= ABILITIES.crit.mult[pas(u, 'crit') - 1]; burst(t.x, t.z, '#ff4a3a', 1.6); } if (u.invisT > 0) { dmg += u.wwBonus || 0; u.invisT = 0; burst(t.x, t.z, '#ffffff', 1.6); } if (u.def.siege) u.mesh.userData.fire = 1; if (a.missile) shoot(u, t, dmg, 3.2, a); else if (pas(t, 'evasion') && Math.random() < ABILITIES.evasion.chance[pas(t, 'evasion') - 1]) { /* dodged */ } else if (d <= a.range + 1.2) { damage(t, dmg * (t.type === 'building' && a.bld ? a.bld : 1), u); if (u.lsAura > 0) u.hp = Math.min(u.maxHp, u.hp + dmg * u.lsAura); snd(dmg > 28 ? 'heavy' : u.def.worker ? 'hit' : 'slash', t.x, t.z); if (a.splash) { burst(t.x, t.z, '#c9a2ff', a.splash / 2); for (const e of units) if (e !== t && !e.dead && !e.def.flying && enemy(u.owner, e.owner) && Math.hypot(e.x - t.x, e.z - t.z) < a.splash) damage(e, dmg * .6, u); } } }
+      if (!u.hitDone && u.swingT >= a.hit) { u.hitDone = true; let dmg = (a.dmg[0] + Math.random() * (a.dmg[1] - a.dmg[0])) * (1 + (u.def.creep ? 0 : PL(u.owner).tech.weapon * .12)) * (PL(u.owner).blessed ? 1.1 : 1) * (1 + (u.dmgAura || 0)); if (pas(u, 'bash') && t.type === 'unit' && Math.random() < ABILITIES.bash.chance[pas(u, 'bash') - 1]) { dmg += ABILITIES.bash.bonus; t.stunT = Math.max(t.stunT || 0, ABILITIES.bash.stun); burst(t.x, t.z, '#e8d8a0', 1.5); } if (pas(u, 'crit') && Math.random() < ABILITIES.crit.chance) { dmg *= ABILITIES.crit.mult[pas(u, 'crit') - 1]; burst(t.x, t.z, '#ff4a3a', 1.6); } if (u.invisT > 0) { dmg += u.wwBonus || 0; u.invisT = 0; burst(t.x, t.z, '#ffffff', 1.6); } if (u.def.siege) u.mesh.userData.fire = 1; if (a.missile) shoot(u, t, dmg, 3.2, a); else if (pas(t, 'evasion') && Math.random() < ABILITIES.evasion.chance[pas(t, 'evasion') - 1]) { /* dodged */ } else if (d <= a.range + 1.2) { damage(t, dmg * (t.type === 'building' && a.bld ? a.bld : 1), u); if (u.lsAura > 0) u.hp = Math.min(u.maxHp, u.hp + dmg * u.lsAura);  if (a.splash) { burst(t.x, t.z, '#c9a2ff', a.splash / 2); for (const e of units) if (e !== t && !e.dead && !e.def.flying && enemy(u.owner, e.owner) && Math.hypot(e.x - t.x, e.z - t.z) < a.splash) damage(e, dmg * .6, u); } } }
       if (u.swingT >= Math.min(a.cd * .9, .9)) u.swingT = null;
       return true;
     }

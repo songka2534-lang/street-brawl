@@ -9,7 +9,7 @@ import { loadAssets, ghost as makeGhost } from './assets.js?v=22';
 import { loadPeople } from './people.js?v=22';
 import { loadKay } from './kayhero.js?v=22';
 import { createSfx } from '../moba/sfx.js?v=1210d';
-import { createGame } from './game.js?v=26';
+import { createGame } from './game.js?v=27';
 import { createAudio } from './audio.js?v=24';
 const audio = createAudio();
 addEventListener('pointerdown', () => audio.unlock(), { capture: true }); addEventListener('keydown', () => audio.unlock(), { capture: true });
