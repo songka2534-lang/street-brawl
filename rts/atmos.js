@@ -65,16 +65,16 @@ export function createAtmos(THREE, { scene, renderer, world, fow, game, mobile, 
   const MN = mobile ? 46 : 90;
   for (let i = 0; i < MN; i++) {
     const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: '#ffffff', transparent: true, opacity: .0, depthWrite: false, fog: false }));
-    const u = Math.random(), side = Math.floor(Math.random() * 4), off = 14 + Math.random() * 80, along = (u - .5) * 2 * (HALF + 60);
+    const u = Math.random(), side = Math.floor(Math.random() * 4), off = 70 + Math.random() * 90, along = (u - .5) * 2 * (HALF + 60);
     const x = side === 0 ? along : side === 1 ? along : side === 2 ? -(HALF + off) : HALF + off, z = side === 0 ? -(HALF + off) : side === 1 ? HALF + off : along;
-    const s = 110 + Math.random() * 140; m.scale.set(s * 1.6, s * .55, 1);
-    m.position.set(x, 8 + Math.random() * 30, z); m.userData = { base: .45 + Math.random() * .3, ph: Math.random() * 6.28, side, sp: (Math.random() - .5) * 2.2 };
+    const s = 90 + Math.random() * 100; m.scale.set(s * 1.6, s * .5, 1);
+    m.position.set(x, 4 + Math.random() * 18, z); m.userData = { base: .3 + Math.random() * .25, ph: Math.random() * 6.28, side, sp: (Math.random() - .5) * 2.2 };
     m.renderOrder = 5; scene.add(m); mist.push(m);
   }
 
   /* a sea of cloud around the whole map: a big flat sheet, clear over the playable square, thick cloud beyond the mountains */
   const SEA = 3200, seaTex = tex((x, n) => {
-    const img = x.createImageData(n, n), d = img.data, inner = (HALF - 5) / (SEA / 2), outer = (HALF + 48) / (SEA / 2);
+    const img = x.createImageData(n, n), d = img.data, inner = (HALF + 25) / (SEA / 2), outer = (HALF + 95) / (SEA / 2);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const u = Math.abs(i / (n - 1) * 2 - 1), v = Math.abs(j / (n - 1) * 2 - 1), e = Math.max(u, v);
       const w = Math.sin(i * .21) * Math.cos(j * .17) * .012 + Math.sin(i * .05 + j * .07) * .02;
@@ -88,7 +88,7 @@ export function createAtmos(THREE, { scene, renderer, world, fow, game, mobile, 
   /* big puffs riding on the cloud sheet, so its edge looks soft and alive */
   for (let i = 0; i < (mobile ? 30 : 60); i++) {
     const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, fog: false }));
-    const side = i % 4, off = 120 + Math.random() * 120, along = (Math.random() - .5) * 2 * (HALF + 200);
+    const side = i % 4, off = 190 + Math.random() * 130, along = (Math.random() - .5) * 2 * (HALF + 200);
     const x = side === 0 ? along : side === 1 ? along : side === 2 ? -(HALF + off) : HALF + off, z = side === 0 ? -(HALF + off) : side === 1 ? HALF + off : along;
     const sc = 260 + Math.random() * 200; m.scale.set(sc * 1.6, sc * .5, 1); m.position.set(x, 20 + Math.random() * 25, z);
     m.userData = { base: .75 + Math.random() * .2, ph: Math.random() * 6.28, side, sp: (Math.random() - .5) * 3 }; m.renderOrder = 5; scene.add(m); mist.push(m);

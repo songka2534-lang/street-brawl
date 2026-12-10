@@ -138,6 +138,33 @@ i.gd{border-radius:50%;background:#d9a441}i.wd{border-radius:2px;background:#9a6
 @keyframes idw{0%,100%{box-shadow:0 0 0 0 rgba(240,160,32,.0)}50%{box-shadow:0 0 0 3px rgba(240,160,32,.55)}}
 .pop{position:absolute;left:0;top:0;font:600 13px Kanit,sans-serif;text-shadow:0 1px 2px #000;will-change:transform,opacity}
 #stage canvas.target{cursor:crosshair}
+/* joined, gold-framed bottom bar (desktop) — Dec 2026 */
+@media (min-width:1001px) and (min-height:561px){
+  #hud{height:150px;padding:0;gap:0;align-items:stretch;background:linear-gradient(#221d15,#16130e);border-top:2px solid #b08a3e;box-shadow:0 -1px 0 #4a3a1c,0 -6px 14px rgba(0,0,0,.45)}
+  #hud:before{content:"";position:absolute;left:0;right:0;top:3px;height:1px;background:#e2c27a;opacity:.3;pointer-events:none}
+  #hud>.panel{background:transparent;border:0;border-radius:0;margin:0}
+  #hud>.panel+.panel{border-left:1px solid #b08a3e;box-shadow:inset 1px 0 0 #4a3a1c, -2px 0 0 #2a2318, -3px 0 0 #b08a3e}
+  #mmBox{width:150px;height:150px;padding:9px 9px max(9px,env(safe-area-inset-bottom)) max(9px,env(safe-area-inset-left))}
+  #mm{border:1px solid #b08a3e;border-radius:4px}
+  #info{flex:none;width:560px;max-width:none;height:150px;padding:12px 16px;margin:0 0 0 3px}
+  #cmds{width:960px;height:150px;padding:10px 12px;gap:8px 6px;margin-left:3px;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+  #cmds{border-right:1px solid #b08a3e;box-shadow:inset 1px 0 0 #4a3a1c, -2px 0 0 #2a2318, -3px 0 0 #b08a3e, 2px 0 0 #2a2318, 3px 0 0 #b08a3e}
+  #por,.por{border-color:#d9b25a}
+  .itx h2{font-size:19px;color:#ffe4a0}
+  .isub,#infoSub{font-size:13px}
+  .ili{font-size:14px}.hpt{font-size:12.5px}
+  .cmd{background:#262019;border-color:#5a4828}
+  .cmd:hover{border-color:#d9b25a}
+  .cmd.empty{border-color:#3a2f1c}
+  .cmd .ic{width:44px;height:44px;left:5px;background:#1a1610;border-color:#5a4828}.cmd:has(.ic){padding:2px 4px 2px 56px;text-align:left}
+  .cmd .cl{font-size:15.5px;line-height:1.12}
+  .cmd b{font-size:12px;color:#e2b04a;right:5px}
+  .cmd:has(.ic) .cost{font-size:12px}
+  .mp{height:46px;border-color:#b08a3e}.multi{gap:5px;grid-template-columns:repeat(12,44px);max-width:none}.itx>.multi{width:auto}
+  .qs{border-color:#5a4828}
+  #idle{bottom:160px}
+}
+
 @media (max-width:1000px),(max-height:560px){.por{width:44px;height:44px}.itx h2{font-size:14px}.ili,.hpt,.queue,.multi{display:none}.hpb{max-width:150px}#idle{bottom:150px;padding:8px 10px}.cmd .cost,.cmd b{display:none}}
 
 /* loading */
@@ -277,6 +304,6 @@ dialog .close{margin-top:16px;background:var(--gold);color:#1a1408;border:0;bord
   window.addEventListener('error', e => { const el = document.getElementById('ldErr'); if (el && !document.getElementById('load').classList.contains('done')) { el.hidden = false; el.textContent = 'โหลดไม่สำเร็จ ลองรีเฟรชหน้านี้อีกครั้ง (' + (e.message || 'error') + ')'; } });
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="./main.js?v=25"></script>
+<script type="module" src="./main.js?v=28"></script>
 </body>
 </html>
