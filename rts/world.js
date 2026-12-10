@@ -353,7 +353,8 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
   return {
     terrain, groundCanvas: gc, landmarks, trees, waterMat, fellTree, mineMeshes, bridges: bridgeList, groundBase, groundTex: gtex,
     /* recolour every tree's foliage: fn(tree) -> THREE.Color */
-    recolorTrees(fn) { for (const ck of chunks) { for (const t of ck.list) (t.round ? ck.round : ck.cone).setColorAt(t.fi, fn(t)); for (const im of [ck.cone, ck.round]) if (im.instanceColor) im.instanceColor.needsUpdate = true; } },
+    treeGeo: { trunkG, coneG, roundG, trunkMat },
+    recolorTrees(fn) { for (const ck of chunks) { for (const t of ck.list) (t.round ? ck.round : ck.cone).setColorAt(t.fi, (c => (t.cur = c.getHex(), c))(fn(t))); for (const im of [ck.cone, ck.round]) if (im.instanceColor) im.instanceColor.needsUpdate = true; } },
     /* repaint the ground from the kept summer pixels: fn(data) edits a copy in place */
     groundLayer(fn) { const c = document.createElement('canvas'); c.width = groundBase.width; c.height = groundBase.height; const img = new ImageData(new Uint8ClampedArray(groundBase.data), groundBase.width, groundBase.height); fn(img.data, img.width); c.getContext('2d').putImageData(img, 0, 0); return c; },
     blendGround(a, b, p) { gx.save(); gx.globalCompositeOperation = 'copy'; gx.globalAlpha = 1; gx.drawImage(a, 0, 0); gx.globalCompositeOperation = 'source-over'; if (p > 0) { gx.globalAlpha = p; gx.drawImage(b, 0, 0); } gx.restore(); gtex.needsUpdate = true; },

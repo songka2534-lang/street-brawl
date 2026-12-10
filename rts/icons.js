@@ -6,9 +6,10 @@ import { KU, kuReady, kayReady, kayWeapon } from './kayunit.js?v=22';
 import { model } from './assets.js?v=22';
 
 const SIZE = 112;
-const TINT = { u: '#34475e', b: '#4a4636', a: '#3a2c52', i: '#523a2a', x: '#2f4a3a' };
+const TINT = { n: '#3a4a2e', u: '#34475e', b: '#4a4636', a: '#3a2c52', i: '#523a2a', x: '#2f4a3a' };
 
 export function createIcons(THREE, game) {
+  let WORLD = null;
   let ren = null;
   try { ren = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); ren.setSize(SIZE, SIZE); ren.outputColorSpace = THREE.SRGBColorSpace; } catch (e) { console.warn('icons', e); }
   const scene = new THREE.Scene();
@@ -119,6 +120,12 @@ export function createIcons(THREE, game) {
   /* ---------- what each key shows: [object, framing] ---------- */
   function build(k) {
     const [t, a, b2] = k.split(':');
+    if (t === 'n') {   // things on the map: 'n:tree:<round 0/1>:<leaf hex>' · 'n:mine:<x>:<z>'
+      if (!WORLD) return 'wait';
+      if (a === 'tree') { const G = WORLD.treeGeo, g = new THREE.Group(); g.add(new THREE.Mesh(G.trunkG, G.trunkMat)); g.add(new THREE.Mesh(b2 === '1' ? G.roundG : G.coneG, new THREE.MeshStandardMaterial({ color: +('0x' + k.split(':')[3]), roughness: .85, flatShading: true }))); g.traverse(o => { if (o.geometry) o.geometry.userData.shared = true; }); return [g, 'all']; }
+      if (a === 'mine') { const x = +b2, z = +k.split(':')[3]; let best = null, bd = 1e9; for (const m of game.mines) { const d = Math.hypot(m.x - x, m.z - z); if (d < bd) { bd = d; best = m; } } if (!best || !best.mesh) return null; const c = best.mesh.clone(); c.position.set(0, 0, 0); c.rotation.y = -.6; c.traverse(o => { o.visible = true; if (o.geometry) o.geometry.userData.shared = true; }); return [c, 'bld']; }
+      return null;
+    }
     if (t !== 'u' && t !== 'b' && !kayWeapon('shield_badge_color')) return 'wait';   // weapons arrive with the hero models
     if (t === 'u') {
       const d = UNITS[a]; if (!d) return null;
@@ -165,6 +172,7 @@ export function createIcons(THREE, game) {
 
   return {
     /* image URL for a key, or null while it is still being drawn */
+    set world(w) { WORLD = w; },
     get(k) { if (!k || !ren || failed.has(k)) return null; const u = cache.get(k); if (u) return u; if (!pending.has(k) && !queue.includes(k)) queue.push(k); return null; },
     /* call every frame: draws up to n queued icons */
     pump(n = 2) { if (!queue.length) return; let drew = false; for (let i = 0; i < n && queue.length; i++) { const k = queue.shift(); const r = shoot(k); if (r === 'wait') { queue.push(k); break; } } },

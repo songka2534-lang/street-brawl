@@ -105,7 +105,8 @@ export function renderInfo(el, game, sel, focus) {
     const amt = focus.type === 'mine' ? `ทองคงเหลือ ${focus.gold.toLocaleString()}` : focus.type === 'tree' ? `ไม้คงเหลือ ${focus.wood}` : '';
     const name = focus.type === 'mine' ? 'เหมืองทอง' : focus.type === 'tree' ? 'ต้นไม้' : focus.name;
     const lines = focus.type === 'tree' ? ['ตัดหมดแล้วไม่งอกใหม่', 'เลือกชาวนาแล้วคลิกขวาที่ต้นไม้เพื่อตัด'] : focus.type === 'mine' ? ['เลือกชาวนาแล้วคลิกขวาที่เหมืองเพื่อขุด'] : (focus.lines || []);
-    el.innerHTML = `<div class="por" style="background:${PORTRAIT[focus.type] || '#2a2f3a'}"></div><div class="itx"><h2>${esc(name)}</h2><div class="isub">${esc(amt || focus.sub || '')}</div><ul class="ili">${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>`;
+    const nk = focus.type === 'tree' ? `n:tree:${focus.round ? 1 : 0}:${(focus.cur != null ? focus.cur : focus.leaf || 0x3f7a34).toString(16).padStart(6, '0')}` : focus.type === 'mine' ? `n:mine:${Math.round(focus.x)}:${Math.round(focus.z)}` : null;
+    el.innerHTML = `<div class="por" style="background:${PORTRAIT[focus.type] || '#2a2f3a'}">${nk ? icoImg(nk) : ''}</div><div class="itx"><h2>${esc(name)}</h2><div class="isub">${esc(amt || focus.sub || '')}</div><ul class="ili">${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>`;
     return;
   }
   if (sel.length > 1) {
@@ -139,7 +140,7 @@ export function renderInfo(el, game, sel, focus) {
   if (e.type === 'building' && !e.done) extra = `<div class="pbar"><span style="width:${Math.floor(e.progress * 100)}%"></span></div>`;
   if (e.type === 'building' && e.done && e.def.trains) {
     extra = `<div class="queue">${[...Array(e.def.queueMax || 5).keys()].map(i => { const q = e.queue[i]; return q ? `<button class="qs" data-q="${i}" title="${esc((UNITS[q.kind] || {}).name || '')} · คลิกเพื่อยกเลิก (คืนเงิน)" style="background:${PORTRAIT[q.kind]}">${icoImg('u:' + q.kind)}${i === 0 ? `<span style="height:${Math.round((1 - q.t / q.total) * 100)}%"></span>` : ''}</button>` : '<div class="qs empty"></div>'; }).join('')}</div>` +
-      (e.queue[0] ? `<div class="isub" style="color:#cfd3dc">กำลังผลิต ${esc(UNITS[e.queue[0].kind].name)} · อีก ${Math.ceil(e.queue[0].total - e.queue[0].t)} วิ</div>` : '');
+      (e.queue[0] ? `<div class="qprog"><div class="isub" style="color:#ffe4a0">กำลังผลิต ${esc(UNITS[e.queue[0].kind].name)} · อีก ${Math.ceil(e.queue[0].total - e.queue[0].t)} วิ</div><div class="pbar"><span style="width:${Math.round(e.queue[0].t / e.queue[0].total * 100)}%"></span></div></div>` : '');
   }
   let heroBar = '';
   if (e.type === 'unit' && e.def.hero) {
@@ -149,6 +150,6 @@ export function renderInfo(el, game, sel, focus) {
       ${e.owner === 0 ? `<div class="inv">${e.items.map((k, i) => k ? `<button class="it" data-item="${i}" title="${esc(ITEMS[k].name)} — ${esc(ITEMS[k].desc)}${ITEMS[k].use ? ' (คลิกเพื่อใช้)' : ''}" style="background:${ITEMS[k].color}">${esc(ITEMS[k].name.slice(0, 2))}</button>` : '<div class="it empty"></div>').join('')}</div>` : ''}`;
   }
   el.innerHTML = `<div class="por" style="background:${PORTRAIT[e.kind]};border-color:${e.def.hero ? '#f2c14e' : '#9be27a'}">${e.type === 'building' ? icoImg('b:' + e.kind) : ''}</div>
-    <div class="itx"><h2>${esc(e.def.name)}</h2><div class="hpt">HP ${hp} / ${e.maxHp}</div><div class="hpb"><span style="width:${pct}%"></span></div>${heroBar}
-    <ul class="ili">${lines.map(l => `<li>${l}</li>`).join('')}</ul>${extra}</div>`;
+    <div class="itx"><h2>${esc(e.def.name)}</h2><div class="hpt">HP ${hp} / ${e.maxHp}</div><div class="hpb"><span style="width:${pct}%"></span></div>${heroBar}${extra}
+    <ul class="ili${e.type === 'building' && e.queue && e.queue.length ? ' sm' : ''}">${lines.map(l => `<li>${l}</li>`).join('')}</ul></div>`;
 }

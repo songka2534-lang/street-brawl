@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth, SIZE, HALF, WORLD, WHALF } from './layout.js?v=22';
 import { createFow } from './fow.js?v=22';
-import { buildWorld } from './world.js?v=25';
+import { buildWorld } from './world.js?v=26';
 import { createGrid } from './grid.js?v=22';
 import { loadAssets, ghost as makeGhost } from './assets.js?v=22';
 import { loadPeople } from './people.js?v=22';
@@ -18,8 +18,8 @@ import { makeOrcBuilding } from './orcbuild.js?v=22';
 import { makeDemonBuilding } from './demonbuild.js?v=22';
 import { makeElfBuilding } from './elfbuild.js?v=22';
 import { loadCreatures } from './creatures.js?v=22';
-import { commands, renderCommands, renderInfo, setIconSource } from './hud.js?v=25';
-import { createIcons } from './icons.js?v=25';
+import { commands, renderCommands, renderInfo, setIconSource } from './hud.js?v=27';
+import { createIcons } from './icons.js?v=26';
 import { createAtmos, PHASE_NAME, SEASONS, SEASON_KEYS } from './atmos.js?v=25';
 import { createBot } from './bot.js?v=25';
 import { makePortrait } from './portrait.js?v=22';
@@ -696,7 +696,7 @@ function frame(now) {
 }
 
 const portrait = makePortrait(THREE, game);
-const icons = createIcons(THREE, game); setIconSource(k => icons.get(k)); icons.onReady = () => { hudDirty = true; };
+const icons = createIcons(THREE, game); icons.world = world; setIconSource(k => icons.get(k)); icons.onReady = () => { hudDirty = true; };
 fow.update(game.visionSources());
 syncToggles(); updateHUD();
 window.__game = game; window.__bots = bots; window.__t = { fow, toScreen, doAct, setSel: l => setSel(l), sel: () => sel, cam, treeAt: (x, z) => grid.treeAt(x, z, 2) };   // handy for testing
