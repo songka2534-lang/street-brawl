@@ -1,7 +1,7 @@
 /* Asni Wars — command-card icons rendered from the game's own 3D models (soldiers, buildings, weapons, props),
    so every button shows the real thing. Rendered once each on a small offscreen renderer, a couple per frame, then cached
    as image URLs. Keys: 'u:<unit>' · 'b:<building>' · 'a:<ability>:<hero>' · 'i:<item>' · 'x:<command>'. */
-import { UNITS, BUILDINGS, ABILITIES } from './data.js?v=22';
+import { UNITS, BUILDINGS, ABILITIES } from './data.js?v=25';
 import { KU, kuReady, kayReady, kayWeapon } from './kayunit.js?v=22';
 import { model } from './assets.js?v=22';
 

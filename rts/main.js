@@ -9,19 +9,19 @@ import { loadAssets, ghost as makeGhost } from './assets.js?v=22';
 import { loadPeople } from './people.js?v=22';
 import { loadKay } from './kayhero.js?v=22';
 import { createSfx } from '../moba/sfx.js?v=1210d';
-import { createGame } from './game.js?v=22';
+import { createGame } from './game.js?v=25';
 import { createAudio } from './audio.js?v=24';
 const audio = createAudio();
 addEventListener('pointerdown', () => audio.unlock(), { capture: true }); addEventListener('keydown', () => audio.unlock(), { capture: true });
-import { BUILDINGS, ABILITIES, UNITS } from './data.js?v=22';
+import { BUILDINGS, ABILITIES, UNITS } from './data.js?v=25';
 import { makeOrcBuilding } from './orcbuild.js?v=22';
 import { makeDemonBuilding } from './demonbuild.js?v=22';
 import { makeElfBuilding } from './elfbuild.js?v=22';
 import { loadCreatures } from './creatures.js?v=22';
-import { commands, renderCommands, renderInfo, setIconSource } from './hud.js?v=24';
-import { createIcons } from './icons.js?v=22';
+import { commands, renderCommands, renderInfo, setIconSource } from './hud.js?v=25';
+import { createIcons } from './icons.js?v=25';
 import { createAtmos, PHASE_NAME, SEASONS, SEASON_KEYS } from './atmos.js?v=24';
-import { createBot } from './bot.js?v=22';
+import { createBot } from './bot.js?v=25';
 import { makePortrait } from './portrait.js?v=22';
 
 const $ = s => document.querySelector(s);
@@ -208,7 +208,43 @@ function orderAt(cx, cy, target) {
 }
 const markRing = new THREE.Mesh(new THREE.RingGeometry(2, 2.8, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#9be27a', transparent: true, depthTest: false }));
 markRing.renderOrder = 7; markRing.visible = false; scene.add(markRing); let markT = 0;
-function ping(p, col) { markRing.position.set(p.x, Math.max(heightAt(p.x, p.z), 0) + .3, p.z); markRing.material.color.set(col); markRing.visible = true; markT = .7; }
+/* order marker: three broad, bent 3D arrows (shaft then a hook down to a wide head) dip down together onto the clicked spot, ripple, fade (Warcraft-style) */
+const bentArrowGeo = (() => {
+  // side profile in the x/y plane: the shaft runs forward, then hooks down to the tip at the origin
+  const c = new THREE.CubicBezierCurve3(new THREE.Vector3(-5.6, 3.4, 0), new THREE.Vector3(-2.6, 4.9, 0), new THREE.Vector3(-1.5, 2.1, 0), new THREE.Vector3(0, 0, 0));
+  const N = 26, HEAD = .64, th = .42, Z = new THREE.Vector3(0, 0, 1), rings = [];
+  const width = (u, head) => head ? 2.9 * (1 - (u - HEAD) / (1 - HEAD)) + .02 : 1.25;
+  for (let i = 0; i <= N; i++) { const u = i / N; if (u >= HEAD && (i === 0 || (i - 1) / N < HEAD)) { rings.push([HEAD, false]); rings.push([HEAD, true]); } rings.push([u, u >= HEAD]); }
+  const pos = [], quad = (a, b, c2, d) => pos.push(...a, ...b, ...c2, ...a, ...c2, ...d);
+  const sec = rings.map(([u, head]) => { const p = c.getPoint(u), t = c.getTangent(u), n = new THREE.Vector3().crossVectors(t, Z).normalize(), w = width(u, head) / 2;
+    const P = (sz, sn) => p.clone().addScaledVector(Z, sz * w).addScaledVector(n, sn * th / 2).toArray(); return [P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)]; });
+  for (let i = 0; i < sec.length - 1; i++) { const A = sec[i], B = sec[i + 1]; for (let k = 0; k < 4; k++) quad(A[k], A[(k + 1) % 4], B[(k + 1) % 4], B[k]); }
+  quad(sec[0][3], sec[0][2], sec[0][1], sec[0][0]);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
+})();
+const arrowRingGeo = new THREE.RingGeometry(1.6, 2.3, 36).rotateX(-Math.PI / 2);
+const arrows = []; window.__arrows = arrows;   // test hook
+function ping(p, col) {
+  let A = arrows.find(a => a.t >= 1.1);
+  if (!A) { if (arrows.length >= 6) A = arrows.reduce((m, a) => a.t > m.t ? a : m, arrows[0]); else {
+    const mat = new THREE.MeshStandardMaterial({ color: '#4fdc3c', emissive: '#1f7a14', emissiveIntensity: .85, roughness: .5, metalness: .05, transparent: true, flatShading: true, side: THREE.DoubleSide });
+    const edgeMat = new THREE.MeshBasicMaterial({ color: '#0f3a08', side: THREE.BackSide, transparent: true });
+    const legs = []; for (let i = 0; i < 3; i++) { const g = new THREE.Group(), m = new THREE.Mesh(bentArrowGeo, mat), e = new THREE.Mesh(bentArrowGeo, edgeMat); e.scale.setScalar(1.06); g.add(e, m); scene.add(g); legs.push(g); }
+    const ring = new THREE.Mesh(arrowRingGeo, new THREE.MeshBasicMaterial({ color: '#8dff6a', transparent: true, depthTest: false, depthWrite: false })); ring.renderOrder = 7; scene.add(ring);
+    A = { legs, mat, edgeMat, ring, t: 9 }; arrows.push(A); } }
+  A.x = p.x; A.z = p.z; A.y = Math.max(heightAt(p.x, p.z), 0); A.s = clamp(cam.dist / 90, .8, 3.5); A.t = 0;
+  A.legs.forEach((g, i) => { const ang = [Math.PI * .95, Math.PI * .05, -Math.PI / 2][i], dx = Math.cos(ang), dz = Math.sin(ang); g.userData.d = [dx, dz]; g.rotation.set(0, Math.atan2(dz, -dx), 0); g.scale.setScalar(A.s); g.visible = true; });
+}
+function updateArrows(dt) {
+  for (const A of arrows) {
+    if (A.t >= 1.1) continue; A.t += dt; const t = A.t, done = t >= 1.1;
+    const k = Math.min(1, t / .5), e = 1 - (1 - k) ** 3, rise = (1 - e) * 7 * A.s, back = (1 - e) * 2.5 * A.s, sink = t > .6 ? (t - .6) / .5 * .9 * A.s : 0;
+    A.mat.opacity = A.edgeMat.opacity = done ? 0 : t < .75 ? 1 : 1 - (t - .75) / .35;
+    for (const g of A.legs) { g.visible = !done; const [dx, dz] = g.userData.d; g.position.set(A.x + dx * (back + .25 * A.s), A.y + rise - sink + .15, A.z + dz * (back + .25 * A.s)); }
+    const rt = t - .45; A.ring.visible = !done && rt > 0;
+    if (rt > 0 && !done) { const q = Math.min(1, rt / .55); A.ring.position.set(A.x, A.y + .3, A.z); A.ring.scale.setScalar(A.s * (.6 + q * 1.6)); A.ring.material.opacity = (1 - q) * .9; }
+  }
+}
 
 function doAct(act) {
   if (!act || act === 'none') return;
@@ -501,6 +537,11 @@ game.onGain = (type, amt, x, z) => {
   const el = document.createElement('div'); el.className = 'pop'; el.style.color = type === 'gold' ? '#ffe08a' : '#e9c98a'; el.textContent = `+${amt} ${type === 'gold' ? 'ทอง' : 'ไม้'}`;
   popsEl.appendChild(el); pops.push({ el, x: x + (Math.random() - .5) * 4, z, t: 0 });
 };
+game.onHealPop = (amt, x, z) => {
+  if (amt < 1 || !fow.isVisible(x, z)) return;
+  const el = document.createElement('div'); el.className = 'pop'; el.style.color = '#8dff7a'; el.textContent = `+${amt}`;
+  popsEl.appendChild(el); pops.push({ el, x: x + (Math.random() - .5) * 3, z, t: 0 });
+};
 function updatePops(dt) {
   for (let i = pops.length - 1; i >= 0; i--) {
     const p = pops[i]; p.t += dt;
@@ -633,6 +674,7 @@ function frame(now) {
 
   game.view = { x: cam.x, z: cam.z - cam.dist * .15, r: cam.dist * 1.25 + 40 };
   game.update(dt); for (const b of bots) b.update(dt); if (online && online.tick) online.tick(dt);
+  updateArrows(dt);
   if (markT > 0) { markT -= dt; markRing.scale.setScalar(1 + (1 - markT / .7) * 1.2); markRing.material.opacity = Math.max(0, markT / .7); if (markT <= 0) markRing.visible = false; }
 
   fowT -= dt; if (fowT <= 0) { fowT = .12; fow.update(game.visionSources()); }

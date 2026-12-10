@@ -1,6 +1,6 @@
 /* Asni Wars — game simulation: economy, building, training, and combat for several players.
    Player 0 is you (blue, team 1); bots are other owners (red, team 2). */
-import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut, FORT } from './data.js?v=22';
+import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut, FORT } from './data.js?v=25';
 import { makeOrcBuilding } from './orcbuild.js?v=22';
 import { makeDemonBuilding } from './demonbuild.js?v=22';
 import { makeElfBuilding } from './elfbuild.js?v=22';
@@ -530,6 +530,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     pool: (x, z, r, dur) => { const g = V3(x, gy(x, z) + .03, z); VX.pool(g, '#4adf2a', { r, dur }); VX.puff(V3(x, g.y + .3, z), '#5adf3a', { n: 12, size: 1.4, emi: .4, op: .7, spread: r * .6 }); VX.glow(V3(x, g.y + 1.5, z), PSN, { size: 2.6, dur: .3 }); },
     curse: (x, z, r) => { const g = V3(x, gy(x, z), z); VX.wave(g, PUR, { r, dur: 1, dust: false }); VX.pillar(g, PUR, { r: r * .9, h: 4, dur: 1.2, I: 80 }); VX.after(.4, () => VX.puff(V3(x, g.y + .5, z), '#6a3a8a', { n: 14, size: 1.3, rise: 1, spread: r * .6, op: .6, emi: .3 })); },
     hands: (x, z, r) => { const g = V3(x, gy(x, z), z); VX.claws(g, '#6a2a8a', { r, n: 22, dur: 1.8 }); VX.puff(g, '#4a2a5a', { n: 20, size: 1.8, rise: .6, spread: r * .7, op: .6, r: r * .5 }); },
+    heal: (id, tid) => { const a = ufol(id, 2.6), b = ufol(tid, 1.6); VX.beam(a, b, '#8dff7a', { w: .32, dur: .45, hold: true }); VX.glow(b, '#9bff8a', { size: 1.2, dur: .5, hold: true, light: false }); },
     drain: (id, tid, dur) => { const a = ufol(id, 3), b = ufol(tid, 2.4); VX.beam(a, b, PSN, { w: .4, dur, hold: true }); VX.glow(a, PSN, { size: 1, dur, hold: true, pulse: 30, light: false }); for (let k = 0; k < 8; k++) VX.after(k * dur / 8, () => VX.orb(b(), a(), '#c8ff9a', { dur: .3, size: .3, arc: .5, boom: false })); },
     souls: (id, r, dur) => VX.swirl(ufol(id, 0), '#b8ff9a', { n: 6, r, dur, h: 3.6, size: .55 }),
     soulB: (x0, z0, x1, z1) => VX.orb(V3(x0, gy(x0, z0) + 4, z0), V3(x1, gy(x1, z1) + 2.5, z1), '#b8ff9a', { dur: .35, size: .5, arc: .5, trail: 'smoke', smoke: '#9adf7a' }),
@@ -937,7 +938,13 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
         continue;
       }
       if (u.militia > 0) { u.militia -= dt; if (u.militia <= 0) { u.militia = 0; u.target = null; u.state = 'idle'; if (u.prevRes) gather(u, u.prevRes); u.prevRes = null; } }
-      if (u.def.heal) { u.healT = (u.healT || 0) - dt; if (u.healT <= 0) { u.healT = u.def.heal.cd; let best = null, bf = .98; for (const o of units) if (!o.dead && o.owner === u.owner && !o.def.siege && o.hp < o.maxHp && Math.hypot(o.x - u.x, o.z - u.z) < u.def.heal.range) { const f = o.hp / o.maxHp; if (f < bf) { bf = f; best = o; } } if (best) { best.hp = Math.min(best.maxHp, best.hp + u.def.heal.amt); burst(best.x, best.z, '#9bff8a', 1.8); } } }
+      if (u.def.heal) { u.healT = (u.healT || 0) - dt; if (u.healT <= 0) { u.healT = u.def.heal.cd; const R = u.def.heal.range; let best = null, bf = .98, far = null, ff = .9, fd = 1e9;
+        for (const o of units) { if (o.dead || o.hidden || o.owner !== u.owner || o.def.siege || o.hp >= o.maxHp || o === u && false) continue; const d = Math.hypot(o.x - u.x, o.z - u.z), f = o.hp / o.maxHp; if (d < R) { if (f < bf) { bf = f; best = o; } } else if (d < R + 18 && f < ff && d < fd) { fd = d; far = o; } }
+        if (best) { const amt = Math.min(u.def.heal.amt, best.maxHp - best.hp); best.hp = Math.min(best.maxHp, best.hp + u.def.heal.amt); burst(best.x, best.z, '#9bff8a', 1.8); if (best !== u) vx('heal', u.id, best.id);
+          if (!u.path || !u.path.length) { u.rot = Math.atan2(best.x - u.x, best.z - u.z); if (u.rig && u.rig.has && u.rig.has('Ranged_Magic_Spellcasting') && u.state !== 'attack') u.rig.play('Ranged_Magic_Spellcasting', 1.4, true); }
+          if (best.owner === 0 && onHealPop) onHealPop(Math.round(amt), best.x, best.z);
+          if (u.state === 'idle' && u.healMove) u.healMove = false; }
+        else if (far && u.state === 'idle' && !u.hold) { u.healMove = true; goTo(u, { x: far.x, z: far.z, r: R - 5 }, 'move'); } } }
       if (u.def.raise) { u.raiseCd = (u.raiseCd || 0) - dt; if (u.raiseCd <= 0) { u.raiseCd = 1; const g = grave.find(g => !g.used && T - g.t < 60 && Math.hypot(g.x - u.x, g.z - u.z) < u.def.raise.range); if (g) { g.used = true; u.raiseCd = u.def.raise.cd; if (units.includes(g.u)) { scene.remove(g.u.mesh); scene.remove(g.u.ring); units.splice(units.indexOf(g.u), 1); } for (let k = 0; k < u.def.raise.count; k++) { const f = grid.nearestFree(g.x + k * 2, g.z, 6) || g; const sk = spawnUnit('skelsum', f.x, f.z, u.owner); sk.life = u.def.raise.life; burst(sk.x, sk.z, '#9aff8a', 1.8); } } } }
       if (u.def.lust) { u.lustCd = (u.lustCd || 0) - dt; if (u.lustCd <= 0) { u.lustCd = .8; const o = units.find(o => !o.dead && o.owner === u.owner && !(o.lustT > 0) && (o.state === 'attack' || o.target) && atk(o) && !o.def.siege && Math.hypot(o.x - u.x, o.z - u.z) < u.def.lust.range); if (o) { o.lustT = u.def.lust.dur; u.lustCd = u.def.lust.cd; burst(o.x, o.z, '#ff5a3a', 1.8); } } }
       if (u.def.slow) { u.slowCd = (u.slowCd || 0) - dt; if (u.slowCd <= 0) { const e = findEnemy(u, u.def.slow.range); if (e && e.type === 'unit' && !(e.slowT > 0)) { e.slowT = u.def.slow.dur; u.slowCd = u.def.slow.cd; burst(e.x, e.z, '#c08aff', 1.8); } else u.slowCd = .7; } }
@@ -1280,14 +1287,14 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     if (op === 'revive' && !PL(rp).fallen.includes(A[1])) return;
     API[op](...A);
   }
-  let onTreeFell = null, onGain = null;
+  let onTreeFell = null, onGain = null, onHealPop = null;
   const API = {
     spawn: spawnUnit, players, P: players[0], units, buildings, mines, hall: players[0].hall, scout, mainMine: players[0].mine,
     update, smartOrder, moveTo, stop, gather, returnCargo, place, cancel, train, cancelQueue, build, repair, upgrade, callToArms,
     attack, attackMove, patrol, hold, enemy, alive, atk, research, tier, hasDone, canHit, _add: addBuilding, NEU, towers, learn, canLearn, cast, buy, useItem, revive, heroCount, hasHero, idleWorkers, status, visionSources, canAfford, findEnemy,
     get time() { return T; }, get ended() { return ended; },
     onHit: fn => hitListeners.push(fn),
-    set onTreeFell(f) { onTreeFell = f; }, set onGain(f) { onGain = f; }, set onSound(f) { onSound = f; }, set view(v) { VIEW = v; },
+    set onTreeFell(f) { onTreeFell = f; }, set onGain(f) { onGain = f; }, set onHealPop(f) { onHealPop = f; }, set onSound(f) { onSound = f; }, set view(v) { VIEW = v; },
     snapshot, applySnap, runRemote, get puppet() { return puppet; }, unitModel, _iconBuilding: (k, o = 0) => makeFinal(k, o)
   };
   Object.defineProperty(API, 'hall', { get: () => PL(0).hall });
