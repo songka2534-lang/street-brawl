@@ -56,7 +56,7 @@ export function createSparkle(THREE, { scene, fow, game, camera, renderer, heigh
     }
     const me = game.players[0], team = me ? me.team : 1;
     for (const b of game.buildings) {
-      if (!b.done || b.dead || b.hp <= 0) continue;
+      if (!b.done || b.dead || b.hp <= 0 || b.def.wall) continue;
       const P = game.players[b.owner];
       if (b.owner !== 0 && !(P && P.team === team) && !b.seen) continue;
       const R = RACE[raceOf(b)], s = b.def.size || 10, y = heightAt(b.x, b.z), top = s * .55 + 2;

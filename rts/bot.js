@@ -1,6 +1,6 @@
 /* Asni Wars — a human bot. Plays the same rules as you: gathers, builds, trains, attacks in waves, defends.
    difficulty: 'easy' | 'normal' | 'hard' */
-import { BUILDINGS, UNITS, HALLS, POP_MAX } from './data.js?v=28';
+import { BUILDINGS, UNITS, HALLS, POP_MAX } from './data.js?v=29';
 
 const LEVEL = {
   easy:   { creepParty: 3, boss: false, workers: 12, goldWorkers: 6, firstWave: 300, waveEvery: 170, waveSize: 5, grow: 1, barracks: 1, towers: 0, think: 2.2, armyCap: 14, tier: 1 },
@@ -123,7 +123,8 @@ export function createBot(game, grid, owner, difficulty = 'normal') {
     creepThink(heroes, army);
     const sites = blds().filter(b => !b.done);
     // keep construction sites staffed
-    for (const b of sites) if (!b.builders.size && !units.some(u => u.site === b)) { const w = builder(); if (w) game.build(w, b); }
+    const onWalls = units.filter(u => u.site && u.site.def && u.site.def.wall && !u.dead).length;
+    for (const b of sites) if (!b.builders.size && !units.some(u => u.site === b) && (!b.def.wall || onWalls < 3)) { const w = builder(); if (w) { game.build(w, b); if (b.def.wall) break; } }
     // jobs: gold first, then wood
     const onGold = workers.filter(u => u.res && u.res.type === 'mine' || u.state === 'inMine').length;
     for (const w of workers) {
@@ -173,6 +174,20 @@ export function createBot(game, grid, owner, difficulty = 'normal') {
       const lm = blds().find(b => b.kind === K.lumber && b.done && !b.researching);
       const fi = lm ? lm.def.research.findIndex(r => r.id === 'fort') : -1;
       if (lm && fi >= 0 && spare && difficulty !== 'easy' && (me.tech.fort || 0) < T) game.research(lm, fi);
+      // walls (Dec 2026): a ring round the base once the army is up, gates facing the map centre and the lumber mill, then wall research
+      const c = me.base;
+      if (difficulty !== 'easy' && !me.wallPts && army.length >= 8) { me.wallPts = []; for (let a = 0; a <= 360; a += 5) me.wallPts.push([c.x + Math.cos(a * Math.PI / 180) * 60, c.z + Math.sin(a * Math.PI / 180) * 60]); }
+      if (me.wallPts && !me.wallDone && me.gold > 220 && me.wood > 320 && blds().filter(o => o.def.wall && !o.done).length < 4) {
+        const ws = mine().filter(u => u.def.worker && !(u.militia > 0) && (u.state === 'idle' || (u.res && u.res.type === 'tree'))).slice(0, 2);
+        if (ws.length) { const got = game.placeWall(ws, me.wallPts, owner, 8); if (!got.length) me.wallDone = true; }
+      }
+      const wl = blds().filter(o => o.def.wall && o.done);
+      if (wl.length > 10 && wl.filter(o => o.def.gate).length < 2) {
+        const want = [{ x: 0, z: 0 }, lm || h].slice(0, 2);
+        for (const t of want) { if (wl.some(o => o.def.gate && Math.hypot(o.x - t.x, o.z - t.z) < Math.hypot(c.x - t.x, c.z - t.z) - 30)) continue; const g = wl.filter(o => !o.def.gate).sort((a, b) => Math.hypot(a.x - t.x, a.z - t.z) - Math.hypot(b.x - t.x, b.z - t.z))[0]; if (g && game.canAfford({ gold: 15, wood: 10 }, owner, false)) { game.setGate(g); break; } }
+      }
+      const wi = lm ? lm.def.research.findIndex(r => r.id === 'wall') : -1;
+      if (lm && !lm.researching && wi >= 0 && wl.length > 10 && spare && (me.tech.wall || 0) < T - 1) game.research(lm, wi);
     }
     const sm = blds().find(b => b.kind === K.smith && b.done && !b.researching);
     if (sm && army.length >= 6 && !saving) game.research(sm, (me.tech.weapon <= me.tech.armor) ? 0 : 1);

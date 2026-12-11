@@ -1,5 +1,5 @@
 /* Asni Wars — bottom HUD: info panel + command card (4 x 3), rebuilt from the current selection. */
-import { BUILDINGS, BUILD_MENU, UNITS, ABILITIES, ITEMS, SHOP_ITEMS, HERO_XP } from './data.js?v=28';
+import { BUILDINGS, BUILD_MENU, UNITS, ABILITIES, ITEMS, SHOP_ITEMS, HERO_XP } from './data.js?v=29';
 /* skills are always at full power now: show only the top value of 'a/b/c' and drop the old learn-level notes */
 const fullDesc = d => String(d || '').replace(/\s*\(เรียนได้เลเวล \d+\)/g, '').replace(/(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)/g, '$3');
 
@@ -51,10 +51,18 @@ export function commands(game, sel, menu, mode) {
       slots[6] = { icon: 'x:return', label: 'ส่งของกลับ', key: 'C', act: 'return', disabled: !units.some(u => u.carry), title: 'นำทองหรือไม้ที่ถืออยู่ไปส่งที่อาคารที่ใกล้ที่สุด' };
       slots[7] = { icon: 'x:repair', label: 'ซ่อม', key: 'R', act: 'target:repair', pressed: pm('repair'), title: 'คลิกที่อาคารที่เสียหาย (ใช้ทองและไม้เล็กน้อย)' };
       slots[8] = { icon: 'x:build', label: 'สร้างอาคาร', key: 'B', act: 'menu:build', title: 'เปิดเมนูสร้างอาคาร' };
+      const W = BUILDINGS.wall; slots[9] = { icon: 'b:wall', label: 'สร้างกำแพง', key: 'W', act: 'wall', cost: cost(W.gold, W.wood), pressed: !!(mode && mode.act === 'wall'), title: 'กดค้างแล้วลากบนพื้นเพื่อวาดแนวกำแพง โค้งหรือวงกลมก็ได้ ปล่อยเพื่อสร้าง · ราคาต่อท่อน ทอง ' + W.gold + ' ไม้ ' + W.wood };
     }
     return slots;
   }
   const b = blds[0];
+  if (b.def.wall && b.done) {
+    const G = BUILDINGS.gate, W = BUILDINGS.wall, n = blds.filter(o => o.def.wall).length;
+    slots[0] = b.def.gate ? { icon: 'b:wall', label: 'เปลี่ยนเป็นกำแพง', key: 'G', act: 'gate', title: 'ปิดเป็นกำแพงทึบ ไม่มีใครผ่านได้' }
+      : { icon: 'b:gate', label: 'เปลี่ยนเป็นประตู', key: 'G', act: 'gate', cost: cost(G.gold - W.gold, G.wood - W.wood), title: 'ทหารฝ่ายเราเดินผ่านได้ ศัตรูต้องทุบให้พัง' };
+    slots[11] = { icon: 'x:cancel', label: n > 1 ? `รื้อถอน ${n} ท่อน` : 'รื้อถอน', key: 'Delete', keyLabel: 'Del', act: 'demolish', title: 'รื้อกำแพงที่เลือก ได้ทรัพยากรคืนครึ่งหนึ่ง' };
+    return slots;
+  }
   if (!b.done) { slots[11] = { icon: 'x:cancel', label: 'ยกเลิกการสร้าง', key: 'Escape', keyLabel: 'Esc', act: 'cancel', title: 'ยกเลิกแล้วได้เงินคืน 75%' }; return slots; }
   if (b.upgrading) { slots[11] = { icon: 'x:cancel', label: 'ยกเลิกยกระดับ', key: 'Escape', keyLabel: 'Esc', act: 'cancel', title: 'ยกเลิกแล้วได้เงินคืนเต็ม' }; return slots; }
   if (b.def.trains) {

@@ -1,6 +1,7 @@
 /* Asni Wars — game simulation: economy, building, training, and combat for several players.
    Player 0 is you (blue, team 1); bots are other owners (red, team 2). */
-import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut, FORT } from './data.js?v=28';
+import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut, FORT, WALL_LEN, WALL_TIER } from './data.js?v=29';
+import { wallMesh, setDoor } from './walls.js?v=1';
 import { makeOrcBuilding } from './orcbuild.js?v=22';
 import { makeDemonBuilding } from './demonbuild.js?v=22';
 import { makeElfBuilding } from './elfbuild.js?v=22';
@@ -32,7 +33,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   const alive = e => e && !e.dead && (e.type === 'unit' ? units.includes(e) : buildings.includes(e));
   const tier = o => buildings.reduce((t, b) => b.owner === o && b.done && HALLS.includes(b.kind) ? Math.max(t, b.def.tier) : t, 0);
   const hasDone = (o, k) => buildings.some(b => b.owner === o && b.done && (b.kind === k || b.def.base === k));
-  const fortHp = (def, o) => Math.round(def.hp * (1 + FORT.hp * (PL(o).tech.fort || 0)));
+  const fortHp = (def, o) => Math.round(def.hp * (1 + FORT.hp * (PL(o).tech.fort || 0)) * (def.wall ? WALL_TIER[PL(o).tech.wall || 0].hp : 1));
   const recalcPop = o => { PL(o).popCap = Math.min(POP_MAX, buildings.reduce((n, b) => n + (b.owner === o && b.done ? b.def.pop || 0 : 0), 0)); };
   const fx = [];
   const healGeo = new THREE.RingGeometry(.8, 1.3, 20).rotateX(-Math.PI / 2);
@@ -120,7 +121,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     u.ring.position.set(u.x, gy + .2, u.z); u.ring.visible = u.sel && !u.hidden && !u.dead && u.mesh.visible;
   }
   const atk = u => u.militia > 0 ? MILITIA : u.atkC || u.def.attack;
-  const armorOf = e => e.type === 'unit' ? (e.militia > 0 ? MILITIA.armor : e.def.armor || 0) + (e.def.siege || e.def.creep ? 0 : PL(e.owner).tech.armor * 2) + (e.heroArmor || 0) + (e.auraArmor || 0) : (e.def.armor || 0) + (PL(e.owner).tech.fort || 0) * FORT.armor;
+  const armorOf = e => e.type === 'unit' ? (e.militia > 0 ? MILITIA.armor : e.def.armor || 0) + (e.def.siege || e.def.creep ? 0 : PL(e.owner).tech.armor * 2) + (e.heroArmor || 0) + (e.auraArmor || 0) : (e.def.armor || 0) + (PL(e.owner).tech.fort || 0) * FORT.armor + (e.def.wall ? WALL_TIER[PL(e.owner).tech.wall || 0].armor : 0);
   const pas = (u, m) => { if (!u.ab) return 0; for (const id of u.def.abilities) if ((ABILITIES[id].mech || id) === m && u.ab[id]) return u.ab[id]; return 0; };
   const spd = u => (u.def.speed + (u.speedBonus || 0)) * (u.slowT > 0 ? .5 : 1) * (1 + (u.msB || 0)) * (u.invisT > 0 ? 1.4 : 1);
   function heroStats(u) {
@@ -137,8 +138,9 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   const canHit = (a, t) => !(t.type === 'unit' && t.def.flying) || (a.missile && !a.ground);
 
   /* ---------- buildings ---------- */
-  function addBuilding(kind, x, z, done, owner = 0) {
+  function addBuilding(kind, x, z, done, owner = 0, seg) {
     const def = BUILDINGS[kind], pl = PL(owner);
+    if (def.wall) return addWall(kind, seg || [x - 2, z, x + 2, z], done, owner);
     const b = { id: nextId++, type: 'building', kind, def, owner, x, z, size: def.size, hp: done ? fortHp(def, owner) : def.hp * .1, maxHp: fortHp(def, owner), progress: done ? 1 : 0, done, queue: [], rally: null, builders: new Set(), sel: false, stageIdx: -1, cd: 0, lastHit: -99, seen: owner === 0 };
     setModel(b);
     b.ring = makeRing(def.size / 2 + 1, true, owner); b.ring.position.set(x, heightAt(x, z) + .25, z); scene.add(b.ring);
@@ -150,6 +152,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     return b;
   }
   function setModel(b) {
+    if (b.def.wall) return wallModel(b);
     const def = b.def, col = PL(b.owner).color;
     if (b.final) { scene.remove(b.final); scene.remove(b.decor); }
     b.final = makeFinal(b.kind, b.owner);
@@ -160,6 +163,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   /* the finished look of a building (also used for the command-card icons) */
   function makeFinal(kind, owner) {
     const def = BUILDINGS[kind], col = PL(owner).color, b = { kind, owner };
+    if (def.wall) { const g = new THREE.Group(), race = PL(owner).race || 'human'; for (const s of [-1, 1]) { const m = wallMesh(THREE, { race, tier: 0, len: WALL_LEN, gate: def.gate && s > 0, endPost: s > 0, hex: PL(owner).hex, patch: m => fow.patch(m) }); m.position.x = s * WALL_LEN / 2; m.rotation.y = s > 0 ? 0 : 0; g.add(m); } g.scale.setScalar(1.6); g.userData.height = 6; return g; }
     const mdl = Array.isArray(def.model) ? def.model[Math.floor(Math.random() * def.model.length)] : def.model;
     b.final = (def.orc || def.demon || def.elf) ? (() => { const w = new THREE.Group(), o = (def.demon ? makeDemonBuilding : def.elf ? makeElfBuilding : makeOrcBuilding)(THREE, def.base || b.kind, def.size, PL(b.owner).hex, m => fow.patch(m)); if (def.up) o.scale.multiplyScalar(1.12); w.add(o); w.userData.height = o.userData.height; return w; })() : model(THREE, `${col}/building_${mdl}_${col}`, def.size * BUILDING_FIT);
     if (def.corners) for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const t = model(THREE, `${col}/building_tower_A_${col}`, def.size * .3); t.position.set(sx * def.size * .42, 0, sz * def.size * .42); b.final.add(t); }
@@ -193,6 +197,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     }
   }
   function setStage(b, i) {
+    if (b.def.wall) { b.final.scale.y = .12 + .88 * b.progress; return; }
     if (b.stageIdx === i) return;
     if (b.stage) scene.remove(b.stage);
     b.stage = model(THREE, STAGES[i], b.size * .95); b.stage.position.set(b.x, heightAt(b.x, b.z), b.z); scene.add(b.stage);
@@ -204,12 +209,14 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     b.final.visible = true; b.decor.visible = true;
     const pl = PL(b.owner); pl.popCap = Math.min(POP_MAX, pl.popCap + (b.def.pop || 0));
     if (b.owner === 0) { toast('สร้างเสร็จ: ' + b.def.name); onSound && onSound('done'); }
+    const was = [...b.builders];
     for (const u of b.builders) if (u.state === 'building') { u.state = 'idle'; }
     b.builders.clear();
+    if (b.def.wall) { b.final.scale.y = 1; if (b.def.gate) b.gateK = 0; nextWall(was, b); }
   }
   function removeBuilding(b, destroyed) {
     scene.remove(b.final); scene.remove(b.decor); if (b.stage) scene.remove(b.stage); scene.remove(b.ring);
-    grid.stampRect(b.x, b.z, b.size, 0);
+    if (b.def.wall) { unstampWall(b); for (const u of units) if (u.target === b || (u.blockedT && Math.hypot(u.x - b.x, u.z - b.z) < 30)) u.blockedT = 0; } else grid.stampRect(b.x, b.z, b.size, 0);
     const pl = PL(b.owner);
     if (b.done) pl.popCap -= b.def.pop || 0;
     for (const q of b.queue) pl.popUsed -= UNITS[q.kind].pop || 0;
@@ -217,9 +224,130 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     b.dead = true;
     if (destroyed) {
       snd(b.size >= 14 ? 'big' : 'explode', b.x, b.z);
+      if (b.def.wall) { burst(b.x, b.z, '#b4a890', 3); checkEnd(); return; }
       const r = model(THREE, 'neutral/building_destroyed', b.size * .9); r.position.set(b.x, heightAt(b.x, b.z), b.z); r.visible = b.final.visible || b.seen; scene.add(r); rubble.push({ mesh: r, t: 60 });
     }
     checkEnd();
+  }
+
+  /* ---------- walls (Dec 2026): free-hand lines of short rotated segments, gates, towers set into the line ---------- */
+  let wallGroup = 1;
+  const TOWER_KINDS = new Set(Object.values(RACE_KIT).map(k => k.tower));
+  const wallTeam = o => PL(o).team || (o + 1);
+  function stampWall(b) { const [x1, z1, x2, z2] = b.seg; grid.stampSeg(x1, z1, x2, z2, b.def.gate ? 6 : 5, wallTeam(b.owner)); }
+  function unstampWall(b) {
+    const [x1, z1, x2, z2] = b.seg; grid.stampSeg(x1, z1, x2, z2, 0);
+    for (const o of buildings) if (o !== b && o.def.wall && !o.dead && Math.hypot(o.x - b.x, o.z - b.z) < 8) stampWall(o);   // neighbours that shared cells keep their seal
+  }
+  function addWall(kind, seg, done, owner = 0, o = {}) {
+    const def = BUILDINGS[kind], pl = PL(owner), [x1, z1, x2, z2] = seg;
+    const b = { id: nextId++, type: 'building', kind, def, owner, x: (x1 + x2) / 2, z: (z1 + z2) / 2, size: def.size, seg: seg.slice(), len: Math.hypot(x2 - x1, z2 - z1), ang: Math.atan2(-(z2 - z1), x2 - x1),
+      endPost: !!o.endPost, group: o.group || 0, hp: done ? fortHp(def, owner) : def.hp * .1, maxHp: fortHp(def, owner), progress: done ? 1 : 0, done, queue: [], rally: null, builders: new Set(), sel: false, stageIdx: -1, cd: 0, lastHit: -99, seen: owner === 0, gateK: 0 };
+    wallModel(b);
+    b.ring = makeRing(b.len / 2 + .6, false, owner); b.ring.position.set(b.x, heightAt(b.x, b.z) + .25, b.z); scene.add(b.ring);
+    stampWall(b);
+    buildings.push(b);
+    if (!done) setStage(b, 0);
+    for (const u of units) if (!u.def.flying && !u.dead && !grid.isWalkable(u.x, u.z) && !(b.def.gate)) { const f = grid.nearestFree(u.x, u.z, 8); if (f) { u.x = f.x; u.z = f.z; } }
+    return b;
+  }
+  function wallModel(b) {
+    const vis = b.final ? b.final.visible : b.owner === 0, sy = b.final ? b.final.scale.y : 1;
+    if (b.final) scene.remove(b.final); if (b.decor) scene.remove(b.decor);
+    const pl = PL(b.owner);
+    b.final = wallMesh(THREE, { race: pl.race || 'human', tier: pl.tech.wall || 0, len: b.len, gate: !!b.def.gate, endPost: b.endPost, hex: pl.hex, patch: m => fow.patch(m) });
+    const y = Math.min(heightAt(b.seg[0], b.seg[1]), heightAt(b.seg[2], b.seg[3]), heightAt(b.x, b.z));
+    b.final.position.set(b.x, y, b.z); b.final.rotation.y = b.ang; b.final.scale.y = b.done ? 1 : sy; b.final.visible = vis;
+    b.decor = new THREE.Group(); b.smoke = null; b.tierSeen = pl.tech.wall || 0;
+    scene.add(b.final);
+    if (b.def.gate) setDoor(b.final, b.gateK || 0);
+  }
+  /* builders who finish a segment walk on to the nearest unfinished one of the same line */
+  function nextWall(us, b) {
+    for (const u of us) {
+      if (u.dead || !u.def.worker) continue;
+      let best = null, bd = 1e9;
+      for (const o of buildings) if (o.def.wall && !o.done && o.owner === u.owner && (o.group === b.group || Math.hypot(o.x - b.x, o.z - b.z) < 12)) { const d = Math.hypot(o.x - u.x, o.z - u.z) + o.builders.size * 6; if (d < bd) { bd = d; best = o; } }
+      if (best) build(u, best);
+    }
+  }
+  /* gates swing open for their own side and shut when an enemy is close */
+  function gateTick(b, dt) {
+    b.gateT = (b.gateT || 0) - dt;
+    if (b.gateT <= 0) { b.gateT = .25; let mine = false, foe = false;
+      for (const u of units) { if (u.dead || u.def.flying) continue; const d = Math.hypot(u.x - b.x, u.z - b.z); if (d > 9) continue; if (enemy(b.owner, u.owner)) { if (d < 7) foe = true; } else if (u.owner !== NEU) mine = true; }
+      b.gateWant = mine && !foe ? 1 : 0; }
+    const k = b.gateK || 0, w = b.gateWant || 0; if (k !== w) { b.gateK = w > k ? Math.min(1, k + dt * 2.5) : Math.max(0, k - dt * 2.5); setDoor(b.final, b.gateK); }
+  }
+  /* resample a dragged path into segments of WALL_LEN; ok = free ground (own walls may be touched) and explored */
+  function planWall(pts, owner = 0) {
+    const P = []; for (const p of pts) { const q = Array.isArray(p) ? { x: p[0], z: p[1] } : p; if (!P.length || Math.hypot(q.x - P[P.length - 1].x, q.z - P[P.length - 1].z) > .5) P.push(q); }
+    if (P.length < 2) return [];
+    let total = 0; for (let i = 1; i < P.length; i++) total += Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z);
+    const closed = total > 18 && Math.hypot(P[0].x - P[P.length - 1].x, P[0].z - P[P.length - 1].z) < 7;
+    if (closed) P.push({ x: P[0].x, z: P[0].z });
+    const out = []; let cur = { ...P[0] }, i = 1;
+    while (i < P.length) {
+      let need = WALL_LEN, x = cur.x, z = cur.z, k = i, nx = null;
+      while (k < P.length) { const d = Math.hypot(P[k].x - x, P[k].z - z); if (d >= need) { const t = need / d; nx = { x: x + (P[k].x - x) * t, z: z + (P[k].z - z) * t }; break; } need -= d; x = P[k].x; z = P[k].z; k++; }
+      if (!nx) { const last = P[P.length - 1], d = Math.hypot(last.x - cur.x, last.z - cur.z); if (d >= 1.6) out.push({ x1: cur.x, z1: cur.z, x2: last.x, z2: last.z }); else if (out.length) { out[out.length - 1].x2 = last.x; out[out.length - 1].z2 = last.z; } break; }
+      out.push({ x1: cur.x, z1: cur.z, x2: nx.x, z2: nx.z }); cur = nx; i = k;
+    }
+    const half = 450;
+    for (const s of out) {
+      const mx = (s.x1 + s.x2) / 2, mz = (s.z1 + s.z2) / 2;
+      let ok = Math.max(Math.abs(s.x1), Math.abs(s.z1), Math.abs(s.x2), Math.abs(s.z2)) < half;
+      if (ok) { let bad = false; let fr = 0, all = 0; grid.segCells(s.x1, s.z1, s.x2, s.z2, 1.45, k => { const v = grid.block[k]; all++; if (v === 0 || v === 5 || v === 6) fr++; else if (v !== 1) bad = true; }); if (fr < all * .35) bad = true;   /* trees may stand in the line (they block too); buildings, water and rock may not */ ok = !bad; }
+      if (ok) ok = !buildings.some(o => o.def.wall && Math.hypot(o.x - mx, o.z - mz) < 2.4);   // not on top of an existing segment
+      if (ok && owner === 0) ok = fow.isExplored(s.x1, s.z1) && fow.isExplored(s.x2, s.z2) && fow.isExplored(mx, mz);
+      s.ok = ok;
+    }
+    return out;
+  }
+  function placeWall(workers, pts, owner, max = 1e9) {
+    owner = owner != null ? owner : (workers[0] ? workers[0].owner : 0);
+    const def = BUILDINGS.wall, plan = planWall(pts, owner), pl = PL(owner);
+    if (def.tier > tier(owner)) return [];
+    const placed = [], group = wallGroup++;
+    let broke = false;
+    for (let i = 0; i < plan.length; i++) {
+      const s = plan[i]; if (!s.ok) continue;
+      if (placed.length >= max) break;
+      if (pl.gold < def.gold || pl.wood < def.wood) { broke = true; break; }
+      pay(def, owner);
+      const nextOk = plan[i + 1] && plan[i + 1].ok;
+      placed.push(addWall('wall', [s.x1, s.z1, s.x2, s.z2], false, owner, { group, endPost: !nextOk }));
+    }
+    if (owner === 0) { if (broke) toast(placed.length ? `ทรัพยากรพอสร้างได้ ${placed.length} ท่อน` : (pl.gold < def.gold ? 'ทองไม่พอ' : 'ไม้ไม่พอ')); else if (!placed.length) toast('วางกำแพงตรงนี้ไม่ได้ (ติดต้นไม้ อาคาร หรือน้ำ)'); }
+    const ws = workers.filter(u => u.def.worker && !u.dead);
+    const todo = placed.slice();
+    for (const u of ws) { if (!todo.length) break; let bi = 0, bd = 1e9; todo.forEach((b, j) => { const d = Math.hypot(b.x - u.x, b.z - u.z); if (d < bd) { bd = d; bi = j; } }); build(u, todo[bi]); if (todo.length > 1) todo.splice(bi, 1); }
+    return placed;
+  }
+  /* wall <-> gate */
+  function setGate(b) {
+    if (!b || !b.def.wall || !b.done) return false;
+    const toGate = !b.def.gate, G = BUILDINGS.gate, W = BUILDINGS.wall, pl = PL(b.owner);
+    if (toGate) { const c = { gold: G.gold - W.gold, wood: G.wood - W.wood }; if (!canAfford(c, b.owner)) return false; pay(c, b.owner); }
+    const f = b.hp / b.maxHp; unstampWall(b); b.kind = toGate ? 'gate' : 'wall'; b.def = toGate ? G : W; b.maxHp = fortHp(b.def, b.owner); b.hp = b.maxHp * f; b.gateK = 0; stampWall(b); wallModel(b);
+    if (b.owner === 0) toast(toGate ? 'เปลี่ยนเป็นประตูแล้ว ฝ่ายเราเดินผ่านได้' : 'เปลี่ยนกลับเป็นกำแพงแล้ว');
+    return true;
+  }
+  function demolish(list) {
+    for (const b of [].concat(list)) { if (!b || b.dead || !b.def.wall) continue; if (b.done) refund(b.def, .5, b.owner); else refund(b.def, .75, b.owner); removeBuilding(b, false); }
+  }
+  /* is this spot free for a building? towers may stand on the owner's own wall: the segments under them go */
+  function spotFree(kind, x, z, owner = 0) {
+    const def = BUILDINGS[kind];
+    if (grid.rectFree(x, z, def.size)) return { walls: [] };
+    if (!TOWER_KINDS.has(kind)) return null;
+    const h = def.size / 2 + 1.2, walls = buildings.filter(o => o.def.wall && o.owner === owner && (() => { const [x1, z1, x2, z2] = o.seg, dx = x2 - x1, dz = z2 - z1, t = Math.max(0, Math.min(1, ((x - x1) * dx + (z - z1) * dz) / (dx * dx + dz * dz))); return Math.max(Math.abs(x1 + dx * t - x), Math.abs(z1 + dz * t - z)) < h; })());
+    if (!walls.length) return null;
+    for (const w of walls) { const [x1, z1, x2, z2] = w.seg; grid.stampSeg(x1, z1, x2, z2, 0); }
+    const ok = grid.rectFree(x, z, def.size);
+    for (const w of walls) stampWall(w);
+    const hb = def.size / 2 + .5;
+    return ok ? { walls: walls.filter(w => Math.abs(w.x - x) < hb && Math.abs(w.z - z) < hb), keep: walls.filter(w => !(Math.abs(w.x - x) < hb && Math.abs(w.z - z) < hb)) } : null;
   }
 
   /* ---------- costs ---------- */
@@ -243,7 +371,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     const t0 = performance.now();
     while (pathQ.length && performance.now() - t0 < 6) {
       const u = pathQ.shift(); if (!u.goal || u.dead) continue;
-      u.path = grid.findPath(u.x, u.z, u.goal, u.goal.near ? 12000 : 60000) || []; u.waiting = false;
+      u.path = grid.findPath(u.x, u.z, u.goal, u.goal.near ? 12000 : 60000, PL(u.owner).team || 0) || []; { const e = u.path[u.path.length - 1], gx = u.goal.x, gz = u.goal.z, gr = (u.goal.half || 0) + (u.goal.r || 0) + (u.goal.near ? 2 : 6); if (!u.def.flying && e && Math.hypot(e.x - gx, e.z - gz) > gr) u.blockedT = T + 6; else u.blockedT = 0; } u.waiting = false;
     }
   }
   function reached(u, g) {
@@ -256,8 +384,10 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     if (!u.path || !u.path.length) return 'stuck';
     const p = u.path[0], dx = p.x - u.x, dz = p.z - u.z, d = Math.hypot(dx, dz);
     const sp = spd(u) * dt;
+    const nx = d <= sp ? p.x : u.x + dx / d * sp, nz = d <= sp ? p.z : u.z + dz / d * sp;
+    if (!u.def.flying && grid.wallAt(nx, nz, PL(u.owner).team || 0) && !grid.wallAt(u.x, u.z, PL(u.owner).team || 0)) { u.path = []; return 'stuck'; }   /* walls are solid even when a path cuts a corner */
     if (d <= sp) { u.x = p.x; u.z = p.z; u.path.shift(); }
-    else { u.x += dx / d * sp; u.z += dz / d * sp; }
+    else { u.x = nx; u.z = nz; }
     face(u, Math.atan2(dx, dz), dt);
     return 'go';
   }
@@ -300,9 +430,12 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     owner = owner != null ? owner : (workers[0] ? workers[0].owner : 0);
     if (def.tier > tier(owner)) { if (owner === 0) toast(`ต้องยกระดับศาลากลางเป็น Tier ${def.tier} ก่อน`); return null; }
     if (!canAfford(def, owner)) return null;
-    if (!grid.rectFree(x, z, def.size)) { if (owner === 0) toast('วางตรงนี้ไม่ได้'); return null; }
+    const clear = spotFree(kind, x, z, owner); if (!clear) { if (owner === 0) toast('วางตรงนี้ไม่ได้'); return null; }
     pay(def, owner);
+    for (const w of clear.walls) removeBuilding(w, false);
+    if (clear.keep) for (const w of clear.keep) { const [x1, z1, x2, z2] = w.seg; grid.stampSeg(x1, z1, x2, z2, 0); }
     const b = addBuilding(kind, x, z, false, owner);
+    if (clear.keep) for (const o of clear.keep) stampWall(o);
     const w = workers.filter(u => u.def.worker && !u.dead).sort((a, c) => Math.hypot(a.x - x, a.z - z) - Math.hypot(c.x - x, c.z - z))[0];
     if (w) build(w, b);
     return b;
@@ -390,7 +523,9 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       if (w < bd && visibleTo(u.owner, e)) { bd = w; best = e; }
     }
     if (best) return best;
-    for (const b of buildings) { if (!enemy(u.owner, b.owner)) continue; const d = Math.hypot(b.x - u.x, b.z - u.z) - b.size / 2; if (d < radius && d < bd && visibleTo(u.owner, b)) { bd = d; best = b; } }
+    const walls = (u.blockedT || 0) > T;   // walls only draw units that cannot path past them
+    for (const b of buildings) { if (!enemy(u.owner, b.owner) || (b.def.wall && !walls)) continue; const d = Math.hypot(b.x - u.x, b.z - u.z) - b.size / 2; if (d < radius && d < bd && visibleTo(u.owner, b)) { bd = d; best = b; } }
+    if (best && best.def && best.def.wall) u.wallAuto = best;
     return best;
   }
   function attack(list, target) {
@@ -973,6 +1108,8 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
           else if (a && think) { const e = findEnemy(u, a.range + u.def.radius + 3); if (e) u.target = e; }
           break;
         case 'attack':
+          if (u.target && u.target === u.wallAuto && !((u.blockedT || 0) > T) && think) { u.target = null; u.wallAuto = null; }
+          else if (think && (u.blockedT || 0) > T && u.target && !(u.target.def && u.target.def.wall) && atk(u)) { let w = null, wd = 12; for (const o of buildings) if (o.def.wall && enemy(u.owner, o.owner) && !o.dead) { const d = Math.hypot(o.x - u.x, o.z - u.z); if (d < wd) { wd = d; w = o; } } if (w) { u.target = w; u.wallAuto = w; u.chaseT = 0; } }   /* walled off from what it wants: break through */   /* a wall picked up on the way stops mattering once there is a way past */
           if (!fight(u, dt, false)) {
             u.state = u.after || 'idle';
             if (u.state === 'amove' || u.state === 'patrol') goTo(u, { x: u.amove.x, z: u.amove.z, r: 1.6 });
@@ -1014,7 +1151,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
           if (u.timer <= 0) {
             snd('chop', u.x, u.z);
             const amt = Math.min(CARRY + PL(u.owner).tech.lumber * 2, t.wood); t.wood -= amt; u.carry = { type: 'wood', amt };
-            if (t.wood <= 0) { world.fellTree(t); grid.stampTree(t, false); onTreeFell && onTreeFell(t); EV.push(['f', Math.round(t.x * 10) / 10, Math.round(t.z * 10) / 10]); }
+            if (t.wood <= 0) { world.fellTree(t); grid.stampTree(t, false); for (const o of buildings) if (o.def.wall && Math.hypot(o.x - t.x, o.z - t.z) < 7) stampWall(o); onTreeFell && onTreeFell(t); EV.push(['f', Math.round(t.x * 10) / 10, Math.round(t.z * 10) / 10]); }
             returnCargo(u);
           }
           break;
@@ -1071,7 +1208,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     for (const u of units) if (!u.dead) placeUnit(u);
 
     for (const b of buildings.slice()) {
-      if (b.owner !== 0) { if (!b.seen && fow.isVisible(b.x, b.z)) b.seen = true; const show = b.seen; b.final.visible = show && b.done; b.decor.visible = show && b.done; if (b.stage) b.stage.visible = show; }
+      if (b.owner !== 0) { if (!b.seen && fow.isVisible(b.x, b.z)) b.seen = true; const show = b.seen; b.final.visible = show && (b.done || b.def.wall); b.decor.visible = show && b.done; if (b.stage) b.stage.visible = show; }
       if (!b.done) {
         const n = b.builders.size;
         if (n) { const rate = (1 + .6 * (n - 1)) / b.def.time * PL(b.owner).mul; b.progress = Math.min(1, b.progress + rate * dt); b.hp = Math.min(b.maxHp, b.hp + b.maxHp * .9 * rate * dt); setStage(b, Math.min(3, Math.floor(b.progress * 4))); if (b.progress >= 1) finish(b); }
@@ -1080,11 +1217,13 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
         if (up.t >= up.time) { const frac = b.hp / b.maxHp; b.upgrading = null; b.kind = up.to; b.def = BUILDINGS[up.to]; b.maxHp = fortHp(b.def, b.owner); b.hp = b.maxHp * frac; setModel(b); recalcPop(b.owner); b.final.visible = b.decor.visible = true; if (b.owner === 0) toast('ยกระดับเสร็จ: ' + b.def.name); }
       } else if (b.researching) {
         const r = b.researching; r.t += dt;
-        if (r.t >= r.time) { PL(b.owner).tech[r.id] = r.lvl; b.researching = null; if (r.id === 'fort') for (const o of buildings) if (o.owner === b.owner) { const f = o.hp / o.maxHp; o.maxHp = fortHp(o.def, o.owner); o.hp = o.maxHp * f; } if (b.owner === 0) toast(`วิจัยเสร็จ: ${r.name} ระดับ ${r.lvl}`); }
+        if (r.t >= r.time) { PL(b.owner).tech[r.id] = r.lvl; b.researching = null; if (r.id === 'fort' || r.id === 'wall') for (const o of buildings) if (o.owner === b.owner) { const f = o.hp / o.maxHp; o.maxHp = fortHp(o.def, o.owner); o.hp = o.maxHp * f; if (r.id === 'wall' && o.def.wall) wallModel(o); } if (b.owner === 0) toast(`วิจัยเสร็จ: ${r.name} ระดับ ${r.lvl}`); }
       } else if (b.queue.length) {
         const q = b.queue[0]; q.t += dt * PL(b.owner).mul * (b.def.trainMul || 1);
         if (q.t >= q.total) { b.queue.shift(); if (q.revive) reviveHero(b, q.revive); else spawnFrom(b, q.kind); }
       }
+      if (b.done && b.def.gate) gateTick(b, dt);
+      if (b.def.wall && b.tierSeen !== (PL(b.owner).tech.wall || 0)) { const f = b.hp / b.maxHp; b.maxHp = fortHp(b.def, b.owner); b.hp = b.maxHp * f; wallModel(b); }
       if (b.done && b.def.attack) {   // towers
         b.cd -= dt;
         if (b.cd <= 0) { const t = (b.target && alive(b.target) && Math.hypot(b.target.x - b.x, b.target.z - b.z) < b.def.attack.range + 4 && !b.target.dead) ? b.target : findEnemyFrom(b, b.def.attack.range); b.target = t; if (t) { b.cd = b.def.attack.cd; const a = b.def.attack; shoot(b, t, a.dmg[0] + Math.random() * (a.dmg[1] - a.dmg[0])); } }
@@ -1121,7 +1260,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   }
   function checkEnd() {
     if (ended) return;
-    for (const p of players) if (p.alive && !p.neutral && !buildings.some(b => b.owner === p.id)) { p.alive = false; if (p.id !== 0) toast('ฝ่ายศัตรูถูกกำจัดแล้ว!'); }
+    for (const p of players) if (p.alive && !p.neutral && !buildings.some(b => b.owner === p.id && !b.def.wall)) { p.alive = false; if (p.id !== 0) toast('ฝ่ายศัตรูถูกกำจัดแล้ว!'); }
     const teamsLeft = new Set(players.filter(p => p.alive && !p.neutral).map(p => p.team));
     if (teamsLeft.size <= 1 && players.length > 2) { ended = true; endWin = teamsLeft.has(PL(0).team); onEnd && onEnd(endWin); }
   }
@@ -1183,7 +1322,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   function snapshot() {
     const U = units.map(u => [u.id, u.kind, u.owner, r1(u.x), r1(u.z), Math.round(u.rot * 100) / 100, Math.round(u.hp), u.maxHp, u.state, FL(u),
       u.def.hero ? [u.level, Math.floor(u.xp), u.points, Math.round(u.mana), u.items, u.def.abilities.map(a => u.ab[a]), u.def.abilities.map(a => Math.max(0, Math.round(u.cds[a] || 0)))] : 0]);
-    const B = buildings.map(b => [b.id, b.kind, b.owner, b.x, b.z, Math.round(b.hp), b.maxHp, b.done ? 1 : 0, Math.round(b.progress * 100), b.queue.map(q => [q.kind, Math.round(q.t), q.total, q.revive ? q.revive.id : 0]), b.upgrading ? [b.upgrading.to, Math.round(b.upgrading.t), b.upgrading.time] : 0, b.researching ? [b.researching.id, b.researching.name, b.researching.lvl, Math.round(b.researching.t), b.researching.time] : 0, b.rally ? 1 : 0]);
+    const B = buildings.map(b => [b.id, b.kind, b.owner, b.x, b.z, Math.round(b.hp), b.maxHp, b.done ? 1 : 0, Math.round(b.progress * 100), b.queue.map(q => [q.kind, Math.round(q.t), q.total, q.revive ? q.revive.id : 0]), b.upgrading ? [b.upgrading.to, Math.round(b.upgrading.t), b.upgrading.time] : 0, b.researching ? [b.researching.id, b.researching.name, b.researching.lvl, Math.round(b.researching.t), b.researching.time] : 0, b.rally ? 1 : 0, b.def.wall ? [...b.seg.map(r1), b.endPost ? 1 : 0, b.group, b.gateK > .5 ? 1 : 0] : 0]);
     const Pl = players.map(p => [p.gold | 0, p.wood | 0, p.popCap, p.popUsed, p.tech, p.blessed ? 1 : 0, p.fallen.map(h => [h.id, h.kind, h.level, h.items, h.def.abilities.map(a => h.ab[a])]), p.alive ? 1 : 0]);
     const out = { t: 's', T: r1(T), U, B, P: Pl, M: mines.map(m => m.gold), W: towers.map(t => t.team), E: EV.splice(0), end: ended ? (endWin ? 1 : 2) : 0 };
     return out;
@@ -1195,9 +1334,12 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     T = s.T;
     const seenU = new Set(), seenB = new Set();
     for (const a of s.B) {
-      const [id, kind, ho, x, z, hp, maxHp, done, prog, queue, up, res, rally] = a; const owner = L(ho); seenB.add(id);
+      const [id, kind, ho, x, z, hp, maxHp, done, prog, queue, up, res, rally, wseg] = a; const owner = L(ho); seenB.add(id);
       let b = buildings.find(o => o.id === id);
+      if (!b && wseg) { b = addWall(kind, wseg.slice(0, 4), !!done, owner, { endPost: !!wseg[4], group: wseg[5] }); b.id = id; }
       if (!b) { b = addBuilding(kind, x, z, !!done, owner); b.id = id; if (owner === 0 && HALLS.includes(kind) && !PL(0).hall) PL(0).hall = b; }
+      if (b.def.wall && b.kind !== kind) { unstampWall(b); b.kind = kind; b.def = BUILDINGS[kind]; stampWall(b); wallModel(b); }
+      if (wseg && b.def.gate) b.gateWant = wseg[6];
       if (b.kind !== kind) { b.kind = kind; b.def = BUILDINGS[kind]; setModel(b); b.final.visible = b.decor.visible = b.done; if (owner === 0) toast('ยกระดับเสร็จ: ' + b.def.name); }
       b.hp = hp; b.maxHp = maxHp; b.progress = prog / 100;
       if (done && !b.done) finish(b); else if (!b.done) setStage(b, Math.min(3, Math.floor(b.progress * 4)));
@@ -1261,8 +1403,9 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       placeUnit(u);
     }
     for (const b of buildings) {
-      if (b.owner !== 0) { if (!b.seen && fow.isVisible(b.x, b.z)) b.seen = true; const show = b.seen; b.final.visible = show && b.done; b.decor.visible = show && b.done; if (b.stage) b.stage.visible = show; }
+      if (b.owner !== 0) { if (!b.seen && fow.isVisible(b.x, b.z)) b.seen = true; const show = b.seen; b.final.visible = show && (b.done || b.def.wall); b.decor.visible = show && b.done; if (b.stage) b.stage.visible = show; }
       if (b.smoke) tickSmoke(b.smoke, dt);
+      if (b.def.wall) { if (b.tierSeen !== (PL(b.owner).tech.wall || 0)) { b.tierSeen = PL(b.owner).tech.wall || 0; wallModel(b); } if (b.def.gate) { const k = b.gateK || 0, w = b.gateWant || 0; if (k !== w) { b.gateK = w > k ? Math.min(1, k + dt * 2.5) : Math.max(0, k - dt * 2.5); setDoor(b.final, b.gateK); } } }
     }
     for (let i = pmis.length - 1; i >= 0; i--) { const s = pmis[i], t = units.find(u => u.id === s.tid) || buildings.find(b => b.id === s.tid);
       const tx = t ? t.x : s.x0, tz = t ? t.z : s.z0, ty = (t ? heightAt(tx, tz) : 0) + 2.5, d = Math.hypot(tx - s.x0, tz - s.z0); s.t += dt / Math.max(.15, d / (75 * s.slow));
@@ -1273,7 +1416,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     for (const tw of towers) tw.flag.rotation.y = Math.sin(T * 1.3 + tw.x) * .3;
   }
   /* host: run a guest's command as its own player (index rp); returns nothing */
-  const OPS = ['smartOrder', 'moveTo', 'stop', 'gather', 'returnCargo', 'place', 'cancel', 'train', 'cancelQueue', 'build', 'repair', 'upgrade', 'research', 'callToArms', 'attack', 'attackMove', 'patrol', 'hold', 'learn', 'cast', 'buy', 'useItem', 'revive'];
+  const OPS = ['smartOrder', 'moveTo', 'stop', 'gather', 'returnCargo', 'place', 'cancel', 'train', 'cancelQueue', 'build', 'repair', 'upgrade', 'research', 'callToArms', 'attack', 'attackMove', 'patrol', 'hold', 'learn', 'cast', 'buy', 'useItem', 'revive', 'placeWall', 'setGate', 'demolish'];
   function runRemote(rp, op, args) {
     if (!OPS.includes(op)) return;
     const find = id => units.find(u => u.id === id) || buildings.find(b => b.id === id) || PL(rp).fallen.find(h => h.id === id);
@@ -1283,6 +1426,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     if (Array.isArray(A[0])) { A[0] = A[0].filter(mine); if (!A[0].length) return; }
     else if (op !== 'place') { if (!mine(A[0])) return; }
     if (op === 'place') { A[3] = (A[3] || []).filter(mine); A[4] = rp; }
+    if (op === 'placeWall') A[2] = rp;
     if (op === 'revive' && !PL(rp).fallen.includes(A[1])) return;
     API[op](...A);
   }
@@ -1290,7 +1434,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   const API = {
     spawn: spawnUnit, players, P: players[0], units, buildings, mines, hall: players[0].hall, scout, mainMine: players[0].mine,
     update, smartOrder, moveTo, stop, gather, returnCargo, place, cancel, train, cancelQueue, build, repair, upgrade, callToArms,
-    attack, attackMove, patrol, hold, enemy, alive, atk, research, tier, hasDone, canHit, _add: addBuilding, NEU, towers, learn, canLearn, cast, buy, useItem, revive, heroCount, hasHero, idleWorkers, status, visionSources, canAfford, findEnemy,
+    attack, attackMove, patrol, hold, enemy, alive, atk, research, tier, hasDone, canHit, _add: addBuilding, NEU, towers, learn, canLearn, cast, buy, useItem, revive, heroCount, hasHero, idleWorkers, status, visionSources, canAfford, findEnemy, planWall, placeWall, setGate, demolish, spotFree,
     get time() { return T; }, get ended() { return ended; },
     onHit: fn => hitListeners.push(fn),
     set onTreeFell(f) { onTreeFell = f; }, set onGain(f) { onGain = f; }, set onHealPop(f) { onHealPop = f; }, set onSound(f) { onSound = f; }, set view(v) { VIEW = v; },

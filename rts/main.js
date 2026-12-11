@@ -4,25 +4,25 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, forestDensity, clamp, lerp, smooth, SIZE, HALF, WORLD, WHALF, MAP_KEY } from './layout.js?v=23';
 import { createFow } from './fow.js?v=22';
 import { buildWorld } from './world.js?v=27';
-import { createGrid } from './grid.js?v=27';
+import { createGrid } from './grid.js?v=28';
 import { loadAssets, ghost as makeGhost } from './assets.js?v=22';
 import { loadPeople } from './people.js?v=22';
 import { loadKay } from './kayhero.js?v=24';
 import { createSfx } from '../moba/sfx.js?v=1210d';
-import { createGame } from './game.js?v=31';
+import { createGame } from './game.js?v=32';
 import { createAudio } from './audio.js?v=24';
 const audio = createAudio();
 addEventListener('pointerdown', () => audio.unlock(), { capture: true }); addEventListener('keydown', () => audio.unlock(), { capture: true });
-import { BUILDINGS, ABILITIES, UNITS } from './data.js?v=28';
+import { BUILDINGS, ABILITIES, UNITS } from './data.js?v=29';
 import { makeOrcBuilding } from './orcbuild.js?v=22';
 import { makeDemonBuilding } from './demonbuild.js?v=22';
 import { makeElfBuilding } from './elfbuild.js?v=22';
 import { loadCreatures } from './creatures.js?v=22';
-import { commands, renderCommands, renderInfo, setIconSource } from './hud.js?v=32';
-import { createIcons } from './icons.js?v=30';
+import { commands, renderCommands, renderInfo, setIconSource } from './hud.js?v=33';
+import { createIcons } from './icons.js?v=31';
 import { createAtmos, PHASE_NAME, SEASONS, SEASON_KEYS } from './atmos.js?v=26';
-import { createSparkle } from './sparkle.js?v=1';
-import { createBot } from './bot.js?v=28';
+import { createSparkle } from './sparkle.js?v=2';
+import { createBot } from './bot.js?v=29';
 import { makePortrait } from './portrait.js?v=23';
 
 const $ = s => document.querySelector(s);
@@ -189,6 +189,7 @@ function setSel(list, keepMenu) {
 }
 function setMode(m) {
   if (mode && mode.ghost) scene.remove(mode.ghost);
+  if (window.__wallPrev && (!m || m.act !== 'wall')) { window.__wallPrev.count = 0; const tip = document.getElementById('wallTip'); if (tip) tip.hidden = true; }
   mode = m; cvs.classList.toggle('target', !!m); hudDirty = true;
 }
 const alive = e => game.alive(e);
@@ -268,6 +269,9 @@ function doAct(act) {
   else if (k === 'return') sel.forEach(u => u.type === 'unit' && u.carry && game.returnCargo(u));
   else if (k === 'target') setMode({ act: v });
   else if (k === 'place') startPlace(v);
+  else if (k === 'wall') startWall();
+  else if (k === 'gate') { sel.filter(b => b.type === 'building' && b.def.wall && b.owner === 0).slice(0, 1).forEach(b => game.setGate(b)); }
+  else if (k === 'demolish') { game.demolish(sel.filter(b => b.type === 'building' && b.def.wall && b.owner === 0)); setSel(sel.filter(alive)); }
   else if (k === 'train') sel.filter(b => b.type === 'building' && b.def.trains && b.def.trains.includes(v)).sort((a, b) => a.queue.length - b.queue.length).slice(0, 1).forEach(b => game.train(b, v));
   else if (k === 'hold') game.hold(sel);
   else if (k === 'arms') sel.filter(b => b.def.drop && b.def.trains && b.owner === 0).forEach(b => game.callToArms(b));
@@ -297,7 +301,7 @@ function updateGhost(cx, cy) {
   const g = groundAt(cx, cy); if (!g) return;
   const def = BUILDINGS[mode.kind], x = snap(g.x, def.size), z = snap(g.z, def.size), h = def.size / 2;
   const explored = [[-h, -h], [h, -h], [h, h], [-h, h], [0, 0]].every(([a, b]) => fow.isExplored(x + a, z + b));
-  mode.x = x; mode.z = z; mode.ok = explored && grid.rectFree(x, z, def.size);
+  mode.x = x; mode.z = z; mode.ok = explored && !!game.spotFree(mode.kind, x, z, 0);
   mode.ghost.position.set(x, heightAt(x, z), z); mode.ghost.visible = true;
   const col = mode.ok ? '#7be26a' : '#e0533f'; mode.ghost.userData.mat.color.set(col); mode.ghost.userData.pad.material.color.set(col);
 }
@@ -306,6 +310,36 @@ function confirmPlace() {
   if (!mode.ok) { toast(fow.isExplored(mode.x, mode.z) ? 'วางตรงนี้ไม่ได้ (ติดต้นไม้ อาคาร หรือน้ำ)' : 'ต้องสำรวจพื้นที่ก่อนถึงจะสร้างได้'); return; }
   const b = game.place(mode.kind, mode.x, mode.z, sel);
   if (b) { setMode(null); menu = 'main'; ping(b, '#9be27a'); }
+}
+
+/* ---------- free-hand walls: hold and drag on the ground, release to build ---------- */
+const wallPrev = (() => { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 3, 1.6).translate(0, 1.5, 0), new THREE.MeshBasicMaterial({ transparent: true, opacity: .5, depthWrite: false }), 300); m.count = 0; m.frustumCulled = false; m.renderOrder = 8; scene.add(m); window.__wallPrev = m; return m; })();
+const WM = new THREE.Matrix4(), WQ = new THREE.Quaternion(), WP = new THREE.Vector3(), WS = new THREE.Vector3(), WY = new THREE.Vector3(0, 1, 0), WC = new THREE.Color();
+function startWall() {
+  const def = BUILDINGS.wall; if (def.tier > game.tier(0)) { toast('ต้องมีศาลากลางก่อน'); return; }
+  if (!game.canAfford(def)) return;
+  setMode({ act: 'wall', pts: [] }); wallPrev.count = 0;
+  toast(touchUI ? 'ลากนิ้วบนพื้นเพื่อวาดแนวกำแพง ปล่อยเพื่อสร้าง' : 'กดค้างแล้วลากบนพื้นเพื่อวาดแนวกำแพง ปล่อยเมาส์เพื่อสร้าง · คลิกขวายกเลิก');
+}
+function wallDrawPreview() {
+  if (!mode || mode.act !== 'wall') { wallPrev.count = 0; return; }
+  const plan = game.planWall(mode.pts, 0), def = BUILDINGS.wall, P = game.P; let n = 0, okN = 0;
+  for (const s of plan) { if (n >= 300) break; const len = Math.hypot(s.x2 - s.x1, s.z2 - s.z1), ang = Math.atan2(-(s.z2 - s.z1), s.x2 - s.x1);
+    if (s.ok) okN++; const afford = okN * def.gold <= P.gold && okN * def.wood <= P.wood;
+    WP.set((s.x1 + s.x2) / 2, Math.max(0, heightAt((s.x1 + s.x2) / 2, (s.z1 + s.z2) / 2)), (s.z1 + s.z2) / 2); WQ.setFromAxisAngle(WY, ang); WS.set(len, 1, 1); WM.compose(WP, WQ, WS);
+    wallPrev.setMatrixAt(n, WM); wallPrev.setColorAt(n, WC.set(s.ok ? (afford ? '#7be26a' : '#e2c25a') : '#e0533f')); n++; }
+  wallPrev.count = n; wallPrev.instanceMatrix.needsUpdate = true; if (wallPrev.instanceColor) wallPrev.instanceColor.needsUpdate = true;
+  mode.info = { n: okN, gold: okN * def.gold, wood: okN * def.wood };
+  const tip = $('#wallTip'); if (tip) { tip.hidden = !mode.pts.length; tip.textContent = `กำแพง ${okN} ท่อน · ทอง ${okN * def.gold} · ไม้ ${okN * def.wood}`; tip.style.left = mouse.x + 16 + 'px'; tip.style.top = mouse.y + 12 + 'px'; }
+}
+function wallPoint(x, y) { const g = groundAt(x, y); if (!g || !mode || mode.act !== 'wall') return; const L = mode.pts[mode.pts.length - 1]; if (!L || Math.hypot(g.x - L[0], g.z - L[1]) > 1) { mode.pts.push([g.x, g.z]); wallDrawPreview(); } }
+function wallFinish() {
+  if (!mode || mode.act !== 'wall') return;
+  const pts = mode.pts; mode.pts = []; const tip = $('#wallTip'); if (tip) tip.hidden = true;
+  if (pts.length < 2) { wallPrev.count = 0; return; }
+  const placed = game.placeWall(sel, pts);
+  wallPrev.count = 0;
+  if (placed && placed.length) { setMode(null); ping(placed[Math.floor(placed.length / 2)], '#9be27a'); if (!sel.some(u => u.def && u.def.worker)) toast('เลือกคนงานแล้วคลิกขวาที่กำแพงเพื่อสร้าง'); }
 }
 
 /* ---------- pointer input ---------- */
@@ -320,9 +354,9 @@ cvs.addEventListener('pointerdown', e => {
       if (mode) { setMode(null); return; }
       if (sel.length) orderAt(e.clientX, e.clientY, pickAt(e.clientX, e.clientY));
     } else if (e.button === 1) { e.preventDefault(); drag = { mode: 'pan', g: groundAt(e.clientX, e.clientY) }; }
-    else if (e.button === 0) drag = { mode: mode ? 'modeclick' : 'click', shift: e.shiftKey };
+    else if (e.button === 0) { if (mode && mode.act === 'wall') { drag = { mode: 'wall' }; mode.pts = []; wallPoint(e.clientX, e.clientY); } else drag = { mode: mode ? 'modeclick' : 'click', shift: e.shiftKey }; }
   } else {
-    if (P.size === 1) drag = { mode: 'tap' };
+    if (P.size === 1) { if (mode && mode.act === 'wall') { drag = { mode: 'wall' }; mode.pts = []; wallPoint(e.clientX, e.clientY); } else drag = { mode: 'tap' }; }
     else if (P.size === 2) { const [a, b] = [...P.values()]; drag = { mode: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y), g: groundAt((a.x + b.x) / 2, (a.y + b.y) / 2), dist: cam.want }; box.style.display = 'none'; }
   }
 });
@@ -332,6 +366,7 @@ cvs.addEventListener('pointermove', e => {
   const p = P.get(e.pointerId); if (!p || !drag) return;
   p.x = e.clientX; p.y = e.clientY;
   const moved = Math.hypot(p.x - p.x0, p.y - p.y0);
+  if (drag.mode === 'wall') { wallPoint(p.x, p.y); return; }
   if (drag.mode === 'click' && moved > 6) drag.mode = 'box';
   if (drag.mode === 'tap' && moved > 10) drag = dragSelect && !mode ? { mode: 'box' } : { mode: 'pan', g: groundAt(p.x0, p.y0) };
   if (drag.mode === 'box') { const x = Math.min(p.x0, p.x), y = Math.min(p.y0, p.y); Object.assign(box.style, { display: 'block', left: x + 'px', top: y + 'px', width: Math.abs(p.x - p.x0) + 'px', height: Math.abs(p.y - p.y0) + 'px' }); }
@@ -354,7 +389,8 @@ function endPointer(e) {
       const bs = game.buildings.filter(b => b.owner === 0 && (s => s.ok && s.x >= x0 && s.x <= x1 && s.y >= y0 && s.y <= y1)(toScreen(b.x, 4, b.z)));
       setSel(bs);
     }
-  } else if (drag.mode === 'click') clickSelect(p.x, p.y, drag.shift);
+  } else if (drag.mode === 'wall') wallFinish();
+  else if (drag.mode === 'click') clickSelect(p.x, p.y, drag.shift);
   else if (drag.mode === 'modeclick') modeClick(p.x, p.y);
   else if (drag.mode === 'tap' && performance.now() - p.t < 500) tap(p.x, p.y);
   if (P.size === 0) drag = null;

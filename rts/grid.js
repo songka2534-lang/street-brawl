@@ -3,10 +3,10 @@
 
 import { HALF } from './layout.js?v=23';
 export const CELL = 2, N = 450;
-export const FREE = 0, TREE = 1, BUILDING = 2, WATER = 3, ROCK = 4;
+export const FREE = 0, TREE = 1, BUILDING = 2, WATER = 3, ROCK = 4, WALL = 5, GATE = 6;
 
 export function createGrid({ waterMask, bridges, trees, mines }) {
-  const block = new Uint8Array(N * N);
+  const block = new Uint8Array(N * N), gateTeam = new Uint8Array(N * N);   // gates: only their own team walks through
   const ci = x => Math.floor((x + 450) / CELL), cx = i => -450 + (i + .5) * CELL;
   const inside = (i, j) => i >= 0 && j >= 0 && i < N && j < N;
   const idx = (i, j) => j * N + i;
@@ -64,6 +64,17 @@ export function createGrid({ waterMask, bridges, trees, mines }) {
     return true;
   }
   for (const m of mines) stampRect(m.x, m.z, 14, BUILDING);
+  /* wall segments: every cell whose centre lies within r of the segment (r = 1.45 keeps a diagonal line sealed) */
+  function segCells(x1, z1, x2, z2, r, fn) {
+    const i0 = ci(Math.min(x1, x2) - r), i1 = ci(Math.max(x1, x2) + r), j0 = ci(Math.min(z1, z2) - r), j1 = ci(Math.max(z1, z2) + r);
+    const dx = x2 - x1, dz = z2 - z1, L2 = dx * dx + dz * dz || 1e-6;
+    const cap = .7 / Math.sqrt(L2);   // short end caps: a broken segment leaves a real gap, joints still seal
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { if (!inside(i, j)) continue; const x = cx(i), z = cx(j), tr = ((x - x1) * dx + (z - z1) * dz) / L2; if (tr < -cap || tr > 1 + cap) continue; const t = Math.max(0, Math.min(1, tr)); if (Math.hypot(x - x1 - dx * t, z - z1 - dz * t) <= r) fn(idx(i, j)); }
+  }
+  function stampSeg(x1, z1, x2, z2, val, team = 0, r = 1.45) { segCells(x1, z1, x2, z2, r, k => { if (val === FREE) { if (block[k] === WALL || block[k] === GATE) { block[k] = FREE; gateTeam[k] = 0; } } else if (block[k] === FREE || block[k] === WALL || block[k] === GATE) { block[k] = val; gateTeam[k] = val === GATE ? team : 0; } }); }
+  function wallAt(x, z, team) { const i = ci(x), j = ci(z); if (!inside(i, j)) return false; const k = idx(i, j), v = block[k]; return v === WALL || (v === GATE && gateTeam[k] !== team); }
+  function segFree(x1, z1, x2, z2, r = 1.45) { let ok = true; segCells(x1, z1, x2, z2, r, k => { if (block[k] !== FREE) ok = false; }); return ok; }
+
 
   const walk = (i, j) => inside(i, j) && block[idx(i, j)] === FREE;
   function nearestFree(x, z, maxR = 12) {
@@ -91,7 +102,8 @@ export function createGrid({ waterMask, bridges, trees, mines }) {
   const DI = [1, -1, 0, 0, 1, -1, 1, -1], DJ = [0, 0, 1, -1, 1, 1, -1, -1], OFF = DI.map((d, i) => d + DJ[i] * N), COST = DI.map((d, i) => (d && DJ[i] ? Math.SQRT2 : 1) * CELL);
   const HW = 1.18;   // a little greedier than exact A*: far fewer cells searched, paths stay natural after smoothing
 
-  function findPath(sx, sz, goal, maxNodes = 40000) {
+  function findPath(sx, sz, goal, maxNodes = 40000, team = 0) {
+    const open = k => block[k] === 0 || (block[k] === GATE && gateTeam[k] === team && team !== 0);
     const gx0 = goal.x, gz0 = goal.z, gh = goal.half != null ? goal.half + 1.6 : -1, gr2 = (goal.r || 1.2) ** 2;
     // aim the search at the nearest open cell when the goal itself is blocked (a tree, a wall of forest): no flood-filling the map looking for it
     let gx = gx0, gz = gz0, alt = -1;
@@ -109,8 +121,8 @@ export function createGrid({ waterMask, bridges, trees, mines }) {
       const ddx = x - gx, ddz = z - gz, hcur = ddx * ddx + ddz * ddz; if (hcur < bestH) { bestH = hcur; best = k; }
       const gk = g[k];
       for (let d = 0; d < 8; d++) {
-        const nk = k + OFF[d]; if (block[nk] !== 0) continue;
-        if (d >= 4 && (block[k + DI[d]] !== 0 || block[k + DJ[d] * N] !== 0)) continue;
+        const nk = k + OFF[d]; if (!open(nk)) continue;
+        if (d >= 4 && (!open(k + DI[d]) || !open(k + DJ[d] * N))) continue;
         const ng = gk + COST[d];
         if (stamp[nk] === gen && ng >= g[nk]) continue;
         stamp[nk] = gen; g[nk] = ng; came[nk] = k;
@@ -126,6 +138,6 @@ export function createGrid({ waterMask, bridges, trees, mines }) {
     return out;
   }
 
-  return { block, ci, cx, idx, walk, findPath, nearestFree, stampRect, rectFree, stampTree, nearestTree, treeAt, los, inside,
+  return { block, ci, cx, idx, walk, findPath, nearestFree, stampRect, rectFree, stampSeg, segFree, segCells, wallAt, stampTree, nearestTree, treeAt, los, inside,
     isWalkable: (x, z) => walk(ci(x), ci(z)) };
 }

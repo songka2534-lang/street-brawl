@@ -389,3 +389,11 @@ for (const k of Object.keys(RACE_KIT)) { const K = RACE_KIT[k]; K.house2 = K.hou
     kpgrove:  OA('skhands', 'R', 'รากไม้พันธนาการ', 'รากไม้ยักษ์โผล่ทั้งพื้นที่ 260 ศัตรูถูกตรึง 1.5 วิ (เรียนได้เลเวล 6)'),
     kpspirit: OA('sksouls', 'T', 'วิญญาณพงไพร', 'วิญญาณป่า 6 ดวงวนรอบตัวแล้วพุ่งไล่ศัตรู ดวงละ 200 (เรียนได้เลเวล 10)')
   }); }
+
+/* walls (Dec 2026): drawn free-hand as short rotated segments that follow the drag; any segment can become a gate;
+   three wall tiers (wood, stone, iron) researched at the lumber mill; a tower placed on a wall replaces the segments under it */
+export const WALL_LEN = 4, WALL_TIER = [{ name: 'ไม้', hp: 1, armor: 0 }, { name: 'หิน', hp: 2.25, armor: 3 }, { name: 'เหล็ก', hp: 4, armor: 6 }];
+BUILDINGS.wall = { name: 'กำแพง', key: 'W', gold: 5, wood: 10, time: 5, size: 4, hp: 400, armor: 6, wall: true, tier: 1, vision: 10, desc: 'กดค้างแล้วลากบนพื้นเพื่อวาดแนวกำแพง โค้งได้ตามใจ · ขวางทางเดิน · เปลี่ยนเป็นประตูได้' };
+BUILDINGS.gate = { name: 'ประตู', key: 'G', gold: 20, wood: 20, time: 8, size: 4, hp: 500, armor: 6, wall: true, gate: true, tier: 1, vision: 12, desc: 'ฝ่ายเราเดินผ่านได้ ศัตรูผ่านไม่ได้ต้องทุบให้พัง' };
+LUMBER_RES.push({ id: 'wall', name: 'เสริมกำแพง', key: 'W', desc: 'กำแพงและประตูทุกท่อน (รวมที่สร้างทีหลัง): ไม้ → หิน เลือด ×2.25 เกราะ +3 → เหล็ก เลือด ×4 เกราะ +6',
+  levels: [{ gold: 100, wood: 150, time: 40, tier: 2 }, { gold: 200, wood: 250, time: 55, tier: 3 }] });
