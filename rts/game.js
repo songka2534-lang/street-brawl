@@ -994,6 +994,22 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     const ms = { m, x0: from.x, y0: sy, z0: from.z, target, dmg, src: from, t: 0, owner: from.owner, splash: a.splash || 0, bld: a.bld || 1, slow: a.missile === 'rock' ? .7 : 1, stun: a.stun || 0, chill: a.chill || 0, kind: a.missile || 'arrow' };
     launch(ms, target); missiles.push(ms);
   }
+  /* Dec 2026: an idle worker of a human player gets on with whatever is close by — a building site, a damaged building, a gold mine, trees */
+  function autoWork(u, dt) {
+    if (u.state !== 'idle' || u.hold || u.militia > 0) { u.idleT = 0; return; }
+    const pl = PL(u.owner); if (!pl || pl.ai || pl.neutral) return;
+    u.idleT = (u.idleT || 0) + dt; if (u.idleT < 1.2) return;
+    u.autoT = (u.autoT || 0) - dt; if (u.autoT > 0) return; u.autoT = .8;
+    const R = 24, d = e => Math.hypot(e.x - u.x, e.z - u.z) - (e.size || 0) / 2;
+    let best = null, bd = R;
+    for (const b of buildings) if (!b.dead && b.owner === u.owner && !b.done && d(b) < bd) { bd = d(b); best = b; }
+    if (best) { u.idleT = 0; return build(u, best); }
+    bd = R; for (const b of buildings) if (!b.dead && b.owner === u.owner && b.done && b.hp < b.maxHp * .97 && d(b) < bd) { bd = d(b); best = b; }
+    if (best) { u.idleT = 0; return repair(u, best); }
+    bd = 40; for (const m of mines) if (m.gold > 0 && d(m) < bd) { bd = d(m); best = m; }
+    if (best) { u.idleT = 0; return gather(u, best); }
+    const t = grid.nearestTree(u.x, u.z, 16); if (t && t.wood > 0) { u.idleT = 0; return gather(u, t); }
+  }
   /* boss dragon: circles its island while nothing is near, comes back to its spot to fight; a fire breath sweeps a line */
   function bossCircle(u, dt) {
     const body = u.mesh.children[0]; if (!body) return;
@@ -1149,6 +1165,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
         continue;
       }
       if (u.militia > 0) { u.militia -= dt; if (u.militia <= 0) { u.militia = 0; u.target = null; u.state = 'idle'; if (u.prevRes) gather(u, u.prevRes); u.prevRes = null; } }
+      if (!puppet && u.def.worker) autoWork(u, dt);
       if (u.def.heal) { u.healT = (u.healT || 0) - dt; if (u.healT <= 0) { u.healT = u.def.heal.cd; const R = u.def.heal.range; let best = null, bf = .98, far = null, ff = .9, fd = 1e9;
         for (const o of units) { if (o.dead || o.hidden || o.owner !== u.owner || o.def.siege || o.hp >= o.maxHp || o === u && false) continue; const d = Math.hypot(o.x - u.x, o.z - u.z), f = o.hp / o.maxHp; if (d < R) { if (f < bf) { bf = f; best = o; } } else if (d < R + 18 && f < ff && d < fd) { fd = d; far = o; } }
         if (best) { const amt = Math.min(u.def.heal.amt, best.maxHp - best.hp); best.hp = Math.min(best.maxHp, best.hp + u.def.heal.amt); burst(best.x, best.z, '#9bff8a', 1.8); if (best !== u) vx('heal', u.id, best.id);

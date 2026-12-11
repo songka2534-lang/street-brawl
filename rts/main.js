@@ -11,7 +11,7 @@ import { loadKay, makeKayHero, kayReady } from './kayhero.js?v=24';
 import { KU, makeKayUnit, kuReady } from './kayunit.js?v=24';
 import { wallMesh } from './walls.js?v=1';
 import { createSfx } from '../moba/sfx.js?v=1210d';
-import { createGame } from './game.js?v=36';
+import { createGame } from './game.js?v=37';
 import { createAudio } from './audio.js?v=24';
 const audio = createAudio();
 addEventListener('pointerdown', () => audio.unlock(), { capture: true }); addEventListener('keydown', () => audio.unlock(), { capture: true });
