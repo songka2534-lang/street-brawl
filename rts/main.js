@@ -7,7 +7,9 @@ import { buildWorld } from './world.js?v=27';
 import { createGrid } from './grid.js?v=28';
 import { loadAssets, ghost as makeGhost } from './assets.js?v=22';
 import { loadPeople } from './people.js?v=22';
-import { loadKay } from './kayhero.js?v=24';
+import { loadKay, makeKayHero, kayReady } from './kayhero.js?v=24';
+import { KU, makeKayUnit, kuReady } from './kayunit.js?v=24';
+import { wallMesh } from './walls.js?v=1';
 import { createSfx } from '../moba/sfx.js?v=1210d';
 import { createGame } from './game.js?v=33';
 import { createAudio } from './audio.js?v=24';
@@ -166,6 +168,27 @@ if (online && online.role === 'host') {
 if (online && online.role === 'guest') {
   online.onData = d => { if (d.t === 's') game.applySnap(d, perm); };
   online.onClose = () => toast('หลุดจากห้องของเพื่อน');
+}
+/* warm-up (Dec 2026): before the first frame, wait for the cartoon models and build one of every unit, hero and wall
+   off-screen so their shaders compile and textures upload now, not as stutters in the first minute of play */
+{
+  const L = $('#load'); L.classList.remove('done');
+  await progress('กำลังเตรียมตัวละคร…', 40);
+  await Promise.race([loadKay(THREE), new Promise(r => setTimeout(r, 20000))]);
+  await progress('กำลังเตรียมกราฟิก…', 75);
+  const races = [...new Set(game.players.map(p => p.race || 'human'))], warm = new THREE.Group(); warm.position.set(cam.x, -40, cam.z);
+  const add = o => { if (!o) return; o.position.set((warm.children.length % 10) * 3, 0, Math.floor(warm.children.length / 10) * 3); warm.add(o); };
+  try {
+    for (const k in KU) if (kuReady(k)) add(makeKayUnit(THREE, KU[k], { team: '#4f8fe6', inject: fow.inject, shadows: !mobile }).root);
+    for (const k in UNITS) { const kit = UNITS[k].kay; if (kit && kayReady(kit)) add(makeKayHero(THREE, kit, { team: '#4f8fe6', inject: fow.inject, shadows: !mobile }).root); }
+    for (const r of races) for (const t of [0, 1, 2]) add(wallMesh(THREE, { race: r, tier: t, len: 4, gate: t === 1, hex: '#4f8fe6', patch: m => fow.patch(m) }));
+  } catch (e) { console.warn('warm-up', e); }
+  scene.add(warm); warm.updateMatrixWorld(true);
+  try { if (renderer.compileAsync) await Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, 8000))]); else renderer.compile(scene, camera); } catch (e) { renderer.compile(scene, camera); }
+  warm.traverse(o => { if (o.material) for (const m of [].concat(o.material)) for (const key of ['map', 'emissiveMap']) if (m[key]) renderer.initTexture(m[key]); });
+  const wy = warm.position.y; warm.position.y = 0; warm.position.set(cam.x, heightAt(cam.x, cam.z) - 60, cam.z); renderer.render(scene, camera); warm.position.y = wy;
+  scene.remove(warm);
+  await progress('พร้อมแล้ว', 100); L.classList.add('done');
 }
 const startT = performance.now();
 function showEnd(win) {
@@ -732,7 +755,7 @@ let bgLast = performance.now();
 try {
   const wk = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 100)'], { type: 'text/javascript' })));
   wk.onmessage = () => {
-    const now = performance.now(); if (now - bgLast < 300) return;   // frames are still running
+    const now = performance.now(); if (!window.__playing || now - bgLast < 300) return;   // not started yet, or frames are still running
     let left = Math.min(2, (now - bgLast) / 1000); bgLast = now;
     try { while (left > 1e-3) { const d = Math.min(.1, left); left -= d; TT += d; game.update(d); for (const b of bots) b.update(d); if (online && online.tick) online.tick(d); clock.h += d / 20; if (clock.h >= 24) { clock.h -= 24; clock.day++; } } fow.update(game.visionSources()); } catch (e) { console.warn('bg tick', e); }
   };
@@ -778,5 +801,5 @@ const icons = createIcons(THREE, game); icons.world = world; setIconSource(k => 
 fow.update(game.visionSources());
 syncToggles(); updateHUD();
 window.__game = game; window.__bots = bots; window.__t = { fow, toScreen, doAct, setSel: l => setSel(l), sel: () => sel, cam, treeAt: (x, z) => grid.treeAt(x, z, 2), grid, renderer };   // handy for testing
-requestAnimationFrame(t => { last = t; frame(t); });
+requestAnimationFrame(t => { last = t; bgLast = performance.now(); window.__playing = true; frame(t); });
 setTimeout(() => { toast(touchUI ? 'แตะชาวนาแล้วแตะเหมืองทองเพื่อเริ่มขุด' : 'ลากกรอบเลือกชาวนา แล้วคลิกขวาที่เหมืองทอง'); }, 250);
