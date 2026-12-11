@@ -2,6 +2,8 @@
    Player 0 is you (blue, team 1); bots are other owners (red, team 2). */
 import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut, FORT, WALL_LEN, WALL_TIER } from './data.js?v=29';
 import { wallMesh, setDoor } from './walls.js?v=1';
+import { createGore } from './gore.js?v=1';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeOrcBuilding } from './orcbuild.js?v=22';
 import { makeDemonBuilding } from './demonbuild.js?v=22';
 import { makeElfBuilding } from './elfbuild.js?v=22';
@@ -41,8 +43,12 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   function snd(k, x, z) { onSound && onSound(k, x, z); if (!puppet && x != null) EV.push(['s', k, Math.round(x), Math.round(z)]); }
   function burst(x, z, color, r = 2.5) { if (!puppet) EV.push(['b', Math.round(x), Math.round(z), color, Math.round(r * 10) / 10]); const m = new THREE.Mesh(healGeo, new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false })); m.position.set(x, Math.max(heightAt(x, z), 0) + .4, z); m.renderOrder = 7; scene.add(m); fx.push({ m, t: 0, r }); }
   const orbGeo = new THREE.IcosahedronGeometry(.45, 0), rockGeo = new THREE.DodecahedronGeometry(.7, 0);
-  const MIS = { orbF: [new THREE.IcosahedronGeometry(.7, 1), new THREE.MeshBasicMaterial({ color: '#ff8a3a' })], arrow: [arrowGeoF(), new THREE.MeshBasicMaterial({ color: '#3a2a1a' })], orbW: [orbGeo, new THREE.MeshBasicMaterial({ color: '#fff4b0' })], orbP: [orbGeo, new THREE.MeshBasicMaterial({ color: '#c08aff' })], orbB: [orbGeo, new THREE.MeshBasicMaterial({ color: '#8fd8ff' })], hammer: [new THREE.BoxGeometry(.9, .9, 1.4), new THREE.MeshBasicMaterial({ color: '#9ad8ff' })], spear: [new THREE.CylinderGeometry(.08, .08, 3, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#4a3220' })], orbG: [orbGeo, new THREE.MeshBasicMaterial({ color: '#9aff8a' })], rock: [rockGeo, new THREE.MeshStandardMaterial({ color: '#8a8478', flatShading: true })] };
-  function arrowGeoF() { return new THREE.CylinderGeometry(.05, .05, 2.2, 4).rotateX(Math.PI / 2); }
+  const MIS = { orbF: [new THREE.IcosahedronGeometry(.7, 1), new THREE.MeshBasicMaterial({ color: '#ff8a3a' })], arrow: [arrowGeoF(), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })], orbW: [orbGeo, new THREE.MeshBasicMaterial({ color: '#fff4b0' })], orbP: [orbGeo, new THREE.MeshBasicMaterial({ color: '#c08aff' })], orbB: [orbGeo, new THREE.MeshBasicMaterial({ color: '#8fd8ff' })], hammer: [new THREE.BoxGeometry(.9, .9, 1.4), new THREE.MeshBasicMaterial({ color: '#9ad8ff' })], spear: [new THREE.CylinderGeometry(.08, .08, 3, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#4a3220' })], orbG: [orbGeo, new THREE.MeshBasicMaterial({ color: '#9aff8a' })], rock: [rockGeo, new THREE.MeshStandardMaterial({ color: '#8a8478', flatShading: true })] };
+  function arrowGeoF() {
+    const col = (g, hex) => { g = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+    return mergeGeometries([col(new THREE.CylinderGeometry(.055, .055, 2.1, 5).rotateX(Math.PI / 2), '#6a4628'), col(new THREE.ConeGeometry(.13, .38, 5).rotateX(Math.PI / 2).translate(0, 0, 1.2), '#c8ccd2'),
+      col(new THREE.PlaneGeometry(.34, .5).translate(0, 0, 0).rotateX(Math.PI / 2).rotateZ(Math.PI / 2).translate(0, 0, -.85), '#f2ece0'), col(new THREE.PlaneGeometry(.34, .5).rotateX(Math.PI / 2).translate(0, 0, -.85), '#c0302a')]);
+  }
 
   /* ---------- shared meshes ---------- */
   const ringGeo = new THREE.RingGeometry(1, 1.18, 32).rotateX(-Math.PI / 2);
@@ -556,6 +562,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     let real = Math.max(1, Math.round(amt * (1 - armorCut(armorOf(t))) * (t.redT > 0 ? 1 - t.redK : 1)));
     if (t.shieldHp > 0) { const a = Math.min(real, t.shieldHp); t.shieldHp -= a; real -= a; if (real <= 0) return; }
     t.hp -= real; t.lastHit = T; if (t.undyT > 0 && t.hp < 1) t.hp = 1;
+    { const sx = src && src.x != null ? src.x : t.x + Math.random() - .5, sz = src && src.z != null ? src.z : t.z + Math.random() - .5; goreHit(t, sx, sz, real); EV.push(['g', t.id, Math.round(sx), Math.round(sz), real]); }
     if (src && src.vampT > 0 && !src.dead) src.hp = Math.min(src.maxHp, src.hp + real * .4);
     if (t.def.passive === 'ironhide' && t.hp > 0 && t.hp < t.maxHp * .3 && T - (t.ihT == null ? -99 : t.ihT) > 60) { t.ihT = T; t.shieldHp = Math.round(t.maxHp * .15); vx('shieldP', t.id); snd('mx:shield', t.x, t.z); }
     if (t.def.kay && real > 25 && T - (t.voxT || -9) > 2.5) { t.voxT = T; snd('mx:vx_' + VOX(t.def) + '_hurt', t.x, t.z); }
@@ -572,6 +579,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   function kill(e, src) {
     if (e.dead) return;
     if (e.type === 'building') { removeBuilding(e, true); return; }
+    if (!(e.def.passive === 'undying' && T - (e.undT == null ? -999 : e.undT) > 90) && !e.def.flying) { gore.death(e.x, e.z, (e.def.radius || 1) * 1.7 + (e.def.hero ? .6 : 0), goreKind(e)); EV.push(['G', Math.round(e.x * 10) / 10, Math.round(e.z * 10) / 10, (e.def.radius || 1) * 1.7, goreKind(e)]); }
     if (e.def.passive === 'undying' && T - (e.undT == null ? -999 : e.undT) > 90) { e.undT = T; e.hp = Math.round(e.maxHp * .25); e.invulT = 1.8; e.riseT = 1.6; e.swingT = null; e.target = null; e.state = 'idle'; e.path = []; if (e.rig) e.rig.play('Skeletons_Death_Resurrect', 1.1, true); vx('rise', e.id); snd('mx:whoomp', e.x, e.z); return; }
     if (pas(e, 'reincarnate') && (e.cds.reincarnate || 0) <= 0) { e.hp = 1; e.cds.reincarnate = ABILITIES.reincarnate.cd; e.rebirthT = 5; e.invulT = 5.2; e.stunT = 5; e.target = null; e.state = 'idle'; e.path = []; if (e.rig) e.rig.play('Death01', 1, true); return; }
     if (src && src.owner != null && enemy(src.owner, e.owner)) reward(e, src);
@@ -793,6 +801,15 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     if (u.dead) p.play('Death01', 1, true); }
   let kuT = 0; const kuSweep = dt => { kuT -= dt; if (kuT > 0) return; kuT = .5; for (const u of units) if (!u.kuOn && KU[u.kind]) kuSpawn(u); };
   try { VX = makeVFX(THREE, scene, { cap: 520 }); } catch (e) { console.warn('vfx', e); }
+  const gore = createGore(THREE, scene, { heightAt, isVisible: (x, z) => fow.isVisible(x, z), patch: m => fow.patch(m) });
+  const goreKind = t => { if (t.type === 'building') return t.def.wall ? ((PL(t.owner).tech.wall || 0) ? 'stone' : 'wood') : (PL(t.owner).race === 'demon' ? 'stone' : 'wood');
+    const k = t.kind; if (/skel|lich|banshee/.test(k)) return 'bone'; if (/golem|giant|gargoyle/.test(k)) return 'stone'; if (/wisp|treant|treants/.test(k)) return k === 'wisp' ? 'spark' : 'wood';
+    return t.owner !== NEU && PL(t.owner).race === 'demon' ? 'dark' : 'blood'; };
+  function goreHit(t, sx, sz, real) {
+    const y = heightAt(t.x, t.z) + (t.type === 'building' ? Math.min(6, (t.final && t.final.userData.height || 8) * .45) : (t.def.flying ? 7 : 1.9) * (t.def.hero ? 1.1 : 1));
+    const p = Math.min(1, real / Math.max(30, (t.maxHp || 100) * .18));
+    gore.hit(t.x, y, t.z, t.x - sx, t.z - sz, t.type === 'building' ? p * .6 : p, goreKind(t));
+  }
   function doCast(h, id, t) {
     if (h.def.kay && kayCast(h, id, t)) return true;
     const A = ABILITIES[id], lv = h.ab[id], v = f => abVal(A, f, lv), M = A.mech || id;
@@ -967,11 +984,45 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     const sy = (from.type === 'building' ? (from.final.userData.height || 10) * .85 : height) + heightAt(from.x, from.z);
     m.position.set(from.x, sy, from.z); scene.add(m);
     EV.push(['m', a.missile || 'arrow', Math.round(from.x * 10) / 10, Math.round(sy * 10) / 10, Math.round(from.z * 10) / 10, target.id]);
-    missiles.push({ m, x0: from.x, y0: sy, z0: from.z, target, dmg, src: from, t: 0, owner: from.owner, splash: a.splash || 0, bld: a.bld || 1, slow: a.missile === 'rock' ? .7 : 1, stun: a.stun || 0, chill: a.chill || 0 });
+    const ms = { m, x0: from.x, y0: sy, z0: from.z, target, dmg, src: from, t: 0, owner: from.owner, splash: a.splash || 0, bld: a.bld || 1, slow: a.missile === 'rock' ? .7 : 1, stun: a.stun || 0, chill: a.chill || 0, kind: a.missile || 'arrow' };
+    launch(ms, target); missiles.push(ms);
+  }
+  /* arrows, spears and boulders fly a real ballistic arc (gravity) aimed at where the target is; the end bends onto the target if it moved */
+  const BAL = { arrow: { v: 62, g: 26 }, spear: { v: 52, g: 26 }, rock: { v: 36, g: 30 } };
+  const aimY = t => heightAt(t.x, t.z) + (t.type === 'building' ? Math.min(6, (t.final && t.final.userData.height || 8) * .45) : (t.def && t.def.flying ? 7 : 1.9));
+  function launch(s, t) {
+    const B = BAL[s.kind]; if (!B || !t) return;
+    const ax = t.x, az = t.z, ay = aimY(t), d = Math.hypot(ax - s.x0, az - s.z0), T = Math.max(.22, d / B.v);
+    s.bal = { ax, ay, az, T, g: B.g, vx: (ax - s.x0) / T, vz: (az - s.z0) / T, vy: (ay - s.y0) / T + .5 * B.g * T };
+  }
+  function ballistic(s, t, dt) {
+    const b = s.bal; s.t += dt / b.T; const k = Math.min(1, s.t), tt = k * b.T, kk = k * k;
+    const tx = t ? t.x : b.ax, tz = t ? t.z : b.az, ty = t ? aimY(t) : b.ay;
+    const x = s.x0 + b.vx * tt + (tx - b.ax) * kk, z = s.z0 + b.vz * tt + (tz - b.az) * kk, y = s.y0 + b.vy * tt - .5 * b.g * tt * tt + (ty - b.ay) * kk;
+    const px = s.m.position.x, py = s.m.position.y, pz = s.m.position.z;
+    s.m.position.set(x, y, z); if (Math.abs(x - px) + Math.abs(y - py) + Math.abs(z - pz) > 1e-4) s.m.lookAt(x + (x - px), y + (y - py), z + (z - pz));
+    s.m.visible = fow.isVisible(x, z);
+    return k;
+  }
+  /* an arrow that hit (or missed) stays where it landed for a while */
+  function stickArrow(s, t, hitOk) {
+    if (s.kind !== 'arrow' && s.kind !== 'spear') return;
+    const p = s.m.position, dir = new THREE.Vector3(); s.m.getWorldDirection(dir);
+    if (hitOk && t && t.type === 'unit' && t.mesh && !t.dead && !t.def.flying) gore.stick(t.mesh, p.clone().addScaledVector(dir, .4), dir, 3.5);
+    else if (hitOk && t && t.type === 'building' && t.final) gore.stick(t.final, p.clone().addScaledVector(dir, .6), dir, 8);
+    else { const gx = p.x + dir.x * 2, gz = p.z + dir.z * 2; gore.stick(null, new THREE.Vector3(gx, heightAt(gx, gz) + .5, gz), new THREE.Vector3(dir.x, -Math.max(.6, Math.abs(dir.y)), dir.z), 7); }
   }
   function updateMissiles(dt) {
     for (let i = missiles.length - 1; i >= 0; i--) {
       const s = missiles[i], t = s.target;
+      if (s.bal) { const k = ballistic(s, alive(t) ? t : null, dt); if (k < 1) continue;
+        const ok = alive(t) && !(pas(t, 'evasion') && !s.stun && Math.random() < ABILITIES.evasion.chance[pas(t, 'evasion') - 1]);
+        if (ok) { damage(t, s.dmg * (t.type === 'building' ? s.bld : 1), s.src); if (s.stun && t.type === 'unit') t.stunT = s.stun; if (s.chill && t.type === 'unit') t.slowT = s.chill; }
+        const tx = s.m.position.x, tz = s.m.position.z;
+        if (s.splash || s.slow < 1) snd('boom', tx, tz);
+        if (s.splash) { burst(tx, tz, '#ffb347', s.splash * .7); gore.hit(tx, heightAt(tx, tz) + .5, tz, 0, 0, .8, 'stone'); for (const e of units) if (e !== t && !e.dead && !e.def.flying && enemy(s.owner, e.owner) && Math.hypot(e.x - tx, e.z - tz) < s.splash) damage(e, s.dmg * .5, s.src); for (const b of buildings) if (b !== t && enemy(s.owner, b.owner) && Math.hypot(b.x - tx, b.z - tz) < s.splash + b.size / 2) damage(b, s.dmg * .5 * s.bld, s.src); }
+        stickArrow(s, t, ok);
+        scene.remove(s.m); missiles.splice(i, 1); continue; }
       const tx = t.x, tz = t.z, ty = heightAt(tx, tz) + (t.type === 'building' ? 5 : 2.8);
       const d = Math.hypot(tx - s.x0, tz - s.z0); const dur = Math.max(.15, d / (75 * s.slow)); s.t += dt / dur;
       const k = Math.min(1, s.t), x = s.x0 + (tx - s.x0) * k, z = s.z0 + (tz - s.z0) * k, y = s.y0 + (ty - s.y0) * k + Math.sin(Math.PI * k) * d * .08;
@@ -1231,7 +1282,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       b.ring.visible = b.sel;
       if (b.done && b.smoke) tickSmoke(b.smoke, dt);
     }
-    updateMissiles(dt); updateZones(dt); kayTick(dt); for (const u of units) if (u.def.kay && !u.kayOn) kaySpawn(u); kuSweep(dt);
+    updateMissiles(dt); gore.update(dt); updateZones(dt); kayTick(dt); for (const u of units) if (u.def.kay && !u.kayOn) kaySpawn(u); kuSweep(dt);
     auraT -= dt; if (auraT <= 0) { auraT = .5; auras(); updateTowers(.5); }
     for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dt; f.m.scale.setScalar(f.r * (.4 + f.t * 1.6)); f.m.material.opacity = Math.max(0, 1 - f.t / .6); if (f.t > .6) { scene.remove(f.m); fx.splice(i, 1); } }
     for (let i = rubble.length - 1; i >= 0; i--) { const r = rubble[i]; r.t -= dt; if (r.t <= 0) { scene.remove(r.mesh); rubble.splice(i, 1); } }
@@ -1371,12 +1422,15 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       if (e[0] === 'b') burst(e[1], e[2], e[3], e[4]);
       else if (e[0] === 's') onSound && onSound(e[1], e[2], e[3]);
       else if (e[0] === 'v') vx(e[1], ...e.slice(2));
+      else if (e[0] === 'g') { const t = UB(e[1]) || buildings.find(b => b.id === e[1]); if (t) goreHit(t, e[2], e[3], e[4]); }
+      else if (e[0] === 'G') gore.death(e[1], e[2], e[3], e[4]);
       else if (e[0] === 'f') { const t = grid.treeAt(e[1], e[2], 4) || world.trees.find(t => Math.hypot(t.x - e[1], t.z - e[2]) < 3 && t.wood > 0); if (t && t.wood > 0) { t.wood = 0; world.fellTree(t); grid.stampTree(t, false); onTreeFell && onTreeFell(t); } }
-      else if (e[0] === 'm') { const [geo, mat] = MIS[e[1]] || MIS.arrow; const m = new THREE.Mesh(geo, mat); m.position.set(e[2], e[3], e[4]); scene.add(m); pmis.push({ m, x0: e[2], y0: e[3], z0: e[4], tid: e[5], t: 0, slow: e[1] === 'rock' ? .7 : 1 }); }
+      else if (e[0] === 'm') { const [geo, mat] = MIS[e[1]] || MIS.arrow; const m = new THREE.Mesh(geo, mat); m.position.set(e[2], e[3], e[4]); scene.add(m); const ps = { m, x0: e[2], y0: e[3], z0: e[4], tid: e[5], t: 0, slow: e[1] === 'rock' ? .7 : 1, kind: e[1] }; launch(ps, units.find(u => u.id === e[5]) || buildings.find(b => b.id === e[5])); pmis.push(ps); }
     }
     if (s.end && !ended) { ended = true; onEnd && onEnd(s.end === 1); }
   }
   function puppetUpdate(dt) {
+    gore.update(dt);
     if (VX) VX.tick(dt); for (const u of units) if (u.def.kay && !u.kayOn) kaySpawn(u); kuSweep(dt);
     for (let i = units.length - 1; i >= 0; i--) {
       const u = units[i]; u.anim += dt;
@@ -1408,6 +1462,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       if (b.def.wall) { if (b.tierSeen !== (PL(b.owner).tech.wall || 0)) { b.tierSeen = PL(b.owner).tech.wall || 0; wallModel(b); } if (b.def.gate) { const k = b.gateK || 0, w = b.gateWant || 0; if (k !== w) { b.gateK = w > k ? Math.min(1, k + dt * 2.5) : Math.max(0, k - dt * 2.5); setDoor(b.final, b.gateK); } } }
     }
     for (let i = pmis.length - 1; i >= 0; i--) { const s = pmis[i], t = units.find(u => u.id === s.tid) || buildings.find(b => b.id === s.tid);
+      if (s.bal) { if (ballistic(s, t && !t.dead ? t : null, dt) >= 1) { stickArrow(s, t, !!t); scene.remove(s.m); pmis.splice(i, 1); } continue; }
       const tx = t ? t.x : s.x0, tz = t ? t.z : s.z0, ty = (t ? heightAt(tx, tz) : 0) + 2.5, d = Math.hypot(tx - s.x0, tz - s.z0); s.t += dt / Math.max(.15, d / (75 * s.slow));
       const k = Math.min(1, s.t); s.m.position.set(s.x0 + (tx - s.x0) * k, s.y0 + (ty - s.y0) * k + Math.sin(k * Math.PI) * d * .12, s.z0 + (tz - s.z0) * k); s.m.lookAt(tx, ty, tz);
       if (k >= 1 || !t) { scene.remove(s.m); pmis.splice(i, 1); } }
