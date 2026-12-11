@@ -215,6 +215,7 @@ dialog h3{margin:14px 0 6px;font:600 16px Kanit,sans-serif}
 dialog ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:3px}
 dialog kbd{font:600 12px Kanit,sans-serif;background:#262a33;border:1px solid #474d5a;border-radius:4px;padding:0 6px;color:var(--gold)}
 dialog .close{margin-top:16px;background:var(--gold);color:#1a1408;border:0;border-radius:8px;padding:10px 22px;font:600 15px Kanit,sans-serif}
+  body.pinging canvas{cursor:crosshair!important}
 </style>
 </head>
 <body>
@@ -234,6 +235,7 @@ dialog .close{margin-top:16px;background:var(--gold);color:#1a1408;border:0;bord
   <div class="tb">
     <button id="tbDrag" aria-pressed="false" style="display:none">ลากเลือก</button>
     <button id="tbHome">กลับฐาน</button>
+    <button id="tbPing" aria-pressed="false" title="ปักหมุดให้เพื่อนเห็น (หรือ Alt+คลิก)">📍 ปักหมุด</button>
     <button id="tbLabels" aria-pressed="true">ป้ายชื่อ F10</button>
     <button id="tbSnd" aria-pressed="true">เสียง</button>
     <button id="tbFog" aria-pressed="true">หมอก F9</button>
@@ -324,6 +326,6 @@ dialog .close{margin-top:16px;background:var(--gold);color:#1a1408;border:0;bord
   window.addEventListener('error', e => { const el = document.getElementById('ldErr'); if (el && !document.getElementById('load').classList.contains('done')) { el.hidden = false; el.textContent = 'โหลดไม่สำเร็จ ลองรีเฟรชหน้านี้อีกครั้ง (' + (e.message || 'error') + ')'; } });
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="./main.js?v=59"></script>
+<script type="module" src="./main.js?v=60"></script>
 </body>
 </html>

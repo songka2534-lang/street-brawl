@@ -161,6 +161,6 @@ export function renderInfo(el, game, sel, focus) {
       ${e.owner === 0 ? `<div class="inv">${e.items.map((k, i) => k ? `<button class="it" data-item="${i}" title="${esc(ITEMS[k].name)} — ${esc(ITEMS[k].desc)}${ITEMS[k].use ? ' (คลิกเพื่อใช้)' : ''}" style="background:${ITEMS[k].color}">${esc(ITEMS[k].name.slice(0, 2))}</button>` : '<div class="it empty"></div>').join('')}</div>` : ''}`;
   }
   el.innerHTML = `<div class="por" style="background:${PORTRAIT[e.kind]};border-color:${e.def.hero ? '#f2c14e' : '#9be27a'}">${e.type === 'building' ? icoImg('b:' + e.kind) : ''}</div>
-    <div class="itx"><h2>${esc(e.def.name)}</h2><div class="hpt">HP ${hp} / ${e.maxHp}</div><div class="hpb"><span style="width:${pct}%"></span></div>${heroBar}${extra}
+    <div class="itx"><h2>${esc(e.def.name)}${e.vet ? ` <span style="color:#ffd23a" title="ทหารผ่านศึก: ฆ่า ${e.kills || 0} ตัว · ดาวละ +10% ดาเมจ +8% HP">${"★".repeat(e.vet)}</span>` : ""}</h2><div class="hpt">HP ${hp} / ${e.maxHp}</div><div class="hpb"><span style="width:${pct}%"></span></div>${heroBar}${extra}
     <ul class="ili${e.type === 'building' && e.queue && e.queue.length ? ' sm' : ''}">${lines.map(l => `<li>${l}</li>`).join('')}</ul></div>`;
 }

@@ -11,8 +11,8 @@ import { loadKay, makeKayHero, kayReady } from './kayhero.js?v=24';
 import { KU, makeKayUnit, kuReady } from './kayunit.js?v=24';
 import { wallMesh } from './walls.js?v=1';
 import { createSfx } from '../moba/sfx.js?v=1210d';
-import { createGame } from './game.js?v=38';
-import { createAudio } from './audio.js?v=24';
+import { createGame } from './game.js?v=39';
+import { createAudio } from './audio.js?v=25';
 const audio = createAudio();
 addEventListener('pointerdown', () => audio.unlock(), { capture: true }); addEventListener('keydown', () => audio.unlock(), { capture: true });
 import { BUILDINGS, ABILITIES, UNITS } from './data.js?v=31';
@@ -20,12 +20,12 @@ import { makeOrcBuilding } from './orcbuild.js?v=22';
 import { makeDemonBuilding } from './demonbuild.js?v=22';
 import { makeElfBuilding } from './elfbuild.js?v=22';
 import { loadCreatures } from './creatures.js?v=23';
-import { commands, renderCommands, renderInfo, setIconSource } from './hud.js?v=34';
+import { commands, renderCommands, renderInfo, setIconSource } from './hud.js?v=35';
 import { createIcons } from './icons.js?v=32';
 import { createWeather } from './weather.js?v=2';
 import { createAtmos, PHASE_NAME, SEASONS, SEASON_KEYS } from './atmos.js?v=26';
 import { createSparkle } from './sparkle.js?v=2';
-import { createGlow } from './glowfx.js?v=3';
+import { createGlow } from './glowfx.js?v=4';
 import { createBot } from './bot.js?v=30';
 import { makePortrait } from './portrait.js?v=23';
 
@@ -152,23 +152,25 @@ if (online && online.role === 'guest') {
   setup.players = [{ ...S[1], remote: false }, { ...S[0], remote: true }, ...S.slice(2).map(p => ({ ...p, ai: false, puppetAi: true }))];
 }
 let lastAlertPos = null;
-const game = createGame(THREE, { scene, grid, world, fow, toast, shadows: !mobile, setup, puppet: !!(online && online.role === 'guest'), send: online && online.role === 'guest' ? m => online.api.send(m) : null,
-  onAlert: (x, z, bld) => { lastAlertPos = { x, z, t: performance.now() }; audio.play('alert'); toast(bld ? 'ฐานของคุณถูกโจมตี! (กด Space เพื่อไปดู)' : 'ทหารของคุณถูกโจมตี! (กด Space เพื่อไปดู)'); },
-  onEnd: win => showEnd(win) });
+const GOPTS = { scene, grid, world, fow, toast, shadows: !mobile, setup, puppet: !!(online && online.role === 'guest'), send: online && online.role === 'guest' ? m => online.api.send(m) : null,
+  onAlert: (x, z, bld, owner = 0) => { if (owner !== 0) { if (online && online.role === 'host' && online.pid != null) online.api.send(online.pid, { t: 'al', x: Math.round(x), z: Math.round(z), b: bld ? 1 : 0 }); return; } myAlert(x, z, bld); },
+  onEnd: win => showEnd(win) };
+function myAlert(x, z, bld) { lastAlertPos = { x, z, t: performance.now() }; audio.play('alert'); toast(bld ? 'ฐานของคุณถูกโจมตี! (กด Space เพื่อไปดู)' : 'ทหารของคุณถูกโจมตี! (กด Space เพื่อไปดู)'); }
+const game = createGame(THREE, GOPTS);
 for (const m of game.mines) grid.stampRect(m.x, m.z, m.size, 2);
 /* hero skills and voices use the MOBA's own sound engine (same recipes and voice files); RTS distances are ~2.6x the MOBA's */
 const MX = createSfx({ vol: () => audio.on ? 85 : 0, listener: () => ({ x: cam.x / 2.6, z: cam.z / 2.6 }) });
 addEventListener('pointerdown', () => MX.unlock(), { capture: true }); addEventListener('keydown', () => MX.unlock(), { capture: true });
-game.onSound = (k, x, z) => { if (typeof k === 'string' && k.startsWith('mx:')) { try { MX.play(k.slice(3), x != null ? { x: x / 2.6, z: z / 2.6 } : null); } catch (e) { } return; } audio.play(k, x, z, cam); }; audio.setBattle(true);
+game.onSound = (k, x, z) => { if (typeof k === 'string' && k.startsWith('mx:')) { try { MX.play(k.slice(3), x != null ? { x: x / 2.6, z: z / 2.6 } : null); } catch (e) { } return; } audio.play(k, x, z, cam); };
 const bots = game.puppet ? [] : game.players.filter(p => p.ai).map(p => createBot(game, grid, p.id, p.difficulty));
 { const b0 = game.players[0].base; cam.x = b0.x + 10 * Math.sign(b0.x); cam.z = b0.z - 22 * Math.sign(b0.z); placeCamera(); }
 if (online && online.role === 'host') {
   let snapT = 0; online.tick = dt => { snapT -= dt; if (snapT <= 0) { snapT = 1 / 6; online.api.bcast(game.snapshot()); } };
-  online.onData = (pid, d) => { if (d.t === 'cmd') game.runRemote(1, d.op, d.a || []); };
+  online.onData = (pid, d) => { if (d.t === 'cmd') game.runRemote(1, d.op, d.a || []); else if (d.t === 'pg') doPing(d.x, d.z, false); };
   online.onLeave = () => { toast('เพื่อนหลุดจากเกม — บอทเล่นแทนให้'); bots.push(createBot(game, grid, 1, 'normal')); };
 }
 if (online && online.role === 'guest') {
-  online.onData = d => { if (d.t === 's') game.applySnap(d, perm); };
+  online.onData = d => { if (d.t === 's') game.applySnap(d, perm); else if (d.t === 'pg') doPing(d.x, d.z, false); else if (d.t === 'al') myAlert(d.x, d.z, d.b); };
   online.onClose = () => toast('หลุดจากห้องของเพื่อน');
 }
 const startT = performance.now();
@@ -351,6 +353,7 @@ const P = new Map(); let drag = null, lastClick = { t: 0, id: null };
 const box = $('#box'), mouse = { x: innerWidth / 2, y: innerHeight / 2, in: false };
 cvs.addEventListener('contextmenu', e => e.preventDefault());
 cvs.addEventListener('pointerdown', e => {
+  if ((pingMode && e.button === 0) || (e.altKey && e.button === 0)) { const g = groundAt(e.clientX, e.clientY); if (g) doPing(g.x, g.z, true); setPingMode(false); return; }
   cvs.setPointerCapture(e.pointerId);
   P.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now() });
   if (e.pointerType === 'mouse') {
@@ -466,7 +469,7 @@ const ACT = {
 function syncToggles() {
   $('#tbFog').setAttribute('aria-pressed', fow.on); $('#tbLabels').setAttribute('aria-pressed', !$('#labels').classList.contains('off')); $('#tbDrag').setAttribute('aria-pressed', dragSelect);
 }
-$('#tbLabels').onclick = ACT.labels; $('#tbFog').onclick = ACT.fog; $('#tbHelp').onclick = ACT.help; $('#tbHome').onclick = ACT.home; $('#tbDrag').onclick = ACT.drag; $('#idle').onclick = ACT.idle;
+$('#tbPing').onclick = () => setPingMode(!pingMode); $('#tbLabels').onclick = ACT.labels; $('#tbFog').onclick = ACT.fog; $('#tbHelp').onclick = ACT.help; $('#tbHome').onclick = ACT.home; $('#tbDrag').onclick = ACT.drag; $('#idle').onclick = ACT.idle;
 
 let cmdSlots = [];
 $('#cmds').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (!b) return; const s = cmdSlots[+b.dataset.i]; if (s && !s.disabled) { audio.play('ui'); doAct(s.act); } else audio.play('error'); });
@@ -499,6 +502,25 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => keys.delete(e.key));
 
+/* ---------- map pings (Dec 2026): ปักหมุด button or Alt+click on the map/minimap; the partner sees it too, with a chime ---------- */
+const pings = [];
+let pingMode = false;
+function doPing(x, z, mine) {
+  pings.push({ x, z, t: performance.now(), mine });
+  try { glow.pillar(x, z, mine ? '#ffd84a' : '#5ad8ff', 46, 3); for (let k = 0; k < 3; k++) setTimeout(() => glow.flash(x, z, mine ? '#ffd84a' : '#5ad8ff', 12 + k * 6, .9, 1.6), k * 380); } catch (e) { }
+  audio.play('ping');
+  if (mine && online) { const m = { t: 'pg', x: Math.round(x), z: Math.round(z) }; online.role === 'host' ? online.pid != null && online.api.send(online.pid, m) : online.api.send(m); }
+  if (!mine) { toast('เพื่อนปักหมุดบนแผนที่! (กด Space เพื่อไปดู)'); lastAlertPos = { x, z, t: performance.now() }; }
+}
+function setPingMode(v) { pingMode = v; const b = $('#tbPing'); if (b) b.setAttribute('aria-pressed', v); document.body.classList.toggle('pinging', v); if (v) toast('แตะจุดบนแผนที่หรือมินิแมพเพื่อปักหมุด'); }
+/* music: the war drums follow how much fighting your side is in */
+let battleK = 0, battleT = 0;
+function updateBattle(dt) {
+  battleT -= dt; if (battleT > 0) return; battleT = .5;
+  let n = 0; for (const u of game.units) if (u.owner === 0 && !u.dead && (u.swingT != null || u.state === 'attack' && u.target && !u.target.dead)) n++;
+  let want = Math.min(1, n / 5); if (lastAlertPos && performance.now() - lastAlertPos.t < 8000) want = Math.max(want, .8);
+  battleK += (want - battleK) * (want > battleK ? .5 : .12); audio.setBattle(Math.round(battleK * 20) / 20);
+}
 /* ---------- minimap ---------- */
 const mm = $('#mm'), mctx = mm.getContext('2d');
 const mmBg = document.createElement('canvas'); mmBg.width = mmBg.height = 300;
@@ -528,6 +550,7 @@ function drawMinimap() {
   for (const b of game.buildings) { if (b.owner !== 0 && !b.seen) continue; c.fillStyle = game.players[b.owner].hex; const s = Math.max(3, b.size / SIZE * W * 1.4); c.fillRect(m(b.x) * W - s / 2, m(b.z) * H - s / 2, s, s); }
   for (const u of game.units) { if (u.hidden || u.dead || (u.owner !== 0 && !u.mesh.visible)) continue; c.fillStyle = u.owner === 0 ? '#9be27a' : '#ff5a4a'; const s = Math.max(2, W / 110) * (u.sel ? 1.6 : 1); c.fillRect(m(u.x) * W - s / 2, m(u.z) * H - s / 2, s, s); }
   if (idleLong.length && (performance.now() % 800) < 520) { const r = Math.max(2.5, W / 55); c.lineWidth = Math.max(1.2, W / 160); for (const u of idleLong) { c.fillStyle = '#ffb020'; c.strokeStyle = '#fff'; c.beginPath(); c.arc(m(u.x) * W, m(u.z) * H, r, 0, 7); c.fill(); c.stroke(); } }
+  for (let i = pings.length - 1; i >= 0; i--) { const p = pings[i], a = performance.now() - p.t; if (a > 5000) { pings.splice(i, 1); continue; } const k = (a % 900) / 900, x = m(p.x) * W, y = m(p.z) * H; c.strokeStyle = p.mine ? `rgba(255,216,74,${1 - k})` : `rgba(90,216,255,${1 - k})`; c.lineWidth = Math.max(2, W / 90); c.beginPath(); c.arc(x, y, W / 40 + k * W / 12, 0, 7); c.stroke(); c.fillStyle = p.mine ? '#ffd84a' : '#5ad8ff'; c.beginPath(); c.arc(x, y, W / 60, 0, 7); c.fill(); }
   if (lastAlertPos && performance.now() - lastAlertPos.t < 4000) { const k = ((performance.now() - lastAlertPos.t) % 1000) / 1000; c.strokeStyle = `rgba(255,90,74,${1 - k})`; c.lineWidth = 2; c.beginPath(); c.arc(m(lastAlertPos.x) * W, m(lastAlertPos.z) * H, 4 + k * W / 10, 0, 7); c.stroke(); }
   c.strokeStyle = '#fff'; c.lineWidth = Math.max(1.5, W / 120); c.beginPath();
   corners.forEach(([u, v], i) => { const g = groundAt(u * innerWidth, v * (innerHeight - (innerWidth > 1000 && innerHeight > 560 ? 112 : 0)), CV); if (!g) return; const x = m(clamp(g.x, -HALF, HALF)) * W, y = m(clamp(g.z, -HALF, HALF)) * H; i ? c.lineTo(x, y) : c.moveTo(x, y); });
@@ -538,6 +561,7 @@ let mmDrag = false;
 mm.addEventListener('contextmenu', e => e.preventDefault());
 mm.addEventListener('pointerdown', e => {
   const w = mmWorld(e);
+  if ((pingMode && e.button === 0) || (e.altKey && e.button === 0)) { doPing(w.x, w.z, true); setPingMode(false); return; }
   if (e.button === 2) { if (sel.length) { game.smartOrder(sel, w.x, w.z, null); ping(w, '#9be27a'); } return; }
   mmDrag = true; mm.setPointerCapture(e.pointerId); cam.x = w.x; cam.z = w.z - cam.dist * .12; placeCamera();
 });
@@ -767,7 +791,7 @@ function frame(now) {
   if (markT > 0) { markT -= dt; markRing.scale.setScalar(1 + (1 - markT / .7) * 1.2); markRing.material.opacity = Math.max(0, markT / .7); if (markT <= 0) markRing.visible = false; }
 
   _m('misc'); fowT -= dt; if (fowT <= 0) { fowT = .12; fow.update(game.visionSources()); } _m('fow');
-  mmT -= dt; if (mmT <= 0) { mmT = .1; drawMinimap(); } _m('minimap');
+  mmT -= dt; if (mmT <= 0) { mmT = .1; drawMinimap(); } _m('minimap'); updateBattle(dt);
   hudT -= dt; if (hudT <= 0 || hudDirty) { hudT = .25; updateHUD(); } _m('hud');
 
   updateLight(dt);

@@ -130,6 +130,7 @@ float gN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); 
     else if (type === 'built') { pillar(x, z, '#ffd27a', 30, Math.max(2.5, (o.size || 8) * .3)); flash(x, z, '#ffd27a', 18, 1.6, 1.3); }
     else if (type === 'trained') { pillar(x, z, raceCol(o.owner || 0), 16, 1.3); flash(x, z, raceCol(o.owner || 0), 8, .9, 1.1); }
     else if (type === 'research') { pillar(x, z, '#9fe8ff', 34, 3); flash(x, z, '#9fe8ff', 18, 1.6, 1.3); }
+    else if (type === 'vet') { pillar(x, z, '#ffd23a', 7 + o.n * 3, .9); flash(x, z, '#ffd23a', 7, .7, 1.2); }
     else if (type === 'boss') { pillar(x, z, '#b07aff', 70, 9); pillar(x, z, '#ffffff', 50, 4); flash(x, z, '#b07aff', 40, 3, 2); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28; flash(x + Math.cos(a) * 14, z + Math.sin(a) * 14, '#ffd27a', 12, 2.2, 1.4); } }
     else if (type === 'level') { pillar(x, z, '#ffe08a', 40, 2.2); flash(x, z, '#ffe08a', 16, 1.8, 1.6); }
   }
