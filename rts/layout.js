@@ -56,7 +56,7 @@ export const BRIDGES = [
 export const TOWERS = [{ x: 0, z: -279 }, { x: 0, z: 279 }, { x: -279, z: 0 }, { x: 279, z: 0 },
   { x: -48, z: -210 }, { x: 48, z: 210 }, { x: -210, z: 48 }, { x: 210, z: -48 }].map(t => ({ x: S(t.x), z: S(t.z) }));
 export const ISLAND_R = 60;
-export const BOSS = { x: 0, z: 0, name: 'อสูรอัสนี' };
+export const BOSS = { x: 0, z: 0, name: 'มังกรอัสนี' };
 
 /* no roads: the map is dense forest. Armies move along open grass corridors (polylines, world units),
    drawn for the top-left quadrant and mirrored to the other three. */

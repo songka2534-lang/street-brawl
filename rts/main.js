@@ -1,9 +1,9 @@
 /* Asni Wars — step 2 round 1: economy. RTS camera, minimap, fog of war, day/night, selection, orders, building. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, forestDensity, clamp, lerp, smooth, SIZE, HALF, WORLD, WHALF, MAP_KEY } from './layout.js?v=23';
+import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, forestDensity, clamp, lerp, smooth, SIZE, HALF, WORLD, WHALF, MAP_KEY } from './layout.js?v=24';
 import { createFow } from './fow.js?v=22';
-import { buildWorld } from './world.js?v=27';
+import { buildWorld } from './world.js?v=28';
 import { createGrid } from './grid.js?v=28';
 import { loadAssets, ghost as makeGhost } from './assets.js?v=22';
 import { loadPeople } from './people.js?v=22';
@@ -11,20 +11,21 @@ import { loadKay, makeKayHero, kayReady } from './kayhero.js?v=24';
 import { KU, makeKayUnit, kuReady } from './kayunit.js?v=24';
 import { wallMesh } from './walls.js?v=1';
 import { createSfx } from '../moba/sfx.js?v=1210d';
-import { createGame } from './game.js?v=35';
+import { createGame } from './game.js?v=36';
 import { createAudio } from './audio.js?v=24';
 const audio = createAudio();
 addEventListener('pointerdown', () => audio.unlock(), { capture: true }); addEventListener('keydown', () => audio.unlock(), { capture: true });
-import { BUILDINGS, ABILITIES, UNITS } from './data.js?v=30';
+import { BUILDINGS, ABILITIES, UNITS } from './data.js?v=31';
 import { makeOrcBuilding } from './orcbuild.js?v=22';
 import { makeDemonBuilding } from './demonbuild.js?v=22';
 import { makeElfBuilding } from './elfbuild.js?v=22';
 import { loadCreatures } from './creatures.js?v=23';
 import { commands, renderCommands, renderInfo, setIconSource } from './hud.js?v=34';
 import { createIcons } from './icons.js?v=32';
+import { createWeather } from './weather.js?v=2';
 import { createAtmos, PHASE_NAME, SEASONS, SEASON_KEYS } from './atmos.js?v=26';
 import { createSparkle } from './sparkle.js?v=2';
-import { createGlow } from './glowfx.js?v=1';
+import { createGlow } from './glowfx.js?v=2';
 import { createBot } from './bot.js?v=30';
 import { makePortrait } from './portrait.js?v=23';
 
@@ -701,6 +702,9 @@ const seasonMode = SEASON_KEYS.includes(choiceSeason) ? choiceSeason : 'auto', s
 atmos.setSeason(seasonMode === 'auto' ? SEASON_KEYS[seasonStart] : seasonMode, true);
 const C1 = new THREE.Color(), SUN = new THREE.Vector3();
 const COL = { daySky: new THREE.Color('#9fc8e8'), nightSky: new THREE.Color('#0c1528'), sunDay: new THREE.Color('#fff1d6'), sunWarm: new THREE.Color('#ffb070'), moon: new THREE.Color('#8fa8ff'), hemiDay: new THREE.Color('#bfe3ff'), hemiNight: new THREE.Color('#2a3c6e'), gDay: new THREE.Color('#5b6b3a'), gNight: new THREE.Color('#141824') };
+const weather = createWeather(THREE, { scene, heightAt, camera, renderer, mobile, onThunder: (x, z) => audio.play('thunder'), onFlash: () => { } });
+window.__weather = weather;
+world.waterMat.uniforms.uL = glow.U.uL; world.waterMat.uniforms.uLC = glow.U.uLC;
 function updateLight(dt) {
   let adv = dt / 20; if (clock.skip > 0) { const f = Math.min(clock.skip, Math.max(dt * 4, clock.skip * dt * 1.2)); adv += f; clock.skip -= f; }
   clock.h += adv; if (clock.h >= 24) { clock.h -= 24; clock.day++; }
@@ -709,10 +713,11 @@ function updateLight(dt) {
   const t = clamp((h - 6) / 12, 0, 1), el = Math.sin(Math.PI * t);
   if (day > .02) SUN.set(-Math.cos(Math.PI * t) * .9, Math.max(.22, el), .5).normalize(); else SUN.set(.4, .85, .35).normalize();
   const LT = atmos.update(dt, TT, h, { sun, hemi, fog: scene.fog, camera, camTarget: cam, camDist: cam.dist });
+  const WK = weather.update(dt, cam, atmos.season, LT); weather.apply(WK, { sun, hemi, fog: scene.fog }); world.waterMat.uniforms.uRain.value = WK;
   sparkle.update(dt, TT, LT);
   glow.update(dt, LT, clock.h, cam);
   const hh = Math.floor(h), mmn = Math.floor((h - hh) * 60);
-  const txt = `ฤดู${SEASONS[atmos.season].name} · ${PHASE_NAME(h)} ${String(hh).padStart(2, '0')}:${String(mmn).padStart(2, '0')}`;
+  const txt = `ฤดู${SEASONS[atmos.season].name} · ${PHASE_NAME(h)}${weather.raining ? ' · ฝนตก' : ''} ${String(hh).padStart(2, '0')}:${String(mmn).padStart(2, '0')}`;
   if (txt !== updateLight.last) { $('#clockTxt').textContent = txt; updateLight.last = txt; }
 }
 

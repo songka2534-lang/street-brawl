@@ -1,6 +1,6 @@
 /* Asni Wars — game simulation: economy, building, training, and combat for several players.
    Player 0 is you (blue, team 1); bots are other owners (red, team 2). */
-import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut, FORT, WALL_LEN, WALL_TIER } from './data.js?v=30';
+import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut, FORT, WALL_LEN, WALL_TIER } from './data.js?v=31';
 import { wallMesh, setDoor } from './walls.js?v=1';
 import { createGore } from './gore.js?v=1';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -16,7 +16,7 @@ import { kayReady, makeKayHero, kayWeapon } from './kayhero.js?v=24';
 import { KU, kuReady, makeKayUnit } from './kayunit.js?v=24';
 import { makeHawk, animateHawk } from './hawk.js?v=22';
 import { decorate, tickSmoke, BUILDING_FIT } from './decor.js?v=22';
-import { MINES, BASES, RACES, CAMPS, TOWERS, BOSS, heightAt } from './layout.js?v=23';
+import { MINES, BASES, RACES, CAMPS, TOWERS, BOSS, heightAt } from './layout.js?v=24';
 
 const MINE_SIZE = 14, MINE_TIME = 1.6, CHOP_TIME = 3.2, STAGES = ['neutral/building_scaffolding', 'neutral/building_stage_A', 'neutral/building_stage_B', 'neutral/building_stage_C'];
 const TEAMHEX = { blue: '#4f8fe6', red: '#e0533f' };
@@ -96,7 +96,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     if (def.creature) { const c = makeCreature(THREE, def.creature, { size: def.csize || 3, by: def.cby || (def.flying ? 'len' : 'h'), lift: def.hover || 0, ghostly: !!def.ghost, tint: def.tint || def.ghost || null, inject: () => {} }); c.play(def.flying || def.hover ? 'fly' : 'idle'); return { root: c.root, tick: dt => c.mixer.update(dt) }; }
     if (def.flying) { const r = makeHawk(THREE, none); let t = 0; return { root: r, tick: dt => { t += dt; animateHawk(r, t, .8, 0); } }; }
     if (def.siege) return { root: makeCatapult(THREE, none, hex), tick: () => { } };
-    if (kind === 'golem') return { root: makeGolem(THREE, none), tick: () => { } };
+    if (kind === 'golem' && !def.creature) return { root: makeGolem(THREE, none), tick: () => { } };
     const p = makePerson(THREE, def.role, { team: hex, inject: () => {}, shadows: false, height: 5.6 }); p.play('Idle_Loop'); return { root: p.root, tick: dt => p.mixer.update(dt), person: true };
   }
   /* ---------- units ---------- */
@@ -107,7 +107,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     else if (def.creature) { const c = makeCreature(THREE, def.creature, { size: def.csize || 3, by: def.cby || (def.flying ? 'len' : 'h'), lift: def.hover || 0, ghostly: !!def.ghost, tint: def.tint || def.ghost || null, inject: fow.inject }); if (def.hover) c.play('fly'); u.mesh = c.root; u.cre = c; if (def.flying) u.bank = 0; }
     else if (def.flying) { u.mesh = makeHawk(THREE, m => fow.patch(m)); u.mesh.scale.setScalar(kind === 'gryphon' ? 2.3 : .95); u.bank = 0; }
     else if (def.siege) { u.mesh = makeCatapult(THREE, m => fow.patch(m), pl.hex); u.mesh.scale.setScalar(1.15); }
-    else if (kind === 'golem') { u.mesh = makeGolem(THREE, m => fow.patch(m)); u.mesh.scale.setScalar(1.25); }
+    else if (kind === 'golem' && !def.creature) { u.mesh = makeGolem(THREE, m => fow.patch(m)); u.mesh.scale.setScalar(1.25); }
     else {
       const p = makePerson(THREE, def.role, { team: pl.hex, inject: fow.inject, shadows, height: def.height || 5.6 });
       u.mesh = p.root; u.rig = p; u.tool = p.tool; u.nug = p.gold; u.log = p.log;
@@ -580,6 +580,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   function kill(e, src) {
     if (e.dead) return;
     if (e.type === 'building') { removeBuilding(e, true); return; }
+    if (e.def.boss) fxe('boss', e.x, e.z, {});
     if (!(e.def.passive === 'undying' && T - (e.undT == null ? -999 : e.undT) > 90) && !e.def.flying) { gore.death(e.x, e.z, (e.def.radius || 1) * 1.7 + (e.def.hero ? .6 : 0), goreKind(e)); EV.push(['G', Math.round(e.x * 10) / 10, Math.round(e.z * 10) / 10, (e.def.radius || 1) * 1.7, goreKind(e)]); }
     if (e.def.passive === 'undying' && T - (e.undT == null ? -999 : e.undT) > 90) { e.undT = T; e.hp = Math.round(e.maxHp * .25); e.invulT = 1.8; e.riseT = 1.6; e.swingT = null; e.target = null; e.state = 'idle'; e.path = []; if (e.rig) e.rig.play('Skeletons_Death_Resurrect', 1.1, true); vx('rise', e.id); snd('mx:whoomp', e.x, e.z); return; }
     if (pas(e, 'reincarnate') && (e.cds.reincarnate || 0) <= 0) { e.hp = 1; e.cds.reincarnate = ABILITIES.reincarnate.cd; e.rebirthT = 5; e.invulT = 5.2; e.stunT = 5; e.target = null; e.state = 'idle'; e.path = []; if (e.rig) e.rig.play('Death01', 1, true); return; }
@@ -674,7 +675,10 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     pool: (x, z, r, dur) => { const g = V3(x, gy(x, z) + .03, z); VX.pool(g, '#4adf2a', { r, dur }); VX.puff(V3(x, g.y + .3, z), '#5adf3a', { n: 12, size: 1.4, emi: .4, op: .7, spread: r * .6 }); VX.glow(V3(x, g.y + 1.5, z), PSN, { size: 2.6, dur: .3 }); },
     curse: (x, z, r) => { const g = V3(x, gy(x, z), z); VX.wave(g, PUR, { r, dur: 1, dust: false }); VX.pillar(g, PUR, { r: r * .9, h: 4, dur: 1.2, I: 80 }); VX.after(.4, () => VX.puff(V3(x, g.y + .5, z), '#6a3a8a', { n: 14, size: 1.3, rise: 1, spread: r * .6, op: .6, emi: .3 })); },
     hands: (x, z, r) => { const g = V3(x, gy(x, z), z); VX.claws(g, '#6a2a8a', { r, n: 22, dur: 1.8 }); VX.puff(g, '#4a2a5a', { n: 20, size: 1.8, rise: .6, spread: r * .7, op: .6, r: r * .5 }); },
-    heal: (id, tid) => { const a = ufol(id, 2.6), b = ufol(tid, 1.6); VX.beam(a, b, '#8dff7a', { w: .32, dur: .45, hold: true }); VX.glow(b, '#9bff8a', { size: 1.2, dur: .5, hold: true, light: false }); },
+    heal: (id, tid) => { const u = UB(tid); if (!u) return; const f = ufol(tid, 2.2);   /* Dec 2026: a soft green aura blooming round the healed unit, no beam */
+      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: auraTex(), color: '#8dff7a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.renderOrder = 8;
+      VX.custom(m, .9, k => { m.position.copy(f()); const s = 3.2 + k * 3.4; m.scale.set(s, s, 1); m.material.opacity = Math.sin(Math.PI * Math.min(1, k * 1.15)) * .75; }, () => m.material.dispose());
+      VX.puff(upos(u), '#c8ffb8', { n: 6, size: .5, rise: 2.2, spread: 1.4, life: .9, glow: true, op: .5 }); },
     drain: (id, tid, dur) => { const a = ufol(id, 3), b = ufol(tid, 2.4); VX.beam(a, b, PSN, { w: .4, dur, hold: true }); VX.glow(a, PSN, { size: 1, dur, hold: true, pulse: 30, light: false }); for (let k = 0; k < 8; k++) VX.after(k * dur / 8, () => VX.orb(b(), a(), '#c8ff9a', { dur: .3, size: .3, arc: .5, boom: false })); },
     souls: (id, r, dur) => VX.swirl(ufol(id, 0), '#b8ff9a', { n: 6, r, dur, h: 3.6, size: .55 }),
     soulB: (x0, z0, x1, z1) => VX.orb(V3(x0, gy(x0, z0) + 4, z0), V3(x1, gy(x1, z1) + 2.5, z1), '#b8ff9a', { dur: .35, size: .5, arc: .5, trail: 'smoke', smoke: '#9adf7a' }),
@@ -687,6 +691,8 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     psn: id => { const u = UB(id); if (u) VX.puff(upos(u, 2), '#7dff5a', { n: 2, size: .8, emi: .5, rise: 1.4, spread: .4, op: .7 }); }
   };
   const KW = n => kayWeapon(n);
+  let AURA_T = null;
+  function auraTex() { if (AURA_T) return AURA_T; const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(.35, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return AURA_T = new THREE.CanvasTexture(c); }
   function vx(name, ...a) { if (!puppet) EV.push(['v', name, ...a.map(x => typeof x === 'number' ? Math.round(x * 100) / 100 : x)]); if (!VX) return; try { VP[name] && VP[name](...a); } catch (e) { console.warn('vx', name, e); } }
   /* movement driven by skills: dashes, leaps, pulls, knock-backs */
   const MOV = [];
@@ -988,6 +994,25 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     const ms = { m, x0: from.x, y0: sy, z0: from.z, target, dmg, src: from, t: 0, owner: from.owner, splash: a.splash || 0, bld: a.bld || 1, slow: a.missile === 'rock' ? .7 : 1, stun: a.stun || 0, chill: a.chill || 0, kind: a.missile || 'arrow' };
     launch(ms, target); missiles.push(ms);
   }
+  /* boss dragon: circles its island while nothing is near, comes back to its spot to fight; a fire breath sweeps a line */
+  function bossCircle(u, dt) {
+    const body = u.mesh.children[0]; if (!body) return;
+    const calm = u.state === 'idle' && !u.dead;
+    u.circK = Math.max(0, Math.min(1, (u.circK || 0) + (calm ? dt * .4 : -dt * 1.2)));
+    u.circA = (u.circA || 0) + dt * .32;
+    const R = 16 * u.circK, wx = Math.cos(u.circA) * R, wz = Math.sin(u.circA) * R, c = Math.cos(-u.mesh.rotation.y), sn = Math.sin(-u.mesh.rotation.y);
+    if (!body.userData.y0) body.userData.y0 = body.position.y;
+    body.position.x = wx * c - wz * sn; body.position.z = wx * sn + wz * c; body.position.y = body.userData.y0 + Math.sin(T * 1.3) * .8 + u.circK * 3;
+    const tan = Math.atan2(-Math.sin(u.circA), Math.cos(u.circA)) ; body.rotation.y = (tan - u.mesh.rotation.y) * u.circK; body.rotation.z = -.25 * u.circK;
+  }
+  function bossBreath(u, t) {
+    const B = u.def.breath, d = Math.hypot(t.x - u.x, t.z - u.z); if (d > B.len) return false;
+    const ux = (t.x - u.x) / (d || 1), uz = (t.z - u.z) / (d || 1);
+    for (const e of [...units, ...buildings]) { if (e.dead || !enemy(u.owner, e.owner) || (e.def && e.def.flying)) continue; const rx = e.x - u.x, rz = e.z - u.z, along = rx * ux + rz * uz; if (along < 0 || along > B.len) continue; if (Math.abs(rx * uz - rz * ux) > B.width + (e.type === 'building' ? e.size / 2 : 0)) continue; damage(e, B.dmg, u); }
+    for (let i = 1; i <= 8; i++) { const k = i / 8 * B.len; burst(u.x + ux * k, u.z + uz * k, i % 2 ? '#ff7a2a' : '#ffd25a', 2 + i * .45); }
+    snd('boom', u.x, u.z); fxe('cast', u.x + ux * B.len * .5, u.z + uz * B.len * .5, { col: 0, tx: u.x + ux * B.len, tz: u.z + uz * B.len });
+    return true;
+  }
   /* arrows, spears and boulders fly a real ballistic arc (gravity) aimed at where the target is; the end bends onto the target if it moved */
   const BAL = { arrow: { v: 62, g: 26 }, spear: { v: 52, g: 26 }, rock: { v: 36, g: 30 } };
   const aimY = t => heightAt(t.x, t.z) + (t.type === 'building' ? Math.min(6, (t.final && t.final.userData.height || 8) * .45) : (t.def && t.def.flying ? 7 : 1.9));
@@ -1160,6 +1185,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
           else if (a && think) { const e = findEnemy(u, a.range + u.def.radius + 3); if (e) u.target = e; }
           break;
         case 'attack':
+          if (u.def.breath && alive(u.target)) { u.breathCd = (u.breathCd == null ? 3 : u.breathCd) - dt; if (u.breathCd <= 0 && bossBreath(u, u.target)) u.breathCd = u.def.breath.cd; }
           if (u.target && u.target === u.wallAuto && !((u.blockedT || 0) > T) && think) { u.target = null; u.wallAuto = null; }
           else if (think && (u.blockedT || 0) > T && u.target && !(u.target.def && u.target.def.wall) && atk(u)) { let w = null, wd = 12; for (const o of buildings) if (o.def.wall && enemy(u.owner, o.owner) && !o.dead) { const d = Math.hypot(o.x - u.x, o.z - u.z); if (d < wd) { wd = d; w = o; } } if (w) { u.target = w; u.wallAuto = w; u.chaseT = 0; } }   /* walled off from what it wants: break through */   /* a wall picked up on the way stops mattering once there is a way past */
           if (!fight(u, dt, false)) {
@@ -1237,8 +1263,8 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       // visuals
       if (u.nug) { u.nug.visible = !!u.carry && u.carry.type === 'gold' && !u.hidden; u.log.visible = !!u.carry && u.carry.type === 'wood'; }
       if (u.def.siege) animateCatapult(u.mesh, dt, !u.waiting && u.path && u.path.length > 0, u.def.speed);
-      else if (u.cre) { const mv = !u.waiting && u.path && u.path.length && ['move', 'amove', 'patrol', 'attack', 'cast'].includes(u.state); if (u.swingT == null) u.cre.play(u.def.flying ? 'fly' : mv ? 'run' : 'idle', mv ? 1.2 : 1); if (u.mesh.visible) u.cre.mixer.update(dt); }
-      else if (u.kind === 'golem') animateGolem(u.mesh, dt, !u.waiting && u.path && u.path.length > 0 && u.state !== 'attack' || (u.state === 'attack' && u.swingT == null && u.path && u.path.length), u.swingT != null);
+      else if (u.cre) { const mv = !u.waiting && u.path && u.path.length && ['move', 'amove', 'patrol', 'attack', 'cast'].includes(u.state); if (u.swingT == null) u.cre.play(u.def.flying ? 'fly' : mv ? 'run' : 'idle', mv ? 1.2 : 1); if (u.mesh.visible) u.cre.mixer.update(dt); if (u.def.boss) bossCircle(u, dt); }
+      else if (u.kind === 'golem' && !u.cre) animateGolem(u.mesh, dt, !u.waiting && u.path && u.path.length > 0 && u.state !== 'attack' || (u.state === 'attack' && u.swingT == null && u.path && u.path.length), u.swingT != null);
       else if (u.def.flying) {
         const turn = u.prevRot != null ? Math.atan2(Math.sin(u.rot - u.prevRot), Math.cos(u.rot - u.prevRot)) / Math.max(dt, 1e-3) : 0; u.prevRot = u.rot;
         u.bank += (Math.max(-.6, Math.min(.6, -turn * .25)) - u.bank) * Math.min(1, dt * 4);
@@ -1444,7 +1470,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       if (u.nug) { u.nug.visible = !!u.carry && u.carry.type === 'gold' && !u.hidden; u.log.visible = !!u.carry && u.carry.type === 'wood'; }
       if (u.def.siege) animateCatapult(u.mesh, dt, moving, u.def.speed);
       else if (u.cre) { if (u.swingT == null || u.swingT > .8) u.cre.play(u.def.flying ? 'fly' : moving ? 'run' : 'idle', moving ? 1.2 : 1); if (u.mesh.visible) u.cre.mixer.update(dt); }
-      else if (u.kind === 'golem') animateGolem(u.mesh, dt, moving, u.swingT != null);
+      else if (u.kind === 'golem' && !u.cre) animateGolem(u.mesh, dt, moving, u.swingT != null);
       else if (u.def.flying) { u.flap = moving ? .8 : (Math.sin(u.anim * .7) > .85 ? .6 : 0); animateHawk(u.mesh, u.anim, u.flap, 0); }
       else if (u.rig) {
         const st = u.state;
@@ -1491,7 +1517,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   const API = {
     spawn: spawnUnit, players, P: players[0], units, buildings, mines, hall: players[0].hall, scout, mainMine: players[0].mine,
     update, smartOrder, moveTo, stop, gather, returnCargo, place, cancel, train, cancelQueue, build, repair, upgrade, callToArms,
-    attack, attackMove, patrol, hold, enemy, alive, atk, research, tier, hasDone, canHit, _add: addBuilding, NEU, towers, learn, canLearn, cast, buy, useItem, revive, heroCount, hasHero, idleWorkers, status, visionSources, canAfford, findEnemy, planWall, placeWall, setGate, demolish, spotFree,
+    damage, attack, attackMove, patrol, hold, enemy, alive, atk, research, tier, hasDone, canHit, _add: addBuilding, NEU, towers, learn, canLearn, cast, buy, useItem, revive, heroCount, hasHero, idleWorkers, status, visionSources, canAfford, findEnemy, planWall, placeWall, setGate, demolish, spotFree,
     get time() { return T; }, get ended() { return ended; },
     onHit: fn => hitListeners.push(fn),
     set onTreeFell(f) { onTreeFell = f; }, set onGain(f) { onGain = f; }, set onHealPop(f) { onHealPop = f; }, set onSound(f) { onSound = f; }, set onFx(f) { onFx = f; }, set view(v) { VIEW = v; },

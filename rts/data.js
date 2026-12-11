@@ -123,8 +123,9 @@ Object.assign(UNITS, {
     attack: { dmg: [11, 15], range: 1.8, cd: 1.1, hit: .3 }, desc: 'ค้างคาวยักษ์บินต่ำ กัดเร็ว' },
   whelp:   { name: 'ลูกมังกรไฟ', role: 'whelp', hp: 1050, armor: 3, speed: 10, vision: 28, radius: 2.6, creep: true, bounty: 60, xp: 140, creature: 'dragon', csize: 7.5, cby: 'len', hover: 3.2, tint: '#ff7a3a',
     attack: { dmg: [30, 38], range: 16, cd: 1.9, hit: .45, missile: 'orbF', splash: 3 }, desc: 'ลูกมังกรพ่นลูกไฟ ระเบิดเป็นวง' },
-  golem:   { name: 'อสูรอัสนี (บอส)', hp: 4200, armor: 6, speed: 8, vision: 30, radius: 5, creep: true, boss: true, bounty: 400, xp: 900,
-    attack: { dmg: [70, 90], range: 3, cd: 2.2, hit: .5, splash: 7 } }
+  golem:   { name: 'มังกรอัสนี (บอส)', hp: 4800, armor: 6, speed: 8, vision: 32, radius: 5, creep: true, boss: true, bounty: 400, xp: 900,
+    creature: 'dragon', csize: 26, cby: 'len', hover: 5.5, tint: '#8a4cff', breath: { dmg: 70, len: 24, width: 5, cd: 9 },   /* Dec 2026: the boss is a great storm dragon that circles its island */
+    attack: { dmg: [70, 90], range: 12, cd: 2.2, hit: .5, splash: 6, missile: 'orbF' }, desc: 'มังกรยักษ์เฝ้าเกาะกลาง พ่นไฟเป็นแนวยาว' }
 });
 /* neutral camps (Dec 2026): giant bats, and a fire whelp leading bats at the bigger camps (they hover, but stay hittable by melee) */
 export const CAMP_UNITS = { 2: ['bat', 'bat', 'bat'], 3: ['whelp', 'bat', 'bat'] };

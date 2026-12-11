@@ -4,7 +4,7 @@ import {
   WORLD, WHALF, SIZE, HALF, RACES, BASES, BASE_R, MINES, CAMPS, BRIDGES, TOWERS, ISLAND_R, BOSS, PLAYER_RACE,
   heightAt, waterMask, pathOpen, rimMask, forestDensity, treeBlocked, riverX, riverZ,
   smooth, lerp, fbm, noise, rng
-} from './layout.js?v=23';
+} from './layout.js?v=24';
 
 const tick = () => new Promise(r => setTimeout(r, 0));
 
@@ -95,11 +95,15 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
 
   /* ---------- river water ---------- */
   progress('กำลังเติมน้ำในแม่น้ำ…', 62);
+  const DG = 384, dd = new Uint8Array(DG * DG * 4);
+  for (let j = 0; j < DG; j++) for (let i = 0; i < DG; i++) { const x = -WHALF + (i + .5) / DG * WORLD, z = -WHALF + (j + .5) / DG * WORLD, d = Math.max(0, Math.min(3, -.55 - heightAt(x, z))); const o = (j * DG + i) * 4; dd[o] = d / 3 * 255; dd[o + 3] = 255; }
+  const depthTex = new THREE.DataTexture(dd, DG, DG); depthTex.magFilter = depthTex.minFilter = THREE.LinearFilter; depthTex.needsUpdate = true;
   const waterMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
-    uniforms: { uTime: { value: 0 }, uLight: { value: 1 }, uFow: fow.uniforms.uFow, uFowOn: fow.uniforms.uFowOn },
+    uniforms: { uTime: { value: 0 }, uLight: { value: 1 }, uFow: fow.uniforms.uFow, uFowOn: fow.uniforms.uFowOn, uDepth: { value: depthTex }, uRain: { value: 0 }, uNight: { value: 0 },
+      uL: { value: Array.from({ length: 48 }, () => new THREE.Vector4(0, 0, 1, 0)) }, uLC: { value: Array.from({ length: 48 }, () => new THREE.Vector3()) } },
     vertexShader: `varying vec3 vW; void main(){ vW = (modelMatrix * vec4(position,1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW,1.0); }`,
-    fragmentShader: `varying vec3 vW; uniform float uTime, uLight, uFowOn; uniform sampler2D uFow;
+    fragmentShader: `varying vec3 vW; uniform float uTime, uLight, uFowOn, uRain, uNight; uniform sampler2D uFow, uDepth; uniform vec4 uL[48]; uniform vec3 uLC[48];
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+1.0), f.x), f.y); }
       void main(){
@@ -107,7 +111,22 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
         float r = n(p + vec2(uTime*.32, uTime*.18)) * .6 + n(p*2.4 - vec2(uTime*.22, uTime*.38)) * .4;
         vec3 c = mix(vec3(.07,.34,.46), vec3(.24,.62,.66), r);
         c += smoothstep(.8, .97, r) * .32;
+        /* shoreline: shallow water turns lighter and a band of foam laps against the bank */
+        float dep = texture2D(uDepth, (vW.xz + ${WHALF.toFixed(1)}) / ${WORLD.toFixed(1)}).r * 3.0;
+        c = mix(c, vec3(.36,.66,.62), smoothstep(1.2, .2, dep) * .45);
+        float wave = sin(dep * 9.0 - uTime * 2.4 + n(vW.xz * .3) * 4.0) * .5 + .5;
+        float foam = smoothstep(.95, .1, dep) * smoothstep(.45, .9, wave) * (.55 + .45 * n(vW.xz * .7 + uTime * .4));
+        /* ripple rings: little circles spreading on the water, many more in the rain */
+        vec2 cell = floor(vW.xz / 4.0), fr = fract(vW.xz / 4.0) - .5;
+        float rnd = h(cell), ph = fract(uTime * (.35 + rnd * .3) + rnd * 7.0);
+        float ring = smoothstep(.06, 0.0, abs(length(fr - (vec2(h(cell + 3.1), h(cell + 7.7)) - .5) * .5) - ph * .45)) * (1.0 - ph);
+        ring *= step(1.0 - (.12 + uRain * .8), rnd);
         c *= uLight;
+        c += (foam * .55 + ring * .35) * max(uLight, .35) * vec3(.92,.97,1.0);
+        /* torch and campfire light reflected on the water at night: a shimmering streak */
+        vec3 refl = vec3(0.0);
+        for (int i = 0; i < 48; i++) { vec4 L = uL[i]; if (L.w <= 0.0) continue; vec2 d = vW.xz - L.xy; float k = 1.0 - length(vec2(d.x, d.y * .45)) / (L.z * 1.4); if (k <= 0.0) continue; refl += uLC[i] * k * k * L.w * (.55 + .45 * n(vW.xz * vec2(.6, 2.2) + vec2(0.0, uTime * 1.5))); }
+        c += refl * .9;
         c *= mix(1.0, texture2D(uFow, (vW.xz + 450.0) / 900.0).r, uFowOn);
         gl_FragColor = vec4(c, .8);
       }`
