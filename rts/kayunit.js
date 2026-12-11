@@ -31,6 +31,14 @@ export const KU = {
   tauren:   { base: 'Barbarian', hide: ['Barbarian_BearHat'], skin: 'tauren', cloth: 'tauren', orc: { bulk: 1.45, horns: 1, snout: true, hunch: .2 }, wr: 'Skeleton_Axe', wrS: 1.05, idle: 'Melee_2H_Idle', height: 3.35, atk: ['Melee_2H_Attack_Chop', 'Melee_2H_Attack_Slice'] },
   witch:    { base: 'Mage', hide: ['Mage_Hat', 'Mage_Cape'], skin: 'troll', cloth: 'witch', orc: { bulk: .15, tall: 1.06, tusk: 1.2, mohawk: '#7ad04a', mask: true, hunch: .3 }, wr: 'Skeleton_Staff', up: .42, orb: '#7dff6a', height: 2.8 },
   shaman:   { base: 'Mage', hide: ['Mage_Hat'], skin: 'orc', cloth: 'shaman', orc: { bulk: .6, tusk: .9, horns: .55 }, wr: 'staff', up: .42, orb: '#7ec8ff', height: 2.7 },
+
+  // night elves: slim and tall, lavender skin, long ears; the worker is a floating wisp of light
+  wisp:     { wisp: '#9fe8ff', height: 2.6, worker: true },
+  sentinel: { base: 'Rogue', skin: 'nelf', orc: { bulk: -.22, tall: 1.12, head: .9, hunch: -.04, ears: 1 }, wr: 'sword_1handed', wl: 'dagger', height: 2.9, idle: 'Idle_B', atk: ['Melee_Dualwield_Attack_Slice', 'Melee_Dualwield_Attack_Chop', 'Melee_Dualwield_Attack_Stab'] },
+  earcher:  { base: 'Rogue', skin: 'nelf', orc: { bulk: -.25, tall: 1.12, head: .9, hunch: -.04, ears: 1 }, wl: 'bow_withString', idle: 'Ranged_Bow_Idle', height: 2.8, shoot: 'Ranged_Bow_Release' },
+  druid:    { base: 'Mage', hide: ['Mage_Hat'], skin: 'nelf', orc: { bulk: -.15, tall: 1.08, head: .92, hunch: .05, ears: 1, antlers: 1 }, wr: 'staff', up: .42, orb: '#8dff6a', height: 2.8 },
+  dryad:    { base: 'Rogue', skin: 'nelf', orc: { bulk: -.3, tall: 1.14, head: .88, hunch: -.04, ears: 1.1, antlers: .7 }, wr: 'spear', height: 2.8, shoot: 'Throw', atk: ['Melee_1H_Attack_Stab'] },
+  giant:    { base: 'Barbarian', hide: ['Barbarian_BearHat'], skin: 'stone', orc: { bulk: 1.15, head: .85, hunch: .25, spikes: true }, wr: 'Skeleton_Axe', wrS: 1.0, idle: 'Melee_2H_Idle', height: 3.5, atk: ['Melee_2H_Attack_Chop', 'Melee_2H_Attack_Slice'] },
 };
 KU.skelsum = { ...KU.skeleton, wl: null };
 /* heroes: the MOBA look */
@@ -45,10 +53,14 @@ const HERO = {
   orcblade:  { base: 'Barbarian', hide: ['Barbarian_BearHat'], skin: 'orc', cloth: 'blademaster', orc: { bulk: .8, tusk: 1, topknot: true, mask: true }, wr: 'sword_2handed_color', idle: 'Melee_2H_Idle', atk: ['Melee_2H_Attack_Slice', 'Melee_2H_Attack_Chop', 'Melee_2H_Attack_Spin'] },
   orcseer:   { base: 'Barbarian', hide: ['Barbarian_BearHat'], skin: 'orc', cloth: 'farseer', orc: { bulk: .7, tusk: .9, horns: .8, spikes: true }, wr: 'staff', up: .42, orb: '#7ec8ff', atk: ['Melee_1H_Attack_Chop'] },
   orcchief:  { base: 'Barbarian', hide: ['Barbarian_BearHat'], skin: 'tauren', cloth: 'chieftain', orc: { bulk: 1.6, horns: 1.3, snout: true, hunch: .2, spikes: true }, wr: 'Skeleton_Axe', wrS: 1.0, idle: 'Melee_2H_Idle', atk: ['Melee_2H_Attack_Chop', 'Melee_2H_Attack_Slice'] },
+
+  neldh:     { base: 'Rogue', skin: 'nelf', orc: { bulk: -.05, tall: 1.1, head: .9, hunch: .02, ears: 1.1, mask: '#2a1e3a' }, wr: 'sword_1handed', wl: 'sword_1handed', idle: 'Idle_B', atk: ['Melee_Dualwield_Attack_Slice', 'Melee_Dualwield_Attack_Chop', 'Melee_Dualwield_Attack_Stab'] },
+  nelpriest: { base: 'Rogue', skin: 'nelf', orc: { bulk: -.2, tall: 1.12, head: .9, hunch: -.04, ears: 1.1, tiara: true }, wl: 'bow_withString', idle: 'Ranged_Bow_Idle', shoot: 'Ranged_Bow_Release', atk: ['Ranged_Bow_Release'] },
+  nelkeeper: { base: 'Mage', hide: ['Mage_Hat'], skin: 'nelf', orc: { bulk: -.05, tall: 1.1, head: .9, hunch: .06, ears: 1.1, antlers: 1.3 }, wr: 'staff', up: .42, orb: '#8dff6a' },
 };
 
 /* ---------- orc palettes and body changes ---------- */
-const SKIN = { orc: ['#8fbf55', '#557f2e'], troll: ['#6fb3b0', '#3f7c86'], tauren: ['#8a5a3a', '#4e3020'] };
+const SKIN = { orc: ['#8fbf55', '#557f2e'], troll: ['#6fb3b0', '#3f7c86'], tauren: ['#8a5a3a', '#4e3020'], nelf: ['#bca6ea', '#7e64ba'], stone: ['#9a9a92', '#5e5e58'] };
 const CLOTH = {   // swatch cells of the adventurer atlas: [col, row, top, bottom]
   peon:        [[5, 0, '#9a7448', '#6a4a2c'], [6, 0, '#7c5634', '#4a321e'], [5, 1, '#8a6440', '#5a3e24']],
   grunt:       [[5, 0, '#6c4a32', '#3e2a1c'], [6, 0, '#8a2a22', '#4e1612'], [5, 1, '#5a4030', '#33241a'], [4, 0, '#4a4e54', '#2a2c30']],
@@ -60,6 +72,7 @@ const CLOTH = {   // swatch cells of the adventurer atlas: [col, row, top, botto
   farseer:     [[5, 0, '#3a4e7a', '#1e2840'], [6, 0, '#c8b898', '#8a785a'], [5, 1, '#5a4a3a', '#33281e']],
   chieftain:   [[5, 0, '#7a2a20', '#40140e'], [6, 0, '#c8a050', '#7a5a24'], [5, 1, '#4a3420', '#261a10']]
 };
+const HAIR = { nelf: ['#9ae6dc', '#3c7a86'] };   // cell [1,0] is the hair on the Rogue, Ranger and Mage atlases
 const TEXC = new Map();
 function paletteTex(THREE, map, key, cells) {
   if (!map || !map.image) return map;
@@ -91,7 +104,7 @@ export function loadKay(THREE) {
   })().catch(e => { console.warn('KayKit', e); });
   return K.p;
 }
-const specOK = sp => !!sp && !!K.chars[sp.base] && (sp.add || []).every(([c]) => K.chars[c]) && (!sp.wr || !!K.w[sp.wr]) && (!sp.wl || !!K.w[sp.wl]) && (!/^Skeleton/.test(sp.base) || K.xReady);
+const specOK = sp => !!sp && (sp.wisp ? K.ready : !!K.chars[sp.base] && (sp.add || []).every(([c]) => K.chars[c]) && (!sp.wr || !!K.w[sp.wr]) && (!sp.wl || !!K.w[sp.wl]) && (!/^Skeleton/.test(sp.base) || K.xReady));
 export const kuReady = kind => specOK(KU[kind]);
 export const kayReady = kit => specOK(HERO[kit]);
 export const kayWeapon = n => K.w[n];
@@ -101,6 +114,7 @@ export const makeKayHero = (THREE, kit, opts = {}) => ({ ...makeKayUnit(THREE, H
 /* spec: { base, hide, add: [[char, mesh]], wr, wl, wrS, wlS, up, orb, tint: { mesh | '*': hex }, ghost: hex, float, idle, run, atk, shoot, height }
    returns the makePerson shape: { root, body, mixer, play, tool, gold, log, has, orb } */
 export function makeKayUnit(THREE, spec, { height, inject, shadows = true, team = '#4f8fe6', band } = {}) {
+  if (spec.wisp) return makeWisp(THREE, spec, { height, inject, team });
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const m = SkU.clone(K.chars[spec.base]); body.add(m);
   let sk = null; m.traverse(o => { if (o.isSkinnedMesh && !sk) sk = o; });
@@ -111,7 +125,7 @@ export function makeKayUnit(THREE, spec, { height, inject, shadows = true, team 
     const parts = part.isSkinnedMesh ? [part] : part.children.filter(c => c.isSkinnedMesh);
     for (const p of parts) { const bones = p.skeleton.bones.map(b => m.getObjectByName(b.name)); p.bind(new THREE.Skeleton(bones, p.skeleton.boneInverses), p.bindMatrix); sk.parent.add(p); }
   }
-  const cells = spec.skin ? [[0, 0, ...SKIN[spec.skin]], [0, 1, SKIN[spec.skin][0], SKIN[spec.skin][1]]] : null, ckey = spec.skin ? spec.skin + '/' + (spec.cloth || '') : '';
+  const cells = spec.skin ? [[0, 0, ...SKIN[spec.skin]], [0, 1, SKIN[spec.skin][0], SKIN[spec.skin][1]], ...(HAIR[spec.skin] && spec.base !== 'Barbarian' ? [[1, 0, ...HAIR[spec.skin]]] : [])] : null, ckey = spec.skin ? spec.skin + '/' + (spec.cloth || '') : '';
   const mat = (mt, name) => { const c = mt.clone(); const t = spec.tint && (spec.tint[name] || spec.tint['*']); if (t) c.color = new THREE.Color(t);
     if (cells && c.map && !/^(Skeleton|axe|sword|dagger|staff|wand|shield|bow)/.test(name || '')) c.map = paletteTex(THREE, c.map, ckey, cells);
     if (spec.ghost) { c.transparent = true; c.opacity = .62; c.emissive = new THREE.Color(spec.ghost); c.emissiveIntensity = .55; c.depthWrite = false; }
@@ -178,7 +192,7 @@ function orcBody(THREE, m, o, mat) {
   const S = [];   // [bone, sx, sy, sz]
   const add = (n, x, y, z) => { const bn = B(n); if (bn) S.push([bn, x, y, z]); };
   // proportions: a much smaller head, a deep broad chest, long heavy arms and longer legs (less chibi, more orc)
-  const hd = (1 - .22 * Math.min(1, b + .3)) ;
+  const hd = (1 - .22 * Math.max(0, Math.min(1, b + .3))) * (o.head || 1);
   add('chest', 1 + .42 * b, 1 + .16 * b * tall, 1 + .34 * b);
   add('spine', 1 + .16 * b, tall * (1 + .06 * b), 1 + .16 * b);
   add('head', hd / (1 + .42 * b), hd / (1 + .16 * b), hd / (1 + .34 * b));
@@ -195,10 +209,38 @@ function orcBody(THREE, m, o, mat) {
   if (head && o.snout) { const sn = new THREE.Mesh(new THREE.BoxGeometry(.38, .26, .22), M('#3a2416')); sn.position.set(0, .3, .5); head.add(sn); const ring = new THREE.Mesh(new THREE.TorusGeometry(.08, .025, 5, 10), M('#e8c060', .2)); ring.position.set(0, .2, .62); head.add(ring); }
   if (head && o.mohawk) for (let i = 0; i < 5; i++) { const f = new THREE.Mesh(new THREE.ConeGeometry(.08, .32 + (2 - Math.abs(i - 2)) * .06, 4), M(o.mohawk)); f.position.set(0, .98 + (2 - Math.abs(i - 2)) * .02, .26 - i * .14); f.rotation.x = -.3 + i * .15; head.add(f); }
   if (head && o.topknot) { const k = new THREE.Mesh(new THREE.SphereGeometry(.13, 6, 5), M('#1e1a16')); k.position.set(0, .98, -.12); head.add(k); const tl = new THREE.Mesh(new THREE.ConeGeometry(.07, .5, 5), M('#1e1a16')); tl.position.set(0, .86, -.38); tl.rotation.x = 2.1; head.add(tl); }
-  if (head && o.mask) { const mk = new THREE.Mesh(new THREE.BoxGeometry(.62, .16, .06), M('#e8dcc0')); mk.position.set(0, .56, .5); head.add(mk); }
+  if (head && o.mask) { const mk = new THREE.Mesh(new THREE.BoxGeometry(.66, .16, .06), M(typeof o.mask === 'string' ? o.mask : '#e8dcc0')); mk.position.set(0, .56, .5); head.add(mk); }
+  if (head && o.ears) for (const sd of [-1, 1]) { const e = new THREE.Mesh(new THREE.ConeGeometry(.1, .62 * o.ears, 4), M(o.earCol || '#a890dc')); e.position.set(.5 * sd, .58, .02); e.rotation.set(-.35, 0, -1.22 * sd); head.add(e); }
+  if (head && o.antlers) for (const sd of [-1, 1]) { const g = new THREE.Group(), A = o.antlers, br = M('#6e5236');
+    const main = new THREE.Mesh(new THREE.CylinderGeometry(.035 * A, .06 * A, .7 * A, 5), br); main.position.y = .35 * A; g.add(main);
+    for (const [y, r] of [[.32, .7], [.55, -.6]]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(.02 * A, .04 * A, .32 * A, 4), br); t.position.set(.1 * A * Math.sign(r), y * A, 0); t.rotation.z = -r; g.add(t); }
+    g.position.set(.26 * sd, .92, -.05); g.rotation.set(-.25, 0, -.45 * sd); head.add(g); }
+  if (head && o.tiara) { const t = new THREE.Mesh(new THREE.TorusGeometry(.42, .04, 5, 18, Math.PI), M('#dfe6ff', .5)); t.position.set(0, .66, .3); t.rotation.set(-.5, 0, 0); head.add(t);
+    const moon = new THREE.Mesh(new THREE.TorusGeometry(.1, .03, 5, 12, Math.PI * 1.3), M('#e8f0ff', .9)); moon.position.set(0, 1.0, .5); head.add(moon); }
   if (chest && o.spikes) for (const sd of [-1, 1]) { const pad = new THREE.Mesh(new THREE.SphereGeometry(.26, 6, 4, 0, Math.PI * 2, 0, Math.PI / 2), M('#4a4e54')); pad.position.set(.44 * sd, .46, 0); pad.rotation.z = -.5 * sd; chest.add(pad);
     for (let i = 0; i < 2; i++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(.06, .3, 4), M('#d8d0c0')); sp.position.set((.5 + i * .06) * sd, .66 - i * .04, -.08 + i * .18); sp.rotation.z = -.6 * sd; chest.add(sp); } }
   return apply;
+}
+
+/* the night-elf worker: a floating wisp of light with two sparks circling it (no skeleton, so no clips) */
+function makeWisp(THREE, spec, { height, inject, team }) {
+  const H = height || spec.height || 2.6, root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const mat = (c, e) => { const x = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: e, roughness: .3, transparent: true, opacity: .95 }); if (inject) x.onBeforeCompile = inject; return x; };
+  const core = new THREE.Mesh(new THREE.IcosahedronGeometry(H * .16, 1), mat(spec.wisp, 1.6)); body.add(core);
+  const shell = new THREE.Mesh(new THREE.IcosahedronGeometry(H * .26, 1), new THREE.MeshBasicMaterial({ color: spec.wisp, transparent: true, opacity: .25, depthWrite: false, blending: THREE.AdditiveBlending })); body.add(shell);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(H * .2, H * .018, 5, 20), mat(team, .6)); band.rotation.x = Math.PI / 2; body.add(band);
+  const sparks = []; for (let i = 0; i < 2; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(H * .045, 6, 5), mat('#ffffff', 2)); body.add(s); sparks.push(s); }
+  const tail = []; for (let i = 0; i < 4; i++) { const t = new THREE.Mesh(new THREE.SphereGeometry(H * (.1 - i * .02), 6, 5), new THREE.MeshBasicMaterial({ color: spec.wisp, transparent: true, opacity: .35 - i * .07, depthWrite: false, blending: THREE.AdditiveBlending })); body.add(t); tail.push(t); }
+  const k = H / 4, M = c => { const x = new THREE.MeshStandardMaterial({ color: c, roughness: .85, flatShading: true }); if (inject) x.onBeforeCompile = inject; return x; };
+  const gold = new THREE.Mesh(new THREE.DodecahedronGeometry(.75 * k, 0), M('#f2c14e')); gold.position.set(0, H * 1.02, 0); gold.visible = false; root.add(gold);
+  const log = new THREE.Mesh(new THREE.CylinderGeometry(.22 * k, .22 * k, 2.2 * k, 7).rotateZ(Math.PI / 2), M('#7a5634')); log.position.set(0, H * 1.0, 0); log.visible = false; root.add(log);
+  let t = Math.random() * 6, mode = 'idle';
+  const mixer = { update(dt) { t += dt; const busy = mode === 'work'; body.position.y = H * .58 + Math.sin(t * (busy ? 6 : 2.2)) * H * (busy ? .05 : .08);
+    core.scale.setScalar(1 + .08 * Math.sin(t * 5)); shell.scale.setScalar(1 + .12 * Math.sin(t * 3 + 1)); band.rotation.z += dt * 2;
+    sparks.forEach((s, i) => { const a = t * (3 + i) + i * Math.PI; s.position.set(Math.cos(a) * H * .3, Math.sin(a * 1.3) * H * .12, Math.sin(a) * H * .3); });
+    tail.forEach((p, i) => { p.position.set(0, -H * (.14 + i * .09), -H * (.05 + i * .05)); }); return mixer; } };
+  mixer.update(0);
+  return { root, body, mixer, play(n) { mode = /Chop|Hammer|Attack/.test(n || '') ? 'work' : 'idle'; }, tool: null, hammer: null, gold, log, has: n => n === 'Hammer', orb: null, model: body, clipLen: () => 1 };
 }
 let GT = null;
 function glowTex(THREE) {

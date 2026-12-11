@@ -289,18 +289,15 @@ Object.assign(UNITS, {
   moonbat:  { name: 'ค้างคาวจันทรา', key: 'B', gold: 270, wood: 60, time: 34, pop: 4, hp: 650, armor: 1, speed: 16, vision: 34, radius: 2.4, flying: true, tier: 3, creature: 'bat', csize: 8, tint: '#c8a8ff',
     attack: { dmg: [32, 38], range: 16, cd: 1.9, hit: .35, missile: 'orbP' }, desc: 'สัตว์บินยิงพลังจันทรา ตีได้ทั้งพื้นและอากาศ' },
   treant:   { name: 'ภูตไม้', hp: 300, armor: 1, speed: 10, vision: 24, radius: 1.8, pop: 0, summon: true, role: 'treant', height: 6.5, attack: { dmg: [14, 17], range: 1.6, cd: 1.5, hit: .4, anim: ['Sword_Regular_A', 'Sword_Regular_C'] }, desc: 'อัญเชิญชั่วคราว 60 วิ' },
-  demonhunter: { ...HERO, name: 'นักล่าปีศาจ', key: 'D', role: 'demonhunter', hp: 600, armor: 3, speed: 11.5, vision: 32, mana: 225, regen: .5, height: 6.2,
-    grow: { hp: 85, mana: 40, dmg: 3.5, armor: .5 }, attack: { dmg: [25, 33], range: 1.7, cd: 1.4, hit: .35, anim: ['Sword_Regular_A', 'Sword_Regular_B', 'Sword_Regular_C'] },
-    abilities: ['manaburn', 'immolate', 'dhevade', 'meta'], desc: 'ฮีโร่ดาบคู่ หลบหลีก แปลงร่างอสูร' },
-  priestess:   { ...HERO, name: 'นักบวชจันทรา', key: 'P', role: 'priestess', hp: 500, armor: 2, speed: 11, vision: 34, mana: 270, regen: .7, height: 6,
+demonhunter: { ...HERO, name: 'นักล่าปีศาจ', key: 'D', role: 'demonhunter', kay: 'neldh', voice: 'marksman', passive: 'backstab', hp: 620, armor: 3, speed: 11.5, vision: 32, mana: 230, regen: .5,
+    grow: { hp: 95, mana: 42, dmg: 3.5, armor: .35 }, attack: { dmg: [25, 33], range: 1.7, cd: 1.3, hit: .35, anim: ['Melee_Dualwield_Attack_Slice', 'Melee_Dualwield_Attack_Chop', 'Melee_Dualwield_Attack_Stab'] },
+    abilities: ['dhslash', 'dhburn', 'dhimmo', 'dhmeta', 'dhhunt'], desc: 'นักดาบคู่ว่องไว พุ่งฟัน เผาวงรอบตัว แปลงร่างอมตะ · ติดตัว: ลอบกัดจากด้านหลัง +25%' },
+priestess:   { ...HERO, name: 'นักบวชจันทรา', key: 'P', role: 'priestess', kay: 'nelpriest', voice: 'marksman', passive: 'blaze', hp: 500, armor: 2, speed: 11, vision: 34, mana: 270, regen: .7,
     grow: { hp: 75, mana: 50, dmg: 3, armor: .3 }, attack: { dmg: [22, 30], range: 26, cd: 1.6, hit: .3, anim: 'Punch_Jab', missile: 'arrow' },
-    abilities: ['owl', 'searing', 'trueshot', 'starfall'], desc: 'ฮีโร่ยิงธนู ออร่าเพิ่มแรงยิง ดาวตก' },
-  keeper:      { ...HERO, name: 'ผู้พิทักษ์ป่า', key: 'K', role: 'keeper', hp: 520, armor: 2, speed: 10.5, vision: 32, mana: 300, regen: .9, height: 6.6,
+    abilities: ['mparrow', 'mpowl', 'mpmark', 'mpstar', 'mpmoon'], desc: 'นักธนูจันทรา ยิงไกล ดาวตก · ติดตัว: ทุกสกิลทำให้ศัตรูไหม้ด้วยไฟจันทร์ 3 วิ' },
+keeper:      { ...HERO, name: 'ผู้พิทักษ์ป่า', key: 'K', role: 'keeper', kay: 'nelkeeper', voice: 'mage', passive: 'curse', hp: 520, armor: 2, speed: 10.5, vision: 32, mana: 300, regen: .9,
     grow: { hp: 75, mana: 60, dmg: 2.5, armor: .3 }, attack: { dmg: [21, 27], range: 24, cd: 1.7, hit: .35, anim: 'Punch_Jab', missile: 'orbG' },
-    abilities: ['roots', 'treants', 'thorns', 'tranquil'], desc: 'ฮีโร่ธรรมชาติ รากไม้พันธนาการ ฮีลวงกว้าง' }
-});
-Object.assign(ABILITIES, {
-  manaburn: { name: 'เผามานา', key: 'Q', target: 'enemy', mech: 'coil', range: 24, mana: 50, cd: 7, dmg: [80, 160, 240], desc: 'เผาพลังศัตรู ดาเมจ 80/160/240' },
+    abilities: ['kpthorn', 'kproot', 'kpdrain', 'kpgrove', 'kpspirit'], desc: 'จอมเวทธรรมชาติ พิษ รากไม้ ดูดชีวิต · ติดตัว: ทุกสกิลติดพิษสะสม' },
   immolate: { name: 'เปลวเพลิงรอบกาย', key: 'W', target: 'self', mech: 'clap', mana: 60, cd: 6, radius: [10, 11, 12], dmg: [50, 80, 110], dur: [2, 2, 2], desc: 'ปล่อยเปลวไฟรอบตัว ดาเมจทุกตัวรอบข้าง' },
   dhevade:  { name: 'หลบหลีก', key: 'E', target: 'passive', mech: 'evasion', chance: [.1, .15, .2], desc: 'โอกาส 10/15/20% หลบการโจมตี' },
   meta:     { name: 'ร่างอสูร', key: 'R', target: 'self', mech: 'avatar', ult: true, mana: 150, cd: 120, dur: [45], desc: 'แปลงร่างอสูร เลือด +500 เกราะ +5 ตี +20 นาน 45 วิ' },
@@ -371,4 +368,24 @@ for (const k of Object.keys(RACE_KIT)) { const K = RACE_KIT[k]; K.house2 = K.hou
     tcshock:  OA('stormcut', 'E', 'คลื่นกระแทก', 'ฟาดพื้นปล่อยคลื่นพุ่งเป็นแนว 70/120/170', { mana: 85, cd: 11, range: 34, dmg: [70, 120, 170] }),
     tcstomp:  OA('lslam', 'R', 'กระทืบสะเทือนพสุธา', 'กระโดดกระทืบพื้น 260 สตั้นศัตรูวงกว้าง 1.5 วิ (เรียนได้เลเวล 6)'),
     tcrage:   OA('lroar', 'T', 'คำรามบรรพชน', 'คำรามคลื่นยักษ์ 300 ศัตรูรอบตัวลอยขึ้น 1 วิ ตัวเองรับดาเมจน้อยลง 6 วิ (เรียนได้เลเวล 10)')
+  }); }
+
+/* night-elf heroes: full MOBA kits (Q W E R T + passive) on the shared 3D skill mechanics */
+{ const OA = (base, key, name, desc, o = {}) => ({ ...ABILITIES[base], mech: ABILITIES[base].mech || base, key, name, desc, ult: key === 'R', ult2: key === 'T', ...o });
+  Object.assign(ABILITIES, {
+    dhslash:  OA('skpierce', 'Q', 'ดาบคู่พุ่งฟัน', 'พุ่งฟันทะลุแนว ศัตรูทุกตัวในแนวโดน 80/140/200'),
+    dhburn:   OA('skscream', 'W', 'เผาผลาญมานา', 'คลื่นเวทรอบตัว ศัตรูโดนดาเมจ ช้าลงและอ่อนแรง'),
+    dhimmo:   OA('axespin', 'E', 'เพลิงวิญญาณ', 'หมุนดาบเพลิงรอบตัว 3 รอบ รอบละ 45/75/105'),
+    dhmeta:   OA('skking', 'R', 'แปลงร่างอสูร', 'ล้างสตั้น ไม่ตาย 3 วิ ดูดเลือด 40% นาน 5 วิ (เรียนได้เลเวล 6)', { cd: 90 }),
+    dhhunt:   OA('skshadow', 'T', 'ล่าเงาจันทร์', 'วาปฟันต่อเนื่อง 4 เป้าใกล้ ๆ ตัวละ 180 (เรียนได้เลเวล 10)'),
+    mparrow:  OA('skknives', 'Q', 'ศรจันทร์สามดอก', 'ยิงศร 3 ดอกเป็นพัด ติดพิษและทำให้ช้า'),
+    mpowl:    OA('phoenix', 'W', 'นกฮูกวิญญาณ', 'ปล่อยนกฮูกจันทราบินเป็นแนว เผาทุกตัวที่ผ่าน', { ult: false, ult2: false }),
+    mpmark:   OA('skmark', 'E', 'ตราจันทร์', 'ประทับตราเป้าหมาย 2.5 วิ แล้วระเบิด 120/200/280 ยิ่งเลือดน้อยยิ่งแรง', { dmg: [120, 200, 280], mana: 90, cd: 12 }),
+    mpstar:   OA('frain', 'R', 'ดาวตก', 'ดาวตก 12 ดวงถล่มพื้นที่ 3 วิ ดวงละ 55 ทำลายอาคารได้ (เรียนได้เลเวล 6)'),
+    mpmoon:   OA('sunburst', 'T', 'จันทร์ดูดกลืน', 'เรียกดวงจันทร์จิ๋ว ดูดศัตรูเข้าจุดกลาง 1.5 วิ แล้วระเบิด 480 (เรียนได้เลเวล 10)'),
+    kpthorn:  OA('skskull', 'Q', 'สปอร์พิษ', 'ยิงก้อนสปอร์ แตกเป็นแอ่งพิษบนพื้น'),
+    kproot:   OA('skcircle', 'W', 'วงรากไม้', 'รากไม้พันพื้นที่ ศัตรูโดนดาเมจและใช้สกิลไม่ได้'),
+    kpdrain:  OA('skdrain', 'E', 'ดูดพลังพฤกษา', 'ลำแสงดูดเลือดเป้าหมาย 2 วิ ฮีโร่ฟื้นเลือดตามดาเมจ'),
+    kpgrove:  OA('skhands', 'R', 'รากไม้พันธนาการ', 'รากไม้ยักษ์โผล่ทั้งพื้นที่ 260 ศัตรูถูกตรึง 1.5 วิ (เรียนได้เลเวล 6)'),
+    kpspirit: OA('sksouls', 'T', 'วิญญาณพงไพร', 'วิญญาณป่า 6 ดวงวนรอบตัวแล้วพุ่งไล่ศัตรู ดวงละ 200 (เรียนได้เลเวล 10)')
   }); }
