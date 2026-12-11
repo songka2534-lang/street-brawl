@@ -126,7 +126,7 @@ float gN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); 
   const KITC = ['#ff9a3a', '#7fd0ff', '#c08aff', '#9be27a', '#ff5a8a', '#ffd75a'];
   function onFx(type, x, z, o = {}) {
     if (!fow.isVisible(x, z)) return;
-    if (type === 'cast') { flash(x, z, KITC[o.col || 0] || '#ffd27a', 16, .9, 1.8); if (o.tx != null && Math.hypot(o.tx - x, o.tz - z) > 3) flash(o.tx, o.tz, KITC[o.col || 0] || '#ffd27a', 14, .9, 1.6); }
+    if (type === 'cast') { const cc = o.hex || KITC[o.col || 0] || '#ffd27a'; flash(x, z, cc, 16, .9, 1.8); if (o.tx != null && Math.hypot(o.tx - x, o.tz - z) > 3) flash(o.tx, o.tz, cc, 14, .9, 1.6); }
     else if (type === 'built') { pillar(x, z, '#ffd27a', 30, Math.max(2.5, (o.size || 8) * .3)); flash(x, z, '#ffd27a', 18, 1.6, 1.3); }
     else if (type === 'trained') { pillar(x, z, raceCol(o.owner || 0), 16, 1.3); flash(x, z, raceCol(o.owner || 0), 8, .9, 1.1); }
     else if (type === 'research') { pillar(x, z, '#9fe8ff', 34, 3); flash(x, z, '#9fe8ff', 18, 1.6, 1.3); }

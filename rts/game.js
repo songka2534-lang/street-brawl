@@ -693,20 +693,50 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   const KW = n => kayWeapon(n);
   let AURA_T = null;
   function auraTex() { if (AURA_T) return AURA_T; const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(.35, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return AURA_T = new THREE.CanvasTexture(c); }
-  function vx(name, ...a) { if (!puppet) EV.push(['v', name, ...a.map(x => typeof x === 'number' ? Math.round(x * 100) / 100 : x)]); if (!VX) return; try { VP[name] && VP[name](...a); } catch (e) { console.warn('vx', name, e); } }
+  /* Dec 2026: the orc and elf heroes borrow the human heroes' skill mechanics; each now paints them in its own look —
+     the farseer's spells crackle blue with lightning from the sky, the moon priestess's shine lilac with falling starlight, and so on.
+     CT = theme of the skill being run (also carried by its delayed steps in KZ); VXT = theme the VX wrapper recolours with. */
+  const THEMES = {
+    orcblade: { h: .995, s: .85, l: -.04, kind: 'blood' }, orcseer: { h: .56, s: .95, l: .04, kind: 'storm' }, orcchief: { h: .075, s: .55, l: -.08, kind: 'earth' },
+    neldh: { h: .29, s: .95, l: 0, kind: 'fel' }, nelpriest: { h: .75, s: .55, l: .12, kind: 'moon' }, nelkeeper: { h: .34, s: .7, l: -.02, kind: 'nature' } };
+  const THEME_HEX = { blood: '#ff3a30', storm: '#7cc8ff', earth: '#d0a060', fel: '#8cff3a', moon: '#c8b8ff', nature: '#6ee070' };
+  let CT = null, VXT = null;
+  const TC = new Map(), TCOL = new THREE.Color();
+  function tc(c) { if (!VXT || typeof c !== 'string') return c; const key = VXT.kind + c; let r = TC.get(key); if (r) return r;
+    const hsl = {}; TCOL.set(c).getHSL(hsl); let { h, s: sa, l } = hsl;
+    if (sa > .12 || l < .3) { let d = h - .08; if (d > .5) d -= 1; if (d < -.5) d += 1; h = (VXT.h + d * .35 + 1) % 1; sa = l < .3 ? Math.max(sa, .35) : Math.max(sa, VXT.s); l = Math.min(.95, Math.max(.05, l + VXT.l)); }
+    r = '#' + TCOL.setHSL(h, sa, l).getHexString(); TC.set(key, r); return r; }
+  function themedVX(V0) { const V = { ...V0 }, wrapO = o => { if (!VXT || !o || typeof o !== 'object') return o; const q = { ...o }; for (const k of ['smoke', 'dc']) if (typeof q[k] === 'string') q[k] = tc(q[k]); return q; };
+    for (const n of ['puff', 'glow', 'wave', 'pillar', 'sparks', 'debris', 'swirl', 'pool', 'bubble', 'claws', 'shell']) V[n] = (p, c, o, ...r) => V0[n](p, tc(c), wrapO(o), ...r);
+    for (const n of ['orb', 'beam', 'jet', 'chain', 'slash']) V[n] = (a, b, c, o, ...r) => V0[n](a, b, tc(c), wrapO(o), ...r);
+    const keep = f => { const th = VXT; return th ? (...x) => { const p = VXT; VXT = th; try { return f(...x); } finally { VXT = p; } } : f; };
+    V.after = (t, f) => V0.after(t, keep(f)); V.custom = (m, life, upd, end) => V0.custom(m, life, upd && keep(upd), end);
+    return V; }
+  /* the signature touch each themed hero adds to every cast */
+  function themeSig(kind, x, z, cx, cz) { const g = V3(x, gy(x, z), z), up = V3(x, gy(x, z) + 2, z);
+    if (kind === 'storm') { const top = V3(x + 3, g.y + 46, z - 2); VX.beam(top, V3(x, g.y + .5, z), '#d6f0ff', { w: .55, dur: .28 }); VX.after(.08, () => VX.beam(top, V3(x + 1, g.y + .5, z + 1), '#8fd0ff', { w: .3, dur: .2 })); VX.glow(up, '#bfe6ff', { size: 3.4, dur: .35 }); VX.sparks(up, '#bfe6ff', { n: 18, speed: 12 }); snd('thunder', x, z); }
+    else if (kind === 'moon') { for (let k = 0; k < 6; k++) { const a = Math.random() * 6.28, r = Math.random() * 5, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; VX.after(k * .09, () => VX.orb(V3(px - 6, gy(px, pz) + 30, pz - 4), V3(px, gy(px, pz) + .5, pz), '#e8e0ff', { dur: .45, size: .5, arc: 0, trail: 'glow', boom: false })); } VX.after(.5, () => VX.wave(g, '#d8ccff', { r: 6, dur: .6, dust: false })); }
+    else if (kind === 'nature') { VX.swirl(() => V3(x, gy(x, z), z), '#7fdc5a', { n: 8, r: 3.2, dur: 1.2, h: 3, size: .45 }); VX.puff(up, '#ffd2ec', { n: 8, size: .5, rise: 3, spread: 3, life: 1.4 }); }
+    else if (kind === 'fel') { VX.puff(V3(cx, gy(cx, cz) + .5, cz), '#9dff3a', { n: 14, size: 1.3, rise: 5, spread: 1.6, glow: true, life: .8 }); VX.wave(V3(cx, gy(cx, cz), cz), '#7cff2a', { r: 5, dur: .45, dust: false }); }
+    else if (kind === 'blood') { VX.wave(V3(cx, gy(cx, cz), cz), '#ff2a2a', { r: 5.5, dur: .4, dust: false }); VX.sparks(V3(cx, gy(cx, cz) + 2, cz), '#ff4a3a', { n: 16, speed: 11 }); }
+    else if (kind === 'earth') { VX.debris(g, '#8a6a44', { n: 12 }); VX.puff(g, '#b89a70', { n: 10, size: 2.2, rise: 2, spread: 3.5, life: 1.3 }); VX.wave(g, '#c8a060', { r: 6, dur: .5, dust: true, dc: '#b89a70' }); } }
+  function vx(name, ...a) { let th = CT; if (name.indexOf('~') > 0) [name, th] = name.split('~');
+    if (!puppet) EV.push(['v', th ? name + '~' + th : name, ...a.map(x => typeof x === 'number' ? Math.round(x * 100) / 100 : x)]); if (!VX) return;
+    const prev = VXT; VXT = th && name !== 'sig' ? THEMES[th] || null : null;
+    try { if (name === 'sig') themeSig(...a); else VP[name] && VP[name](...a); if (VXT && VXT.kind === 'storm' && name === 'met') themeSig('storm', a[0], a[1], a[0], a[1]); } catch (e) { console.warn('vx', name, e); } finally { VXT = prev; } }
   /* movement driven by skills: dashes, leaps, pulls, knock-backs */
   const MOV = [];
   function moveU(u, x1, z1, dur, hop = 0, onEnd) { const f = grid.nearestFree(x1, z1, 10) || { x: u.x, z: u.z }; u.path = []; u.waiting = false; MOV.push({ u, x0: u.x, z0: u.z, x1: f.x, z1: f.z, t: 0, dur, onEnd }); if (hop) vx('hop', u.id, dur, hop); }
   const foesAt = (h, x, z, r, air = false) => units.filter(e => !e.dead && !e.hidden && enemy(h.owner, e.owner) && (air || !e.def.flying) && Math.hypot(e.x - x, e.z - z) < r + e.def.radius);
   const bldAt = (h, x, z, r) => buildings.filter(b => enemy(h.owner, b.owner) && b.done !== undefined && Math.hypot(b.x - x, b.z - z) < r + b.size / 2);
   function onLine(h, x0, z0, dx, dz, len, w) { const out = []; for (const e of units) { if (e.dead || e.hidden || !enemy(h.owner, e.owner) || e.def.flying) continue; const ox = e.x - x0, oz = e.z - z0, a = ox * dx + oz * dz; if (a < 0 || a > len || Math.abs(-ox * dz + oz * dx) > w + e.def.radius) continue; out.push([e, a]); } return out.sort((p, q) => p[1] - q[1]); }
-  function burnU(e, h, dur = 3) { if (!h || h.def.passive !== 'blaze' || e.type !== 'unit') return; e.burnT = dur; e.burnD = 10 + 2 * (h.level || 1); e.burnSrc = h; }
+  function burnU(e, h, dur = 3) { if (!h || h.def.passive !== 'blaze' || e.type !== 'unit') return; e.burnT = dur; e.burnD = 10 + 2 * (h.level || 1); e.burnSrc = h; e.burnTh = THEMES[h.def.kay] ? h.def.kay : null; }
   /* poison: จอมเวทกระดูก's curse stacks it from every skill; knives always poison */
   function poisonU(e, h, dps) { if (!h || e.type !== 'unit' || e.dead) return; const prev = e.psnT > 0 ? e.psnD : 0; if (dps == null) { if (h.def.passive !== 'curse') return; dps = Math.min(40, prev + 5 + 1.5 * (h.level || 1)); } e.psnT = 4; e.psnD = Math.max(prev, dps); e.psnSrc = h; }
   const stunU = (e, d) => { if (e.type === 'unit') e.stunT = Math.max(e.stunT || 0, e.def.hero ? d * .6 : d); };
   const knockUp = (e, d) => { stunU(e, d); vx('hop', e.id, d, 4); };
   const dir = (h, t) => { const dx = t.x - h.x, dz = t.z - h.z, L = Math.hypot(dx, dz) || 1; return [dx / L, dz / L, L]; };
-  const KZ = [];
+  const KZ = []; KZ.push = function (...zs) { for (const z of zs) z.th = CT; return Array.prototype.push.apply(this, zs); };
   /* each mechanic: (hero, target, value(f), ability) → true */
   const KM = {
     axespin: (h, t, v, A) => { h.rig && h.rig.play('Melee_2H_Attack_Spinning', 1.8, true); vx('spin', h.id, A.radius); snd('mx:swing', h.x, h.z);
@@ -787,14 +817,14 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   const VOX = d => d.voice || d.kay;
   function kayCast(h, id, t) { const A = ABILITIES[id], lv = h.ab[id], v = f => abVal(A, f, lv), M = A.mech || id; if (!KM[M]) return false;
     h.mana -= A.mana; h.cds[id] = A.cd; h.swingT = 0; h.hitDone = true; if (t && t.x != null && t !== h) h.rot = Math.atan2(t.x - h.x, t.z - h.z);
-    const kit = h.def.kay; KM[M](h, t || h, v, A); vx('cast', h.id, KIT_COL[kit] || 0); { const tt = t || h; fxe('cast', h.x, h.z, { col: KIT_COL[kit] || 0, tx: tt.x, tz: tt.z }); } snd('mx:vx_' + VOX(h.def) + '_eff', h.x, h.z);
+    const kit = h.def.kay; CT = THEMES[kit] ? kit : null; try { KM[M](h, t || h, v, A); vx('cast', h.id, KIT_COL[kit] || 0); if (CT) { const tt = t || h; vx('sig', THEMES[kit].kind, tt.x, tt.z, h.x, h.z); } } finally { CT = null; } { const tt = t || h; fxe('cast', h.x, h.z, { col: KIT_COL[kit] || 0, hex: THEMES[kit] ? THEME_HEX[THEMES[kit].kind] : undefined, tx: tt.x, tz: tt.z }); } snd('mx:vx_' + VOX(h.def) + '_eff', h.x, h.z);
     if (h.state === 'cast') { h.state = 'idle'; h.cast = null; } return true; }
   /* per-frame (host): skill timers, skill movement, burning, tornado speed */
   function kayTick(dt) {
-    for (let i = KZ.length - 1; i >= 0; i--) { const z = KZ[i]; z.t -= dt; if (z.t <= 0) { KZ.splice(i, 1); try { z.f(); } catch (e) { console.warn(e); } } }
+    for (let i = KZ.length - 1; i >= 0; i--) { const z = KZ[i]; z.t -= dt; if (z.t <= 0) { KZ.splice(i, 1); CT = z.th || null; try { z.f(); } catch (e) { console.warn(e); } CT = null; } }
     for (let i = MOV.length - 1; i >= 0; i--) { const m = MOV[i], u = m.u; m.t += dt; const k = Math.min(1, m.t / m.dur); if (u.dead) { MOV.splice(i, 1); continue; } u.x = m.x0 + (m.x1 - m.x0) * k; u.z = m.z0 + (m.z1 - m.z0) * k; u.path = []; if (k >= 1) { MOV.splice(i, 1); m.onEnd && m.onEnd(); } }
     for (const u of units) { if (u.dead) continue;
-      if (u.burnT > 0) { u.burnT -= dt; u.burnAcc = (u.burnAcc || 0) + u.burnD * dt; if (u.burnAcc >= 8) { const d = u.burnAcc; u.burnAcc = 0; damage(u, d, u.burnSrc && !u.burnSrc.dead ? u.burnSrc : null); if (Math.random() < .5) vx('burn', u.id); } }
+      if (u.burnT > 0) { u.burnT -= dt; u.burnAcc = (u.burnAcc || 0) + u.burnD * dt; if (u.burnAcc >= 8) { const d = u.burnAcc; u.burnAcc = 0; damage(u, d, u.burnSrc && !u.burnSrc.dead ? u.burnSrc : null); if (Math.random() < .5) { CT = u.burnTh || null; vx('burn', u.id); CT = null; } } }
       if (u.redT > 0) u.redT -= dt; if (u.torT > 0) { u.torT -= dt; u.msB = (u.msB || 0) + .4; }
       if (u.psnT > 0) { u.psnT -= dt; u.psnAcc = (u.psnAcc || 0) + u.psnD * dt; if (u.psnAcc >= 8) { const d = u.psnAcc; u.psnAcc = 0; damage(u, d, u.psnSrc && !u.psnSrc.dead ? u.psnSrc : null); if (Math.random() < .5) vx('psn', u.id); } }
       if (u.weakT > 0) u.weakT -= dt; if (u.silT > 0) u.silT -= dt; if (u.undyT > 0) u.undyT -= dt; if (u.vampT > 0) u.vampT -= dt; }
@@ -808,6 +838,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     if (u.dead) p.play('Death01', 1, true); }
   let kuT = 0; const kuSweep = dt => { kuT -= dt; if (kuT > 0) return; kuT = .5; for (const u of units) if (!u.kuOn && KU[u.kind]) kuSpawn(u); };
   try { VX = makeVFX(THREE, scene, { cap: 520 }); } catch (e) { console.warn('vfx', e); }
+  if (VX) VX = themedVX(VX);
   const gore = createGore(THREE, scene, { heightAt, isVisible: (x, z) => fow.isVisible(x, z), patch: m => fow.patch(m) });
   const goreKind = t => { if (t.type === 'building') return t.def.wall ? ((PL(t.owner).tech.wall || 0) ? 'stone' : 'wood') : (PL(t.owner).race === 'demon' ? 'stone' : 'wood');
     const k = t.kind; if (/skel|lich|banshee/.test(k)) return 'bone'; if (/golem|giant|gargoyle/.test(k)) return 'stone'; if (/wisp|treant|treants/.test(k)) return k === 'wisp' ? 'spark' : 'wood';

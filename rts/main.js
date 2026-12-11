@@ -11,7 +11,7 @@ import { loadKay, makeKayHero, kayReady } from './kayhero.js?v=24';
 import { KU, makeKayUnit, kuReady } from './kayunit.js?v=24';
 import { wallMesh } from './walls.js?v=1';
 import { createSfx } from '../moba/sfx.js?v=1210d';
-import { createGame } from './game.js?v=37';
+import { createGame } from './game.js?v=38';
 import { createAudio } from './audio.js?v=24';
 const audio = createAudio();
 addEventListener('pointerdown', () => audio.unlock(), { capture: true }); addEventListener('keydown', () => audio.unlock(), { capture: true });
@@ -25,7 +25,7 @@ import { createIcons } from './icons.js?v=32';
 import { createWeather } from './weather.js?v=2';
 import { createAtmos, PHASE_NAME, SEASONS, SEASON_KEYS } from './atmos.js?v=26';
 import { createSparkle } from './sparkle.js?v=2';
-import { createGlow } from './glowfx.js?v=2';
+import { createGlow } from './glowfx.js?v=3';
 import { createBot } from './bot.js?v=30';
 import { makePortrait } from './portrait.js?v=23';
 
