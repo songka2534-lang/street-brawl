@@ -1,6 +1,6 @@
 /* Asni Wars — game simulation: economy, building, training, and combat for several players.
    Player 0 is you (blue, team 1); bots are other owners (red, team 2). */
-import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut, FORT } from './data.js?v=26';
+import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut, FORT } from './data.js?v=27';
 import { makeOrcBuilding } from './orcbuild.js?v=22';
 import { makeDemonBuilding } from './demonbuild.js?v=22';
 import { makeElfBuilding } from './elfbuild.js?v=22';
@@ -9,8 +9,8 @@ import { makeCatapult, animateCatapult, makeGolem, animateGolem } from './siege.
 import { model } from './assets.js?v=22';
 import { makePerson } from './people.js?v=22';
 import { makeVFX } from './vfx3d.js?v=22';
-import { kayReady, makeKayHero, kayWeapon } from './kayhero.js?v=22';
-import { KU, kuReady, makeKayUnit } from './kayunit.js?v=22';
+import { kayReady, makeKayHero, kayWeapon } from './kayhero.js?v=23';
+import { KU, kuReady, makeKayUnit } from './kayunit.js?v=23';
 import { makeHawk, animateHawk } from './hawk.js?v=22';
 import { decorate, tickSmoke, BUILDING_FIT } from './decor.js?v=22';
 import { MINES, BASES, RACES, CAMPS, TOWERS, BOSS, heightAt } from './layout.js?v=22';
@@ -633,7 +633,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
         const a = Math.atan2(h.x - e.x, h.z - e.z), f = grid.nearestFree(e.x - Math.sin(a) * 2.4, e.z - Math.cos(a) * 2.4, 6); const x0 = h.x, z0 = h.z; if (f) { h.x = f.x; h.z = f.z; h.path = []; } h.rot = Math.atan2(e.x - h.x, e.z - h.z);
         h.rig && h.rig.play(n % 2 ? 'Melee_Dualwield_Attack_Chop' : 'Melee_Dualwield_Attack_Slice', 2, true); vx('shadow', x0, z0, e.x, e.z, n); snd('mx:slash', e.x, e.z); damage(e, v('dmg'), h); } }); }
   };
-  const KIT_COL = { tank: 1, mage: 2, fighter: 0, skwar: 3, skmage: 4, skrogue: 5 };
+  const KIT_COL = { tank: 1, mage: 2, fighter: 0, skwar: 3, skmage: 4, skrogue: 5, orcblade: 0, orcseer: 2, orcchief: 1 };
   const VOX = d => d.voice || d.kay;
   function kayCast(h, id, t) { const A = ABILITIES[id], lv = h.ab[id], v = f => abVal(A, f, lv), M = A.mech || id; if (!KM[M]) return false;
     h.mana -= A.mana; h.cds[id] = A.cd; h.swingT = 0; h.hitDone = true; if (t && t.x != null && t !== h) h.rot = Math.atan2(t.x - h.x, t.z - h.z);

@@ -158,15 +158,15 @@ Object.assign(UNITS, {
     attack: { dmg: [30, 36], range: 18, cd: 1.8, hit: .35, missile: 'spear' }, desc: 'สัตว์บินขว้างหอก ตีได้ทั้งพื้นและอากาศ' },
   spiritwolf: { name: 'สัตว์วิญญาณ', hp: 260, armor: 0, speed: 13, vision: 26, radius: 1.6, pop: 0, summon: true, creature: 'raptor', csize: 3.2, ghost: '#5a9aff',
     attack: { dmg: [12, 15], range: 1.4, cd: 1.3, hit: .35 }, desc: 'อัญเชิญชั่วคราว 60 วิ' },
-  blademaster:{ ...HERO, name: 'จอมดาบ', key: 'B', role: 'blademaster', hp: 600, armor: 3, speed: 11.5, vision: 32, mana: 225, regen: .5, height: 6.2,
-    grow: { hp: 85, mana: 40, dmg: 3.5, armor: .5 }, attack: { dmg: [26, 34], range: 1.7, cd: 1.4, hit: .35, anim: ['Sword_Regular_A', 'Sword_Regular_B', 'Sword_Regular_C'] },
-    abilities: ['windwalk', 'crit', 'evasion', 'bladestorm'], desc: 'ฮีโร่ดาบ ตีคริติคอล ล่องหนได้' },
-  farseer:    { ...HERO, name: 'ผู้หยั่งรู้', key: 'F', role: 'farseer', hp: 480, armor: 1, speed: 10.5, vision: 34, mana: 285, regen: .8, height: 6.2,
-    grow: { hp: 70, mana: 55, dmg: 2.5, armor: .2 }, attack: { dmg: [22, 28], range: 24, cd: 1.7, hit: .35, anim: 'Punch_Jab', missile: 'orbB' },
-    abilities: ['chain', 'wolves', 'farsight', 'quake'], desc: 'ฮีโร่สายฟ้าโซ่ อัญเชิญสัตว์วิญญาณ' },
-  chieftain:  { ...HERO, name: 'หัวหน้าเทารีน', key: 'C', role: 'chieftain', hp: 800, armor: 2, speed: 10.5, vision: 30, mana: 210, regen: .5, height: 8.6, radius: 2.3,
-    grow: { hp: 120, mana: 35, dmg: 3.5, armor: .3 }, attack: { dmg: [30, 40], range: 2, cd: 1.7, hit: .42, anim: ['Sword_Regular_A', 'Sword_Regular_C'] },
-    abilities: ['shockwave', 'stomp', 'endurance', 'reincarnate'], desc: 'ฮีโร่ยักษ์วัว สตันวงกว้าง ฟื้นคืนชีพเองได้' }
+  blademaster:{ ...HERO, name: 'จอมดาบ', key: 'B', role: 'blademaster', kay: 'orcblade', voice: 'fighter', passive: 'warblood', hp: 680, armor: 3, speed: 11, vision: 32, mana: 225, regen: .5,
+    grow: { hp: 105, mana: 40, dmg: 3.6, armor: .35 }, attack: { dmg: [27, 36], range: 1.8, cd: 1.5, hit: .4, anim: ['Melee_2H_Attack_Slice', 'Melee_2H_Attack_Chop', 'Melee_2H_Attack_Spin'] },
+    abilities: ['bmspin', 'bmdash', 'bmwind', 'bmstorm', 'bmomni'], desc: 'นักดาบประชิด หมุนดาบ พุ่งทะลวง หายตัว · ติดตัว: ยิ่งเลือดน้อยยิ่งตีแรง สูงสุด +30%' },
+  farseer:    { ...HERO, name: 'ผู้หยั่งรู้', key: 'F', role: 'farseer', kay: 'orcseer', voice: 'mage', passive: 'blaze', hp: 470, armor: 1, speed: 10.5, vision: 34, mana: 300, regen: .9,
+    grow: { hp: 72, mana: 58, dmg: 2.5, armor: .2 }, attack: { dmg: [21, 27], range: 24, cd: 1.7, hit: .35, anim: 'Ranged_Magic_Shoot', missile: 'orbB' },
+    abilities: ['fsbolt', 'fsring', 'fsdrain', 'fsquake', 'fsstorm'], desc: 'จอมเวทสายฟ้าและแผ่นดิน ยิงไกล วงกว้าง · ติดตัว: ทุกสกิลทำให้ศัตรูไหม้ 3 วิ' },
+  chieftain:  { ...HERO, name: 'หัวหน้าเทารีน', key: 'C', role: 'chieftain', kay: 'orcchief', voice: 'tank', passive: 'ironhide', hp: 780, armor: 5, speed: 10.5, vision: 30, mana: 230, regen: .6, height: 7.6, radius: 2.2,
+    grow: { hp: 120, mana: 38, dmg: 3.2, armor: .35 }, attack: { dmg: [26, 36], range: 2, cd: 1.7, hit: .42, anim: ['Melee_2H_Attack_Chop', 'Melee_2H_Attack_Slice'] },
+    abilities: ['tccharge', 'tcroar', 'tcshock', 'tcstomp', 'tcrage'], desc: 'แทงค์ยักษ์วัว พุ่งชน ยั่วศัตรู คลื่นกระแทก กระทืบพื้น · ติดตัว: เลือดต่ำกว่า 30% ได้โล่ 15% (ทุก 60 วิ)' }
 });
 Object.assign(ABILITIES, {
   windwalk:   { name: 'ก้าวลม', key: 'Q', target: 'self', mana: 75, cd: 5, dur: [12, 18, 24], bonus: [40, 70, 100], desc: 'ล่องหน เดินเร็วขึ้น ฟันครั้งแรกแรงขึ้น 40/70/100' },
@@ -352,3 +352,23 @@ BUILDINGS.lumber.research.push({ id: 'fort', name: 'เสริมโครง�
   levels: [{ gold: 125, wood: 75, time: 45 }, { gold: 175, wood: 150, time: 55, tier: 2 }, { gold: 225, wood: 225, time: 65, tier: 3 }] });
 export const FORT = { hp: .15, armor: 1 };
 for (const k of Object.keys(RACE_KIT)) { const K = RACE_KIT[k]; K.house2 = K.house + '2'; K.barracks2 = K.barracks + '2'; }
+
+/* orc heroes: full MOBA kits (Q W E R T + passive) built on the shared 3D skill mechanics; R learns at level 6, T at level 10 */
+{ const OA = (base, key, name, desc, o = {}) => ({ ...ABILITIES[base], mech: ABILITIES[base].mech || base, key, name, desc, ult: key === 'R', ult2: key === 'T', ...o });
+  Object.assign(ABILITIES, {
+    bmspin:   OA('axespin', 'Q', 'พายุดาบหมุน', 'หมุนดาบรอบตัว 3 รอบ รอบละ 45/75/105'),
+    bmdash:   OA('skpierce', 'W', 'ดาบพุ่งทะลวง', 'พุ่งฟันทะลุแนว ศัตรูทุกตัวในแนวโดน 80/140/200'),
+    bmwind:   OA('sksmoke', 'E', 'เดินลม', 'หายตัว 2/3/4 วิ วิ่งเร็วขึ้น'),
+    bmstorm:  OA('tornado', 'R', 'พายุใบมีด', 'กลายเป็นพายุใบมีด 6 วิ ดูดศัตรูเข้ามาฟันรัว ดูดเลือด 25% (เรียนได้เลเวล 6)', { cd: 100 }),
+    bmomni:   OA('skshadow', 'T', 'ร้อยดาบ', 'วาปฟันต่อเนื่อง 4 เป้าใกล้ ๆ ตัวละ 180 (เรียนได้เลเวล 10)'),
+    fsbolt:   OA('fball', 'Q', 'ลูกสายฟ้า', 'ยิงลูกสายฟ้า ระเบิดเป็นวงตอนโดนเป้า 90/160/230'),
+    fsring:   OA('skcircle', 'W', 'วงอสนี', 'วงสายฟ้าบนพื้น ศัตรูในวงโดนดาเมจและใช้สกิลไม่ได้'),
+    fsdrain:  OA('skdrain', 'E', 'สายฟ้าดูดชีวิต', 'ลำแสงดูดเลือดเป้าหมาย 2 วิ ฮีโร่ฟื้นเลือดตามดาเมจ'),
+    fsquake:  OA('frain', 'R', 'หินถล่มแผ่นดินไหว', 'ก้อนหินลุกเป็นไฟ 12 ลูกถล่มพื้นที่ 3 วิ ลูกละ 55 ทำลายอาคารได้ (เรียนได้เลเวล 6)'),
+    fsstorm:  OA('sunburst', 'T', 'พายุสายฟ้าดูดกลืน', 'ดูดศัตรูเข้าจุดกลาง 1.5 วิ แล้วระเบิด 480 (เรียนได้เลเวล 10)'),
+    tccharge: OA('lcharge', 'Q', 'พุ่งชนกระทิง', 'พุ่งไปข้างหน้า ชนศัตรู 80/140/200 กระเด็นถอยหลัง'),
+    tcroar:   OA('fortress', 'W', 'ร้องท้ารบ', 'ยั่วศัตรูรอบตัวให้มาตี ตัวเองรับดาเมจน้อยลง 40%'),
+    tcshock:  OA('stormcut', 'E', 'คลื่นกระแทก', 'ฟาดพื้นปล่อยคลื่นพุ่งเป็นแนว 70/120/170', { mana: 85, cd: 11, range: 34, dmg: [70, 120, 170] }),
+    tcstomp:  OA('lslam', 'R', 'กระทืบสะเทือนพสุธา', 'กระโดดกระทืบพื้น 260 สตั้นศัตรูวงกว้าง 1.5 วิ (เรียนได้เลเวล 6)'),
+    tcrage:   OA('lroar', 'T', 'คำรามบรรพชน', 'คำรามคลื่นยักษ์ 300 ศัตรูรอบตัวลอยขึ้น 1 วิ ตัวเองรับดาเมจน้อยลง 6 วิ (เรียนได้เลเวล 10)')
+  }); }
