@@ -11,7 +11,7 @@ import { loadKay, makeKayHero, kayReady } from './kayhero.js?v=24';
 import { KU, makeKayUnit, kuReady } from './kayunit.js?v=24';
 import { wallMesh } from './walls.js?v=1';
 import { createSfx } from '../moba/sfx.js?v=1210d';
-import { createGame } from './game.js?v=33';
+import { createGame } from './game.js?v=34';
 import { createAudio } from './audio.js?v=24';
 const audio = createAudio();
 addEventListener('pointerdown', () => audio.unlock(), { capture: true }); addEventListener('keydown', () => audio.unlock(), { capture: true });
@@ -24,6 +24,7 @@ import { commands, renderCommands, renderInfo, setIconSource } from './hud.js?v=
 import { createIcons } from './icons.js?v=31';
 import { createAtmos, PHASE_NAME, SEASONS, SEASON_KEYS } from './atmos.js?v=26';
 import { createSparkle } from './sparkle.js?v=2';
+import { createGlow } from './glowfx.js?v=1';
 import { createBot } from './bot.js?v=29';
 import { makePortrait } from './portrait.js?v=23';
 
@@ -168,27 +169,6 @@ if (online && online.role === 'host') {
 if (online && online.role === 'guest') {
   online.onData = d => { if (d.t === 's') game.applySnap(d, perm); };
   online.onClose = () => toast('หลุดจากห้องของเพื่อน');
-}
-/* warm-up (Dec 2026): before the first frame, wait for the cartoon models and build one of every unit, hero and wall
-   off-screen so their shaders compile and textures upload now, not as stutters in the first minute of play */
-{
-  const L = $('#load'); L.classList.remove('done');
-  await progress('กำลังเตรียมตัวละคร…', 40);
-  await Promise.race([loadKay(THREE), new Promise(r => setTimeout(r, 20000))]);
-  await progress('กำลังเตรียมกราฟิก…', 75);
-  const races = [...new Set(game.players.map(p => p.race || 'human'))], warm = new THREE.Group(); warm.position.set(cam.x, -40, cam.z);
-  const add = o => { if (!o) return; o.position.set((warm.children.length % 10) * 3, 0, Math.floor(warm.children.length / 10) * 3); warm.add(o); };
-  try {
-    for (const k in KU) if (kuReady(k)) add(makeKayUnit(THREE, KU[k], { team: '#4f8fe6', inject: fow.inject, shadows: !mobile }).root);
-    for (const k in UNITS) { const kit = UNITS[k].kay; if (kit && kayReady(kit)) add(makeKayHero(THREE, kit, { team: '#4f8fe6', inject: fow.inject, shadows: !mobile }).root); }
-    for (const r of races) for (const t of [0, 1, 2]) add(wallMesh(THREE, { race: r, tier: t, len: 4, gate: t === 1, hex: '#4f8fe6', patch: m => fow.patch(m) }));
-  } catch (e) { console.warn('warm-up', e); }
-  scene.add(warm); warm.updateMatrixWorld(true);
-  try { if (renderer.compileAsync) await Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, 8000))]); else renderer.compile(scene, camera); } catch (e) { renderer.compile(scene, camera); }
-  warm.traverse(o => { if (o.material) for (const m of [].concat(o.material)) for (const key of ['map', 'emissiveMap']) if (m[key]) renderer.initTexture(m[key]); });
-  const wy = warm.position.y; warm.position.y = 0; warm.position.set(cam.x, heightAt(cam.x, cam.z) - 60, cam.z); renderer.render(scene, camera); warm.position.y = wy;
-  scene.remove(warm);
-  await progress('พร้อมแล้ว', 100); L.classList.add('done');
 }
 const startT = performance.now();
 function showEnd(win) {
@@ -714,6 +694,8 @@ const atmos = createAtmos(THREE, { scene, renderer, world, fow, game, mobile, HA
 atmos.onGroundRepaint = () => paintMinimapBg();
 const sparkle = createSparkle(THREE, { scene, fow, game, camera, renderer, heightAt, waterMask, forestDensity, HALF, mobile });
 window.__sparkle = sparkle;
+const glow = createGlow(THREE, { scene, world, game, fow, camera, renderer, heightAt, waterMask, forestDensity, HALF, mobile });
+game.onFx = (t, x, z, o) => glow.onFx(t, x, z, o); window.__glow = glow;
 window.__atmos = { atmos, clock }; window.__world = world;   // test hooks
 const seasonMode = SEASON_KEYS.includes(choiceSeason) ? choiceSeason : 'auto', seasonStart = Math.floor(Math.random() * SEASON_KEYS.length);
 atmos.setSeason(seasonMode === 'auto' ? SEASON_KEYS[seasonStart] : seasonMode, true);
@@ -728,6 +710,7 @@ function updateLight(dt) {
   if (day > .02) SUN.set(-Math.cos(Math.PI * t) * .9, Math.max(.22, el), .5).normalize(); else SUN.set(.4, .85, .35).normalize();
   const LT = atmos.update(dt, TT, h, { sun, hemi, fog: scene.fog, camera, camTarget: cam, camDist: cam.dist });
   sparkle.update(dt, TT, LT);
+  glow.update(dt, LT, clock.h, cam);
   const hh = Math.floor(h), mmn = Math.floor((h - hh) * 60);
   const txt = `ฤดู${SEASONS[atmos.season].name} · ${PHASE_NAME(h)} ${String(hh).padStart(2, '0')}:${String(mmn).padStart(2, '0')}`;
   if (txt !== updateLight.last) { $('#clockTxt').textContent = txt; updateLight.last = txt; }
@@ -801,5 +784,26 @@ const icons = createIcons(THREE, game); icons.world = world; setIconSource(k => 
 fow.update(game.visionSources());
 syncToggles(); updateHUD();
 window.__game = game; window.__bots = bots; window.__t = { fow, toScreen, doAct, setSel: l => setSel(l), sel: () => sel, cam, treeAt: (x, z) => grid.treeAt(x, z, 2), grid, renderer };   // handy for testing
+/* warm-up (Dec 2026): before the first frame, wait for the cartoon models and build one of every unit, hero and wall
+   off-screen so their shaders compile and textures upload now, not as stutters in the first minute of play */
+{
+  const L = $('#load'); L.classList.remove('done');
+  await progress('กำลังเตรียมตัวละคร…', 40);
+  await Promise.race([loadKay(THREE), new Promise(r => setTimeout(r, 20000))]);
+  await progress('กำลังเตรียมกราฟิก…', 75);
+  const races = [...new Set(game.players.map(p => p.race || 'human'))], warm = new THREE.Group(); warm.position.set(cam.x, -40, cam.z);
+  const add = o => { if (!o) return; o.position.set((warm.children.length % 10) * 3, 0, Math.floor(warm.children.length / 10) * 3); warm.add(o); };
+  try {
+    for (const k in KU) if (kuReady(k)) add(makeKayUnit(THREE, KU[k], { team: '#4f8fe6', inject: fow.inject, shadows: !mobile }).root);
+    for (const k in UNITS) { const kit = UNITS[k].kay; if (kit && kayReady(kit)) add(makeKayHero(THREE, kit, { team: '#4f8fe6', inject: fow.inject, shadows: !mobile }).root); }
+    for (const r of races) for (const t of [0, 1, 2]) add(wallMesh(THREE, { race: r, tier: t, len: 4, gate: t === 1, hex: '#4f8fe6', patch: m => fow.patch(m) }));
+  } catch (e) { console.warn('warm-up', e); }
+  scene.add(warm); warm.updateMatrixWorld(true);
+  try { if (renderer.compileAsync) await Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, 8000))]); else renderer.compile(scene, camera); } catch (e) { renderer.compile(scene, camera); }
+  warm.traverse(o => { if (o.material) for (const m of [].concat(o.material)) for (const key of ['map', 'emissiveMap']) if (m[key]) renderer.initTexture(m[key]); });
+  const wy = warm.position.y; warm.position.y = 0; warm.position.set(cam.x, heightAt(cam.x, cam.z) - 60, cam.z); renderer.render(scene, camera); warm.position.y = wy;
+  scene.remove(warm);
+  await progress('พร้อมแล้ว', 100); L.classList.add('done');
+}
 requestAnimationFrame(t => { last = t; bgLast = performance.now(); window.__playing = true; frame(t); });
 setTimeout(() => { toast(touchUI ? 'แตะชาวนาแล้วแตะเหมืองทองเพื่อเริ่มขุด' : 'ลากกรอบเลือกชาวนา แล้วคลิกขวาที่เหมืองทอง'); }, 250);

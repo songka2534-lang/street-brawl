@@ -39,7 +39,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   const recalcPop = o => { PL(o).popCap = Math.min(POP_MAX, buildings.reduce((n, b) => n + (b.owner === o && b.done ? b.def.pop || 0 : 0), 0)); };
   const fx = [];
   const healGeo = new THREE.RingGeometry(.8, 1.3, 20).rotateX(-Math.PI / 2);
-  const EV = []; let onSound = null, VIEW = null;
+  const EV = []; let onSound = null, VIEW = null, onFx = null; const fxe = (t, x, z, o) => { if (onFx) try { onFx(t, x, z, o); } catch (e) { } if (!puppet) EV.push(['x', t, Math.round(x), Math.round(z), o || 0]); };
   function snd(k, x, z) { onSound && onSound(k, x, z); if (!puppet && x != null) EV.push(['s', k, Math.round(x), Math.round(z)]); }
   function burst(x, z, color, r = 2.5) { if (!puppet) EV.push(['b', Math.round(x), Math.round(z), color, Math.round(r * 10) / 10]); const m = new THREE.Mesh(healGeo, new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false })); m.position.set(x, Math.max(heightAt(x, z), 0) + .4, z); m.renderOrder = 7; scene.add(m); fx.push({ m, t: 0, r }); }
   const orbGeo = new THREE.IcosahedronGeometry(.45, 0), rockGeo = new THREE.DodecahedronGeometry(.7, 0);
@@ -215,6 +215,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     b.final.visible = true; b.decor.visible = true;
     const pl = PL(b.owner); pl.popCap = Math.min(POP_MAX, pl.popCap + (b.def.pop || 0));
     if (b.owner === 0) { toast('สร้างเสร็จ: ' + b.def.name); onSound && onSound('done'); }
+    if (!b.def.wall) fxe('built', b.x, b.z, { size: b.size, owner: b.owner });
     const was = [...b.builders];
     for (const u of b.builders) if (u.state === 'building') { u.state = 'idle'; }
     b.builders.clear();
@@ -490,7 +491,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     const ang = Math.atan2(tgt.z - b.z, tgt.x - b.x), d = b.size / 2 + 2.5;
     const f = grid.nearestFree(b.x + Math.cos(ang) * d, b.z + Math.sin(ang) * d, 10) || { x: b.x, z: b.z + d };
     PL(b.owner).popUsed -= UNITS[kind].pop || 0;
-    const u = spawnUnit(kind, f.x, f.z, b.owner);
+    const u = spawnUnit(kind, f.x, f.z, b.owner); fxe('trained', f.x, f.z, { owner: b.owner });
     if (b.rally) { if (b.rally.res && u.def.worker) gather(u, b.rally.res); else if (u.def.worker) moveTo([u], b.rally.x, b.rally.z); else attackMove([u], b.rally.x, b.rally.z); }
     return u;
   }
@@ -609,7 +610,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   function gainXp(h, xp) {
     if (h.level >= 10) return;
     h.xp += xp;
-    while (h.level < 10 && h.xp >= HERO_XP[h.level]) { h.level++; heroStats(h); h.hp = Math.min(h.maxHp, h.hp + h.def.grow.hp); burst(h.x, h.z, '#f2c14e', 3); if (h.owner === 0) { toast(`${h.def.name} เลเวลอัป! ระดับ ${h.level}`); onSound && onSound('level'); } }
+    while (h.level < 10 && h.xp >= HERO_XP[h.level]) { h.level++; heroStats(h); fxe('level', h.x, h.z, { owner: h.owner }); h.hp = Math.min(h.maxHp, h.hp + h.def.grow.hp); burst(h.x, h.z, '#f2c14e', 3); if (h.owner === 0) { toast(`${h.def.name} เลเวลอัป! ระดับ ${h.level}`); onSound && onSound('level'); } }
   }
   function canLearn(h, id) {
     const A = ABILITIES[id], lv = h.ab[id];
@@ -780,7 +781,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   const VOX = d => d.voice || d.kay;
   function kayCast(h, id, t) { const A = ABILITIES[id], lv = h.ab[id], v = f => abVal(A, f, lv), M = A.mech || id; if (!KM[M]) return false;
     h.mana -= A.mana; h.cds[id] = A.cd; h.swingT = 0; h.hitDone = true; if (t && t.x != null && t !== h) h.rot = Math.atan2(t.x - h.x, t.z - h.z);
-    const kit = h.def.kay; KM[M](h, t || h, v, A); vx('cast', h.id, KIT_COL[kit] || 0); snd('mx:vx_' + VOX(h.def) + '_eff', h.x, h.z);
+    const kit = h.def.kay; KM[M](h, t || h, v, A); vx('cast', h.id, KIT_COL[kit] || 0); { const tt = t || h; fxe('cast', h.x, h.z, { col: KIT_COL[kit] || 0, tx: tt.x, tz: tt.z }); } snd('mx:vx_' + VOX(h.def) + '_eff', h.x, h.z);
     if (h.state === 'cast') { h.state = 'idle'; h.cast = null; } return true; }
   /* per-frame (host): skill timers, skill movement, burning, tornado speed */
   function kayTick(dt) {
@@ -1268,7 +1269,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
         if (up.t >= up.time) { const frac = b.hp / b.maxHp; b.upgrading = null; b.kind = up.to; b.def = BUILDINGS[up.to]; b.maxHp = fortHp(b.def, b.owner); b.hp = b.maxHp * frac; setModel(b); recalcPop(b.owner); b.final.visible = b.decor.visible = true; if (b.owner === 0) toast('ยกระดับเสร็จ: ' + b.def.name); }
       } else if (b.researching) {
         const r = b.researching; r.t += dt;
-        if (r.t >= r.time) { PL(b.owner).tech[r.id] = r.lvl; b.researching = null; if (r.id === 'fort' || r.id === 'wall') for (const o of buildings) if (o.owner === b.owner) { const f = o.hp / o.maxHp; o.maxHp = fortHp(o.def, o.owner); o.hp = o.maxHp * f; if (r.id === 'wall' && o.def.wall) wallModel(o); } if (b.owner === 0) toast(`วิจัยเสร็จ: ${r.name} ระดับ ${r.lvl}`); }
+        if (r.t >= r.time) { PL(b.owner).tech[r.id] = r.lvl; b.researching = null; fxe('research', b.x, b.z, { owner: b.owner }); if (r.id === 'fort' || r.id === 'wall') for (const o of buildings) if (o.owner === b.owner) { const f = o.hp / o.maxHp; o.maxHp = fortHp(o.def, o.owner); o.hp = o.maxHp * f; if (r.id === 'wall' && o.def.wall) wallModel(o); } if (b.owner === 0) toast(`วิจัยเสร็จ: ${r.name} ระดับ ${r.lvl}`); }
       } else if (b.queue.length) {
         const q = b.queue[0]; q.t += dt * PL(b.owner).mul * (b.def.trainMul || 1);
         if (q.t >= q.total) { b.queue.shift(); if (q.revive) reviveHero(b, q.revive); else spawnFrom(b, q.kind); }
@@ -1424,6 +1425,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       else if (e[0] === 'v') vx(e[1], ...e.slice(2));
       else if (e[0] === 'g') { const t = UB(e[1]) || buildings.find(b => b.id === e[1]); if (t) goreHit(t, e[2], e[3], e[4]); }
       else if (e[0] === 'G') gore.death(e[1], e[2], e[3], e[4]);
+      else if (e[0] === 'x') { if (onFx) try { onFx(e[1], e[2], e[3], e[4] || {}); } catch (er) { } }
       else if (e[0] === 'f') { const t = grid.treeAt(e[1], e[2], 4) || world.trees.find(t => Math.hypot(t.x - e[1], t.z - e[2]) < 3 && t.wood > 0); if (t && t.wood > 0) { t.wood = 0; world.fellTree(t); grid.stampTree(t, false); onTreeFell && onTreeFell(t); } }
       else if (e[0] === 'm') { const [geo, mat] = MIS[e[1]] || MIS.arrow; const m = new THREE.Mesh(geo, mat); m.position.set(e[2], e[3], e[4]); scene.add(m); const ps = { m, x0: e[2], y0: e[3], z0: e[4], tid: e[5], t: 0, slow: e[1] === 'rock' ? .7 : 1, kind: e[1] }; launch(ps, units.find(u => u.id === e[5]) || buildings.find(b => b.id === e[5])); pmis.push(ps); }
     }
@@ -1492,7 +1494,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     attack, attackMove, patrol, hold, enemy, alive, atk, research, tier, hasDone, canHit, _add: addBuilding, NEU, towers, learn, canLearn, cast, buy, useItem, revive, heroCount, hasHero, idleWorkers, status, visionSources, canAfford, findEnemy, planWall, placeWall, setGate, demolish, spotFree,
     get time() { return T; }, get ended() { return ended; },
     onHit: fn => hitListeners.push(fn),
-    set onTreeFell(f) { onTreeFell = f; }, set onGain(f) { onGain = f; }, set onHealPop(f) { onHealPop = f; }, set onSound(f) { onSound = f; }, set view(v) { VIEW = v; },
+    set onTreeFell(f) { onTreeFell = f; }, set onGain(f) { onGain = f; }, set onHealPop(f) { onHealPop = f; }, set onSound(f) { onSound = f; }, set onFx(f) { onFx = f; }, set view(v) { VIEW = v; },
     snapshot, applySnap, runRemote, get puppet() { return puppet; }, unitModel, _iconBuilding: (k, o = 0) => makeFinal(k, o)
   };
   Object.defineProperty(API, 'hall', { get: () => PL(0).hall });
