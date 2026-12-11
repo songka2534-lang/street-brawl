@@ -1,7 +1,7 @@
 /* Asni Wars — step 2 round 1: economy. RTS camera, minimap, fog of war, day/night, selection, orders, building. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth, SIZE, HALF, WORLD, WHALF, MAP_KEY } from './layout.js?v=23';
+import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, forestDensity, clamp, lerp, smooth, SIZE, HALF, WORLD, WHALF, MAP_KEY } from './layout.js?v=23';
 import { createFow } from './fow.js?v=22';
 import { buildWorld } from './world.js?v=27';
 import { createGrid } from './grid.js?v=27';
@@ -21,6 +21,7 @@ import { loadCreatures } from './creatures.js?v=22';
 import { commands, renderCommands, renderInfo, setIconSource } from './hud.js?v=31';
 import { createIcons } from './icons.js?v=30';
 import { createAtmos, PHASE_NAME, SEASONS, SEASON_KEYS } from './atmos.js?v=26';
+import { createSparkle } from './sparkle.js?v=1';
 import { createBot } from './bot.js?v=28';
 import { makePortrait } from './portrait.js?v=23';
 
@@ -652,6 +653,8 @@ function updateHUD() {
 const clock = { h: 8, day: 1 };
 const atmos = createAtmos(THREE, { scene, renderer, world, fow, game, mobile, HALF });
 atmos.onGroundRepaint = () => paintMinimapBg();
+const sparkle = createSparkle(THREE, { scene, fow, game, camera, renderer, heightAt, waterMask, forestDensity, HALF, mobile });
+window.__sparkle = sparkle;
 window.__atmos = { atmos, clock }; window.__world = world;   // test hooks
 const seasonMode = SEASON_KEYS.includes(choiceSeason) ? choiceSeason : 'auto', seasonStart = Math.floor(Math.random() * SEASON_KEYS.length);
 atmos.setSeason(seasonMode === 'auto' ? SEASON_KEYS[seasonStart] : seasonMode, true);
@@ -664,7 +667,8 @@ function updateLight(dt) {
   const h = clock.h, day = smooth(5.5, 7, h) * (1 - smooth(17.5, 19, h));
   const t = clamp((h - 6) / 12, 0, 1), el = Math.sin(Math.PI * t);
   if (day > .02) SUN.set(-Math.cos(Math.PI * t) * .9, Math.max(.22, el), .5).normalize(); else SUN.set(.4, .85, .35).normalize();
-  atmos.update(dt, TT, h, { sun, hemi, fog: scene.fog, camera, camTarget: cam, camDist: cam.dist });
+  const LT = atmos.update(dt, TT, h, { sun, hemi, fog: scene.fog, camera, camTarget: cam, camDist: cam.dist });
+  sparkle.update(dt, TT, LT);
   const hh = Math.floor(h), mmn = Math.floor((h - hh) * 60);
   const txt = `ฤดู${SEASONS[atmos.season].name} · ${PHASE_NAME(h)} ${String(hh).padStart(2, '0')}:${String(mmn).padStart(2, '0')}`;
   if (txt !== updateLight.last) { $('#clockTxt').textContent = txt; updateLight.last = txt; }
