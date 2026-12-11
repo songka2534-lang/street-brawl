@@ -1,5 +1,7 @@
 /* Asni Wars — bottom HUD: info panel + command card (4 x 3), rebuilt from the current selection. */
 import { BUILDINGS, BUILD_MENU, UNITS, ABILITIES, ITEMS, SHOP_ITEMS, HERO_XP } from './data.js?v=28';
+/* skills are always at full power now: show only the top value of 'a/b/c' and drop the old learn-level notes */
+const fullDesc = d => String(d || '').replace(/\s*\(เรียนได้เลเวล \d+\)/g, '').replace(/(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)/g, '$3');
 
 const PORTRAIT = { wisp: '#9a80c8', sentinel: '#4a3a6a', earcher: '#3a6a5a', giant: '#9a9488', druid: '#5a6a3a', dryad: '#8ab070', glaive: '#6a5a8a', moonbat: '#c8a8ff', treant: '#7a5a40', demonhunter: '#2a1a30', priestess: '#e8e8f4', keeper: '#4a6a3a', treelife: '#6a58b0', treeages: '#6a58b0', treeeternity: '#6a58b0', moonwell: '#9ae8ff', ancientwar: '#6a4a3a', grove: '#3e8a86', hunterhall: '#d8d4e0', etower: '#6a4a3a', ealtar: '#d8d4e0', eshop: '#c8a040', lore: '#3e8a86', glaivehall: '#3e8a86', wind: '#8a6ad0', acolyte: '#5a3a6a', skeleton: '#ddd4c0', cultist: '#4a2a5a', abom: '#9ab08a', necro: '#2a1a30', banshee: '#e8eef4', wagon: '#6a4a3a', wyrm: '#bfe4ff', skelsum: '#c8c0b0', deathknight: '#2a2a32', lich: '#6a9ad8', dreadlord: '#5a2a6a', necropolis: '#4a4456', halls: '#4a4456', citadel: '#4a4456', ziggurat: '#565061', crypt: '#3c3744', graveyard: '#565061', dforge: '#3c3744', dtower: '#7a4aa8', daltar: '#565061', tomb: '#565061', temple: '#3c3744', slaughter: '#6a3a3a', boneyard: '#ddd4c0', peon: '#86b05a', grunt: '#6c9a48', headhunter: '#6fa0c0', tauren: '#8a6448', witch: '#4a7a3a', shaman: '#8a6a44', demolisher: '#8a6a44', wyvern: '#6a8a5a', spiritwolf: '#5a9aff', blademaster: '#b03a2a', farseer: '#8a90a0', chieftain: '#7a5a40', greathall: '#a8805a', stronghold: '#a8805a', fortress: '#a8805a', burrow: '#6a5236', obarracks: '#8a5a3a', warmill: '#7a5a3a', forge: '#6a6a6a', otower: '#7a5a3a', oaltar: '#7a746a', voodoo: '#5a7a3a', lodge: '#8a6a44', siegeworks: '#7a5a3a', roost: '#7a6040', paladin: '#e0b040', archmage: '#3a5ab0', mking: '#a8502a', bandit: '#6a4a30', banditA: '#6a5a30', ogre: '#7a6a4a', golem: '#8a7aa8', keep: '#b8b0a0', castle: '#c8c0b0', cannon: '#8a8478', arcane: '#9a8ac8', knight: '#c8ccd4', priest: '#f0ece0', mage: '#7a4aa8', catapult: '#8a6a44', gryphon: '#c89b48', footman: '#9aa6b8', archer: '#6b8a4a', guard: '#9a948a', peasant: '#e8d9a0', scout: '#e9eef7', hall: '#c9b48a', house: '#d8c09a', barracks: '#b9a07a', lumber: '#a0784e', smith: '#8f939c', tower: '#9a948a', altar: '#9fb6d8', shop: '#d6a65a', church: '#e2d6c0', workshop: '#9a7a5a', aviary: '#b0a090', mine: '#f2c14e', tree: '#3f7a34' };
 for (const k in BUILDINGS) if (BUILDINGS[k].base && !PORTRAIT[k] && PORTRAIT[BUILDINGS[k].base]) PORTRAIT[k] = PORTRAIT[BUILDINGS[k].base];
@@ -31,7 +33,7 @@ export function commands(game, sel, menu, mode) {
       slots[4] = { icon: 'x:patrol', label: 'ลาดตระเวน', key: 'P', act: 'target:patrol', pressed: pm('patrol'), title: 'เดินไปกลับระหว่างจุดนี้กับจุดที่คลิก และตีศัตรูที่เจอ' };
     }
     const hero = units.find(u => u.def.hero);
-    if (hero && units.length === 1) {
+    if (hero && (units.length === 1 || !workers)) {
       if (menu === 'learn') {
         hero.def.abilities.forEach((id, i) => { const A = ABILITIES[id], lv = hero.ab[id], ok = game.canLearn(hero, id);
           slots[i < 4 ? 8 + i : 6] = { icon: `a:${id}:${hero.kind}`, label: `${A.name} ${lv}/${A.ult || A.ult2 ? 1 : 3}`, key: A.key, act: ok ? 'learn:' + id : 'none', disabled: !ok, title: `${A.name} — ${A.desc}${A.ult ? ' (เรียนได้เลเวล 6)' : A.ult2 ? ' (เรียนได้เลเวล 10)' : ''}` }; });
@@ -40,9 +42,9 @@ export function commands(game, sel, menu, mode) {
       }
       if (hero.points) slots[7] = { icon: 'x:learn', label: `เรียนสกิล (${hero.points})`, key: 'O', act: 'menu:learn', title: 'มีแต้มสกิลเหลือ กดเพื่อเลือกสกิลที่จะเรียน' };
       hero.def.abilities.forEach((id, i) => { const A = ABILITIES[id], lv = hero.ab[id], cd = Math.max(0, hero.cds[id] || 0);
-        const si = i < 4 ? 8 + i : 6; if (!lv) { slots[si] = { icon: `a:${id}:${hero.kind}`, label: A.name, key: A.key, act: 'none', disabled: true, cost: '<span class="cost">ยังไม่เรียน</span>', title: `${A.name} — ${A.desc}` }; return; }
-        slots[si] = { icon: `a:${id}:${hero.kind}`, label: `${A.name} ${lv}`, key: A.key, act: A.target === 'passive' ? 'none' : 'cast:' + id, disabled: A.target === 'passive' || cd > 0 || hero.mana < A.mana, pressed: !!(mode && mode.act === 'cast' && mode.id === id),
-          cost: `<span class="cost">${A.target === 'passive' ? 'ติดตัว' : cd > 0 ? 'รอ ' + Math.ceil(cd) + ' วิ' : 'มานา ' + A.mana}</span>`, title: `${A.name} ระดับ ${lv} — ${A.desc}` }; });
+        const si = 6 + i; if (!lv && false) { slots[si] = { icon: `a:${id}:${hero.kind}`, label: A.name, key: A.key, act: 'none', disabled: true, cost: '<span class="cost">ยังไม่เรียน</span>', title: `${A.name} — ${A.desc}` }; return; }
+        slots[si] = { icon: `a:${id}:${hero.kind}`, label: A.name, key: A.key, act: A.target === 'passive' ? 'none' : 'cast:' + id, disabled: A.target === 'passive' || cd > 0 || hero.mana < A.mana, pressed: !!(mode && mode.act === 'cast' && mode.id === id),
+          cost: `<span class="cost">${A.target === 'passive' ? 'ติดตัว' : cd > 0 ? 'รอ ' + Math.ceil(cd) + ' วิ' : 'มานา ' + A.mana}</span>`, title: `${A.name} — ${fullDesc(A.desc)}${A.target === 'passive' ? '' : ' · กดปุ่มหรือคีย์ ' + A.key + ' เพื่อใช้'}` }; });
     }
     if (workers) {
       slots[5] = { icon: 'x:gather', label: 'เก็บทรัพยากร', key: 'G', act: 'target:gather', pressed: pm('gather'), title: 'คลิกที่เหมืองทองหรือต้นไม้ (หรือคลิกขวาที่มันเลยก็ได้)' };

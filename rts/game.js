@@ -108,7 +108,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     u.ring = makeRing(def.radius * (def.flying ? 1.7 : 2), false, owner); scene.add(u.ring); fitRing(u);
     scene.add(u.mesh);
     pl.popUsed += def.pop || 0;
-    if (def.hero) { u.level = 1; u.xp = 0; u.points = 1; u.ab = {}; for (const a of def.abilities) u.ab[a] = 0; u.cds = {}; u.items = [null, null, null, null, null, null]; heroStats(u); u.hp = u.maxHp; u.mana = u.maxMana;
+    if (def.hero) { u.level = 1; u.xp = 0; u.points = 0; u.ab = {}; for (const a of def.abilities) u.ab[a] = ABILITIES[a].ult || ABILITIES[a].ult2 ? 1 : 3;   /* every skill ready at full power from the start (Dec 2026) */ u.cds = {}; u.items = [null, null, null, null, null, null]; heroStats(u); u.hp = u.maxHp; u.mana = u.maxMana;
       const glow = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.3, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#f2c14e', transparent: true, opacity: .55, depthWrite: false })); glow.position.y = .25; glow.renderOrder = 5; u.mesh.add(glow); }
     units.push(u); placeUnit(u); if (def.kay) kaySpawn(u);
     return u;
@@ -466,7 +466,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   function gainXp(h, xp) {
     if (h.level >= 10) return;
     h.xp += xp;
-    while (h.level < 10 && h.xp >= HERO_XP[h.level]) { h.level++; h.points++; if (h.level === 10 && h.def.abilities.some(a => ABILITIES[a].ult2)) h.points++; heroStats(h); h.hp = Math.min(h.maxHp, h.hp + h.def.grow.hp); burst(h.x, h.z, '#f2c14e', 3); if (h.owner === 0) { toast(`${h.def.name} เลเวลอัป! ระดับ ${h.level}`); onSound && onSound('level'); } }
+    while (h.level < 10 && h.xp >= HERO_XP[h.level]) { h.level++; heroStats(h); h.hp = Math.min(h.maxHp, h.hp + h.def.grow.hp); burst(h.x, h.z, '#f2c14e', 3); if (h.owner === 0) { toast(`${h.def.name} เลเวลอัป! ระดับ ${h.level}`); onSound && onSound('level'); } }
   }
   function canLearn(h, id) {
     const A = ABILITIES[id], lv = h.ab[id];
