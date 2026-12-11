@@ -1,13 +1,13 @@
 /* Asni Wars — game simulation: economy, building, training, and combat for several players.
    Player 0 is you (blue, team 1); bots are other owners (red, team 2). */
-import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut, FORT, WALL_LEN, WALL_TIER } from './data.js?v=29';
+import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut, FORT, WALL_LEN, WALL_TIER } from './data.js?v=30';
 import { wallMesh, setDoor } from './walls.js?v=1';
 import { createGore } from './gore.js?v=1';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeOrcBuilding } from './orcbuild.js?v=22';
 import { makeDemonBuilding } from './demonbuild.js?v=22';
 import { makeElfBuilding } from './elfbuild.js?v=22';
-import { makeCreature } from './creatures.js?v=22';
+import { makeCreature } from './creatures.js?v=23';
 import { makeCatapult, animateCatapult, makeGolem, animateGolem } from './siege.js?v=22';
 import { model } from './assets.js?v=22';
 import { makePerson } from './people.js?v=22';
@@ -93,7 +93,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     const def = UNITS[kind], hex = PL(owner).hex, none = m => m;
     if (def.kay && kayReady(def.kay)) { const p = makeKayHero(THREE, def.kay, { height: 6.4, shadows: false, team: hex }); return { root: p.root, tick: dt => p.mixer.update(dt), chibi: true }; }
     if (KU[kind] && kuReady(kind)) { const p = makeKayUnit(THREE, KU[kind], { team: hex, shadows: false }); return { root: p.root, tick: dt => p.mixer.update(dt), chibi: true }; }
-    if (def.creature) { const c = makeCreature(THREE, def.creature, { size: def.csize || 3, by: def.flying ? 'len' : 'h', ghostly: !!def.ghost, tint: def.tint || def.ghost || null, inject: () => {} }); c.play(def.flying ? 'fly' : 'idle'); return { root: c.root, tick: dt => c.mixer.update(dt) }; }
+    if (def.creature) { const c = makeCreature(THREE, def.creature, { size: def.csize || 3, by: def.cby || (def.flying ? 'len' : 'h'), lift: def.hover || 0, ghostly: !!def.ghost, tint: def.tint || def.ghost || null, inject: () => {} }); c.play(def.flying || def.hover ? 'fly' : 'idle'); return { root: c.root, tick: dt => c.mixer.update(dt) }; }
     if (def.flying) { const r = makeHawk(THREE, none); let t = 0; return { root: r, tick: dt => { t += dt; animateHawk(r, t, .8, 0); } }; }
     if (def.siege) return { root: makeCatapult(THREE, none, hex), tick: () => { } };
     if (kind === 'golem') return { root: makeGolem(THREE, none), tick: () => { } };
@@ -104,7 +104,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     const def = UNITS[kind], pl = PL(owner);
     const u = { id: nextId++, type: 'unit', kind, def, owner, x, z, rot: 0, hp: def.hp, maxHp: def.hp, path: [], state: 'idle', carry: null, timer: 0, hidden: false, sel: false, anim: Math.random() * 6, cd: 0, think: Math.random() * .4, lastHit: -99 };
     if (KU[kind] && kuReady(kind)) { const p = makeKayUnit(THREE, KU[kind], { team: pl.hex, inject: fow.inject, shadows }); u.mesh = p.root; u.rig = p; u.tool = p.tool; u.nug = p.gold; u.log = p.log; u.kuOn = true; }
-    else if (def.creature) { const c = makeCreature(THREE, def.creature, { size: def.csize || 3, by: def.flying ? 'len' : 'h', ghostly: !!def.ghost, tint: def.tint || def.ghost || null, inject: fow.inject }); u.mesh = c.root; u.cre = c; if (def.flying) u.bank = 0; }
+    else if (def.creature) { const c = makeCreature(THREE, def.creature, { size: def.csize || 3, by: def.cby || (def.flying ? 'len' : 'h'), lift: def.hover || 0, ghostly: !!def.ghost, tint: def.tint || def.ghost || null, inject: fow.inject }); if (def.hover) c.play('fly'); u.mesh = c.root; u.cre = c; if (def.flying) u.bank = 0; }
     else if (def.flying) { u.mesh = makeHawk(THREE, m => fow.patch(m)); u.mesh.scale.setScalar(kind === 'gryphon' ? 2.3 : .95); u.bank = 0; }
     else if (def.siege) { u.mesh = makeCatapult(THREE, m => fow.patch(m), pl.hex); u.mesh.scale.setScalar(1.15); }
     else if (kind === 'golem') { u.mesh = makeGolem(THREE, m => fow.patch(m)); u.mesh.scale.setScalar(1.25); }

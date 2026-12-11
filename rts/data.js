@@ -119,10 +119,15 @@ Object.assign(UNITS, {
     attack: { dmg: [12, 15], range: 22, cd: 1.6, hit: .3, anim: 'Punch_Jab', missile: 'arrow' } },
   ogre:    { name: 'ยักษ์ป่า', role: 'ogre', hp: 1100, armor: 3, speed: 9, vision: 26, radius: 2.4, creep: true, bounty: 60, xp: 140, height: 8.6,
     attack: { dmg: [34, 42], range: 2, cd: 1.8, hit: .42, anim: ['Sword_Regular_A', 'Sword_Regular_C'] } },
+  bat:     { name: 'ค้างคาวยักษ์', role: 'bat', hp: 320, armor: 0, speed: 11, vision: 24, radius: 1.7, creep: true, bounty: 18, xp: 40, creature: 'bat', csize: 4.2, cby: 'len', hover: 2.6, tint: '#8a62b8',
+    attack: { dmg: [11, 15], range: 1.8, cd: 1.1, hit: .3 }, desc: 'ค้างคาวยักษ์บินต่ำ กัดเร็ว' },
+  whelp:   { name: 'ลูกมังกรไฟ', role: 'whelp', hp: 1050, armor: 3, speed: 10, vision: 28, radius: 2.6, creep: true, bounty: 60, xp: 140, creature: 'dragon', csize: 7.5, cby: 'len', hover: 3.2, tint: '#ff7a3a',
+    attack: { dmg: [30, 38], range: 16, cd: 1.9, hit: .45, missile: 'orbF', splash: 3 }, desc: 'ลูกมังกรพ่นลูกไฟ ระเบิดเป็นวง' },
   golem:   { name: 'อสูรอัสนี (บอส)', hp: 4200, armor: 6, speed: 8, vision: 30, radius: 5, creep: true, boss: true, bounty: 400, xp: 900,
     attack: { dmg: [70, 90], range: 3, cd: 2.2, hit: .5, splash: 7 } }
 });
-export const CAMP_UNITS = { 2: ['bandit', 'bandit', 'banditA'], 3: ['ogre', 'bandit', 'banditA'] };
+/* neutral camps (Dec 2026): giant bats, and a fire whelp leading bats at the bigger camps (they hover, but stay hittable by melee) */
+export const CAMP_UNITS = { 2: ['bat', 'bat', 'bat'], 3: ['whelp', 'bat', 'bat'] };
 
 /* ================= ORCS ================= */
 const SMITH_RES = BUILDINGS.smith.research, LUMBER_RES = BUILDINGS.lumber.research;

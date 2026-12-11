@@ -19,10 +19,10 @@ export async function loadCreatures(THREE, names) {
   }));
 }
 /* size: target height (or length for flyers); tint: optional colour; ghostly: translucent */
-export function makeCreature(THREE, name, { size = 3, tint = null, ghostly = false, inject, by = 'h' } = {}) {
+export function makeCreature(THREE, name, { size = 3, tint = null, ghostly = false, inject, by = 'h', lift = 0 } = {}) {
   const S = SRC[name]; const body = SkU.clone(S.scene);
   const k = size / (by === 'len' ? S.len : S.h);
-  body.scale.setScalar(k); body.position.y = -S.minY * k;
+  body.scale.setScalar(k); body.position.y = -S.minY * k + lift;
   body.traverse(o => { if (!o.isMesh) return; o.castShadow = !ghostly; o.frustumCulled = false;
     const m = o.material.clone(); if (tint) m.color = new THREE.Color(tint).multiply(m.color.clone().lerp(new THREE.Color('#ffffff'), .5));
     if (ghostly) { m.transparent = true; m.opacity = .7; m.emissive = new THREE.Color(tint || '#4a8aff'); m.emissiveIntensity = .5; }
