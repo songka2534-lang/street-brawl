@@ -4,7 +4,7 @@ import {
   WORLD, WHALF, SIZE, HALF, RACES, BASES, BASE_R, MINES, CAMPS, BRIDGES, TOWERS, ISLAND_R, BOSS, PLAYER_RACE,
   heightAt, waterMask, pathOpen, rimMask, forestDensity, treeBlocked, riverX, riverZ,
   smooth, lerp, fbm, noise, rng
-} from './layout.js?v=22';
+} from './layout.js?v=23';
 
 const tick = () => new Promise(r => setTimeout(r, 0));
 

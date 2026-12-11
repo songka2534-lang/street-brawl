@@ -1,6 +1,7 @@
 /* Walkability grid (2-unit cells over the 900 x 900 map) and A* pathfinding.
    Blocked: trees, buildings, gold mines, the deep middle of the river (bridges stay open), the rim. */
 
+import { HALF } from './layout.js?v=23';
 export const CELL = 2, N = 450;
 export const FREE = 0, TREE = 1, BUILDING = 2, WATER = 3, ROCK = 4;
 
@@ -14,7 +15,7 @@ export function createGrid({ waterMask, bridges, trees, mines }) {
   const onBridge = (x, z) => bridges.some(b => { const dx = x - b.x, dz = z - b.z, c = Math.cos(b.rot), s = Math.sin(b.rot); const u = dx * c - dz * s, v = dx * s + dz * c; return Math.abs(u) < b.len / 2 + 2 && Math.abs(v) < b.w / 2 - .5; });
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = cx(i), z = cx(j);
-    if (Math.max(Math.abs(x), Math.abs(z)) > 444) { block[idx(i, j)] = ROCK; continue; }
+    if (Math.max(Math.abs(x), Math.abs(z)) > HALF - 6) { block[idx(i, j)] = ROCK; continue; }
     if (waterMask(x, z) > .5 && !onBridge(x, z)) block[idx(i, j)] = WATER;
   }
   // trees: spatial hash for fast lookups, cells within 2.4 units of a trunk are blocked

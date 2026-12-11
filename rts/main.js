@@ -1,15 +1,15 @@
 /* Asni Wars — step 2 round 1: economy. RTS camera, minimap, fog of war, day/night, selection, orders, building. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth, SIZE, HALF, WORLD, WHALF } from './layout.js?v=22';
+import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, clamp, lerp, smooth, SIZE, HALF, WORLD, WHALF, MAP_KEY } from './layout.js?v=23';
 import { createFow } from './fow.js?v=22';
-import { buildWorld } from './world.js?v=26';
-import { createGrid } from './grid.js?v=26';
+import { buildWorld } from './world.js?v=27';
+import { createGrid } from './grid.js?v=27';
 import { loadAssets, ghost as makeGhost } from './assets.js?v=22';
 import { loadPeople } from './people.js?v=22';
 import { loadKay } from './kayhero.js?v=24';
 import { createSfx } from '../moba/sfx.js?v=1210d';
-import { createGame } from './game.js?v=29';
+import { createGame } from './game.js?v=30';
 import { createAudio } from './audio.js?v=24';
 const audio = createAudio();
 addEventListener('pointerdown', () => audio.unlock(), { capture: true }); addEventListener('keydown', () => audio.unlock(), { capture: true });
@@ -86,11 +86,22 @@ $('#load').classList.add('done');
 const pickV = g => $(`#menu [data-group=${g}] [aria-pressed=true]`).dataset.v;
 const RACES4 = ['human', 'orc', 'demon', 'elf'], RNAME = { human: 'มนุษย์', orc: 'ออร์ค', demon: 'ปีศาจ', elf: 'เอลฟ์' };
 let online = null;   // { role:'host'|'guest', api, partnerRace, setup }
+/* menu choices are remembered; the map size is baked into the world, so changing it saves the choices and reloads */
+const MENU_KEY = 'asniwars-menu', press = (g, v) => { const b = $(`#menu [data-group=${g}] [data-v="${v}"]`); if (b) b.parentElement.querySelectorAll('.mtog').forEach(x => x.setAttribute('aria-pressed', x === b)); };
+try { const saved = JSON.parse(localStorage.getItem(MENU_KEY) || 'null'); if (saved) for (const g of ['race', 'brace', 'season']) if (saved[g]) press(g, saved[g]); } catch (e) { }
+press('map', MAP_KEY);
+const saveMenu = () => { try { localStorage.setItem(MENU_KEY, JSON.stringify({ race: pickV('race'), brace: pickV('brace'), season: pickV('season') })); } catch (e) { } };
+function switchMap(k, rejoin) {
+  saveMenu(); try { localStorage.setItem('asniwars-map', k); if (rejoin) sessionStorage.setItem('asniwars-rejoin', rejoin); } catch (e) { }
+  $('#menu').hidden = true; $('#load').classList.remove('done'); progress('กำลังเปลี่ยนขนาดแมพ…', 5); location.reload();
+}
 const choice = await new Promise(res => {
   const m = $('#menu'); m.hidden = false;
   const lobby = $('#lobby'), msgEl = $('#lbMsg');
   m.addEventListener('click', async e => {
-    const t = e.target.closest('.mtog'); if (t) { t.parentElement.querySelectorAll('.mtog').forEach(x => x.setAttribute('aria-pressed', x === t)); if (online && online.role === 'guest') online.api.send({ t: 'race', r: pickV('race') }); return; }
+    const t = e.target.closest('.mtog');
+    if (t && t.closest('[data-group=map]')) { if (t.dataset.v === MAP_KEY) return; if (online) { msgEl.textContent = 'เปลี่ยนขนาดแมพได้ก่อนสร้างห้องเท่านั้น'; return; } switchMap(t.dataset.v); return; }
+    if (t) { t.parentElement.querySelectorAll('.mtog').forEach(x => x.setAttribute('aria-pressed', x === t)); saveMenu(); if (online && online.role === 'guest') online.api.send({ t: 'race', r: pickV('race') }); return; }
     const b = e.target.closest('[data-diff]'); if (b && !online) { m.hidden = true; res(b.dataset.diff); return; }
     const od = e.target.closest('[data-ond]'); if (od && online && online.role === 'host' && online.partnerRace) { m.hidden = true; res('online:' + od.dataset.ond); return; }
     if (e.target.closest('#onHost') && !online) {
@@ -100,7 +111,7 @@ const choice = await new Promise(res => {
         const code = NET.newCode();
         try { const api = await NET.host(code, {
             onJoin: () => { msgEl.textContent = 'เพื่อนเข้าห้องแล้ว · รอเพื่อนเลือกเผ่า…'; },
-            onData: (pid, d) => { if (d.t === 'hi' || d.t === 'race') { online.partnerRace = d.r; online.pid = pid; msgEl.textContent = `เพื่อนเลือกเผ่า${RNAME[d.r]} · กดเริ่มได้เลย`; $('#lbStart').hidden = false; } else if (online.onData) online.onData(pid, d); },
+            onData: (pid, d) => { if (d.t === 'hi') online.api.send(pid, { t: 'map', s: MAP_KEY }); if (d.t === 'hi' || d.t === 'race') { online.partnerRace = d.r; online.pid = pid; msgEl.textContent = `เพื่อนเลือกเผ่า${RNAME[d.r]} · กดเริ่มได้เลย`; $('#lbStart').hidden = false; } else if (online.onData) online.onData(pid, d); },
             onLeave: () => { if (online.onLeave) online.onLeave(); else { online.partnerRace = null; $('#lbStart').hidden = true; msgEl.textContent = 'เพื่อนออกจากห้อง · รอคนใหม่…'; } } });
           online = { role: 'host', api, code }; $('#lbCode').textContent = code; msgEl.textContent = 'ส่งรหัสนี้ให้เพื่อน แล้วรอเพื่อนเข้าห้อง';
         } catch (err) { if (tries === 2) msgEl.textContent = 'สร้างห้องไม่ได้ (เช็กอินเทอร์เน็ต)'; }
@@ -111,11 +122,13 @@ const choice = await new Promise(res => {
       const code = $('#lbInput').value.trim().toUpperCase(); if (code.length !== 5) { msgEl.textContent = 'รหัสต้องมี 5 ตัว'; return; }
       msgEl.textContent = 'กำลังเข้าห้อง…';
       const NET = await import('./net.js?v=22');
-      try { const api = await NET.join(code, { onData: d => { if (d.t === 'go') { m.hidden = true; online.setup = d.setup; res('guest'); } else if (online.onData) online.onData(d); }, onClose: () => { if (online.onClose) online.onClose(); else msgEl.textContent = 'ห้องปิดแล้ว'; } });
+      try { const api = await NET.join(code, { onData: d => { if (d.t === 'map' && d.s !== MAP_KEY) { msgEl.textContent = 'เจ้าของห้องใช้แมพขนาดอื่น · กำลังเปลี่ยนแมพแล้วเข้าห้องใหม่…'; online.api.close && online.api.close(); switchMap(d.s, code); return; } if (d.t === 'go') { m.hidden = true; online.setup = d.setup; res('guest'); } else if (online.onData) online.onData(d); }, onClose: () => { if (online.onClose) online.onClose(); else msgEl.textContent = 'ห้องปิดแล้ว'; } });
         online = { role: 'guest', api }; api.send({ t: 'hi', r: pickV('race') }); $('#lbJoinRow').hidden = true; msgEl.textContent = 'เข้าห้องแล้ว · เลือกเผ่าด้านบนได้ · รอเจ้าของห้องกดเริ่ม…';
       } catch (err) { msgEl.textContent = 'เข้าห้องไม่ได้ (รหัสผิด หรือห้องปิดแล้ว)'; }
     }
   });
+  let rj = null; try { rj = sessionStorage.getItem('asniwars-rejoin'); sessionStorage.removeItem('asniwars-rejoin'); } catch (e) { }
+  if (rj) { $('#onJoin').click(); $('#lbInput').value = rj; setTimeout(() => $('#lbGo').click(), 50); }
 });
 const MUL = { easy: .85, normal: 1, hard: 1.2 };
 const choiceSeason = pickV('season');

@@ -2,9 +2,18 @@
    Built from the approved 4-corner plan: cross-shaped river, ring road + diagonal roads,
    a base in each corner, 8 expansion mines, 8 creep camps, 4 bridges with watchtowers, boss island. */
 
-export const SIZE = 900, HALF = 450;      // playable area
-export const WORLD = 1020, WHALF = 510;   // terrain incl. mountain rim
-const K = 1.5;                             // scale of the 900 map over the original 600 plan
+/* map size is chosen on the start menu (small / medium / large) and kept in localStorage; changing it reloads the page.
+   Every layout point scales with the map; radii (bases, clearings, island, bridges) stay the same size. */
+export const MAP_SIZES = { s: 600, m: 740, l: 900 };   // half-sizes stay even so building snapping matches the 2-unit grid
+let mapKey = 'l';
+try { mapKey = new URLSearchParams(location.search).get('map') || localStorage.getItem('asniwars-map') || 'l'; } catch (e) { }
+if (!MAP_SIZES[mapKey]) mapKey = 'l';
+export const MAP_KEY = mapKey;
+export const SIZE = MAP_SIZES[mapKey], HALF = SIZE / 2;   // playable area
+export const WORLD = SIZE + 120, WHALF = WORLD / 2;      // terrain incl. mountain rim
+const F = SIZE / 900;                                     // scale over the 900 map
+const K = 1.5 * F;                                        // scale over the original 600 plan
+const S = v => Math.round(v * F);
 
 export const RACES = {
   human: { name: 'มนุษย์', color: '#4f8fe6', plaza: [141, 138, 128], tint: [94, 143, 62], team: 1 },
@@ -18,34 +27,34 @@ const Q = [['human', 1, 1], ['demon', -1, 1], ['elf', 1, -1], ['orc', -1, -1]];
 const quad = (x, z) => Q.map(([race, sx, sz]) => ({ race, x: x * sx, z: z * sz }));
 
 export const BASE_R = 52;
-export const BASES = quad(-333, -333);
+export const BASES = quad(S(-333), S(-333));
 export const PLAYER_RACE = 'human';
 
 export const MINES = [
-  ...quad(-373, -323).map(p => ({ ...p, kind: 'main', gold: 15000 })),
-  ...quad(-188, -387).map(p => ({ ...p, kind: 'near', gold: 12500 })),
-  ...quad(-387, -188).map(p => ({ ...p, kind: 'near', gold: 12500 })),
-  ...quad(-165, -165).map(p => ({ ...p, kind: 'mid', gold: 20000 }))
+  ...quad(S(-333) - 40, S(-333) + 10).map(p => ({ ...p, kind: 'main', gold: 15000 })),
+  ...quad(S(-188), S(-387)).map(p => ({ ...p, kind: 'near', gold: 12500 })),
+  ...quad(S(-387), S(-188)).map(p => ({ ...p, kind: 'near', gold: 12500 })),
+  ...quad(S(-165), S(-165)).map(p => ({ ...p, kind: 'mid', gold: 20000 }))
 ];
 
 export const CAMPS = [
-  ...quad(-246, -105).map(p => ({ ...p, level: 2 })),
-  ...quad(-105, -246).map(p => ({ ...p, level: 2 })),
-  ...quad(-63, -280).map(p => ({ ...p, level: 3 })),
-  ...quad(-280, -63).map(p => ({ ...p, level: 3 }))
+  ...quad(S(-246), S(-105)).map(p => ({ ...p, level: 2 })),
+  ...quad(S(-105), S(-246)).map(p => ({ ...p, level: 2 })),
+  ...quad(S(-63), S(-280)).map(p => ({ ...p, level: 3 })),
+  ...quad(S(-280), S(-63)).map(p => ({ ...p, level: 3 }))
 ];
 
 /* bridges where the ring road crosses the river, and 4 short bridges onto the boss island */
 export const BRIDGES = [
-  { x: 0, z: -342, rot: 0, len: 40 }, { x: 0, z: 342, rot: 0, len: 40 },
-  { x: -342, z: 0, rot: Math.PI / 2, len: 40 }, { x: 342, z: 0, rot: Math.PI / 2, len: 40 },
-  { x: 0, z: -165, rot: 0, len: 40 }, { x: 0, z: 165, rot: 0, len: 40 },               // mid-river crossings (900 map)
-  { x: -165, z: 0, rot: Math.PI / 2, len: 40 }, { x: 165, z: 0, rot: Math.PI / 2, len: 40 },
+  { x: 0, z: S(-342), rot: 0, len: 40 }, { x: 0, z: S(342), rot: 0, len: 40 },
+  { x: S(-342), z: 0, rot: Math.PI / 2, len: 40 }, { x: S(342), z: 0, rot: Math.PI / 2, len: 40 },
+  { x: 0, z: S(-165), rot: 0, len: 40 }, { x: 0, z: S(165), rot: 0, len: 40 },               // mid-river crossings
+  { x: S(-165), z: 0, rot: Math.PI / 2, len: 40 }, { x: S(165), z: 0, rot: Math.PI / 2, len: 40 },
   ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => ({ x: sx * 50, z: sz * 50, rot: Math.atan2(sz, sx) * -1 + 0, len: 24, diag: true }))
 ];
 
 export const TOWERS = [{ x: 0, z: -279 }, { x: 0, z: 279 }, { x: -279, z: 0 }, { x: 279, z: 0 },
-  { x: -48, z: -210 }, { x: 48, z: 210 }, { x: -210, z: 48 }, { x: 210, z: -48 }];
+  { x: -48, z: -210 }, { x: 48, z: 210 }, { x: -210, z: 48 }, { x: 210, z: -48 }].map(t => ({ x: S(t.x), z: S(t.z) }));
 export const ISLAND_R = 60;
 export const BOSS = { x: 0, z: 0, name: 'อสูรอัสนี' };
 
@@ -189,5 +198,5 @@ export function treeBlocked(x, z) {
 
 /* which base's "land" a point belongs to (for colours) — weights sum to <= 1 */
 export function raceWeights(x, z) {
-  return BASES.map(b => ({ race: b.race, w: smooth(260, 80, Math.hypot(x - b.x, z - b.z)) }));
+  return BASES.map(b => ({ race: b.race, w: smooth(260 * F, 80, Math.hypot(x - b.x, z - b.z)) }));
 }
