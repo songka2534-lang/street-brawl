@@ -284,6 +284,7 @@ dialog .close{margin-top:16px;background:var(--gold);color:#1a1408;border:0;bord
   <div class="mrow pick" data-group="race"><span>เผ่าของคุณ</span><button class="mtog" data-v="human" aria-pressed="true">มนุษย์</button><button class="mtog" data-v="orc" aria-pressed="false">ออร์ค</button><button class="mtog" data-v="demon" aria-pressed="false">ปีศาจ</button><button class="mtog" data-v="elf" aria-pressed="false">เอลฟ์</button></div>
   <div class="mrow pick" data-group="brace"><span>เผ่าบอท</span><button class="mtog" data-v="random" aria-pressed="true">สุ่ม</button><button class="mtog" data-v="human" aria-pressed="false">มนุษย์</button><button class="mtog" data-v="orc" aria-pressed="false">ออร์ค</button><button class="mtog" data-v="demon" aria-pressed="false">ปีศาจ</button><button class="mtog" data-v="elf" aria-pressed="false">เอลฟ์</button></div>
   <div class="mrow pick" data-group="season"><span>ฤดู</span><button class="mtog" data-v="auto" aria-pressed="true">เปลี่ยนเองทุก 2 วัน</button><button class="mtog" data-v="spring" aria-pressed="false">ใบไม้ผลิ</button><button class="mtog" data-v="summer" aria-pressed="false">ร้อน</button><button class="mtog" data-v="winter" aria-pressed="false">หนาว</button></div>
+  <div class="mrow pick" data-group="mapt"><span>แผนที่</span><button class="mtog" data-v="classic" aria-pressed="true">🌲 ป่าอัสนี</button><button class="mtog" data-v="islands" aria-pressed="false">🏝️ หมู่เกาะ</button><button class="mtog" data-v="canyon" aria-pressed="false">⛰️ หุบเขาแบ่งครึ่ง</button><button class="mtog" data-v="volcano" aria-pressed="false">🌋 ภูเขาไฟ</button><button class="mtog" data-v="snow" aria-pressed="false">❄️ หิมะ</button></div>
   <div class="mrow pick" data-group="map"><span>ขนาดแมพ</span><button class="mtog msz" data-v="s" aria-pressed="false"><i style="width:14px;height:14px"></i>เล็ก<small>600 · บุกถึงเร็ว</small></button><button class="mtog msz" data-v="m" aria-pressed="false"><i style="width:19px;height:19px"></i>กลาง<small>740 · สมดุล</small></button><button class="mtog msz" data-v="l" aria-pressed="true"><i style="width:24px;height:24px"></i>ใหญ่<small>900 · กว้างสุด</small></button></div>
   <div class="mrow">
     <button class="mbtn" data-diff="easy">ง่าย<small>บอทช้า บุกน้อย</small></button>
@@ -352,6 +353,6 @@ dialog .close{margin-top:16px;background:var(--gold);color:#1a1408;border:0;bord
   window.addEventListener('error', e => { const el = document.getElementById('ldErr'); if (el && !document.getElementById('load').classList.contains('done')) { el.hidden = false; el.textContent = 'โหลดไม่สำเร็จ ลองรีเฟรชหน้านี้อีกครั้ง (' + (e.message || 'error') + ')'; } });
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="./main.js?v=62"></script>
+<script type="module" src="./main.js?v=64"></script>
 </body>
 </html>

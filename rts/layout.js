@@ -9,6 +9,16 @@ let mapKey = 'l';
 try { mapKey = new URLSearchParams(location.search).get('map') || localStorage.getItem('asniwars-map') || 'l'; } catch (e) { }
 if (!MAP_SIZES[mapKey]) mapKey = 'l';
 export const MAP_KEY = mapKey;
+/* Dec 2026: map type — the same 4-corner plan dressed five ways.
+   classic = forest + cross river; islands = each base on its own island, long bridges across wide straits;
+   canyon = a mountain ridge splits the map between the two teams, crossed only at three passes;
+   volcano = desert and ash, the rivers run with lava, a volcano on the boss island; snow = always winter, a frozen land. */
+export const MAP_TYPES = ['classic', 'islands', 'canyon', 'volcano', 'snow'];
+let mapType = 'classic';
+try { mapType = new URLSearchParams(location.search).get('mapt') || localStorage.getItem('asniwars-mapt') || 'classic'; } catch (e) { }
+if (!MAP_TYPES.includes(mapType)) mapType = 'classic';
+export const MAP_TYPE = mapType;
+const ISL = mapType === 'islands', CAN = mapType === 'canyon';
 export const SIZE = MAP_SIZES[mapKey], HALF = SIZE / 2;   // playable area
 export const WORLD = SIZE + 120, WHALF = WORLD / 2;      // terrain incl. mountain rim
 const F = SIZE / 900;                                     // scale over the 900 map
@@ -45,16 +55,19 @@ export const CAMPS = [
 ];
 
 /* bridges where the ring road crosses the river, and 4 short bridges onto the boss island */
+const BL = ISL ? 96 : 40;   /* islands: the straits are wide, so the bridges are long */
 export const BRIDGES = [
-  { x: 0, z: S(-342), rot: 0, len: 40 }, { x: 0, z: S(342), rot: 0, len: 40 },
-  { x: S(-342), z: 0, rot: Math.PI / 2, len: 40 }, { x: S(342), z: 0, rot: Math.PI / 2, len: 40 },
-  { x: 0, z: S(-165), rot: 0, len: 40 }, { x: 0, z: S(165), rot: 0, len: 40 },               // mid-river crossings
-  { x: S(-165), z: 0, rot: Math.PI / 2, len: 40 }, { x: S(165), z: 0, rot: Math.PI / 2, len: 40 },
-  ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => ({ x: sx * 50, z: sz * 50, rot: Math.atan2(sz, sx) * -1 + 0, len: 24, diag: true }))
+  ...(CAN ? [] : [{ x: 0, z: S(-342), rot: 0, len: BL }, { x: 0, z: S(342), rot: 0, len: BL }]),
+  { x: S(-342), z: 0, rot: Math.PI / 2, len: BL }, { x: S(342), z: 0, rot: Math.PI / 2, len: BL },
+  ...(CAN || ISL ? [] : [{ x: 0, z: S(-165), rot: 0, len: 40 }, { x: 0, z: S(165), rot: 0, len: 40 }]),               // mid-river crossings
+  ...(ISL ? [] : [{ x: S(-165), z: 0, rot: Math.PI / 2, len: 40 }, { x: S(165), z: 0, rot: Math.PI / 2, len: 40 }]),
+  ...(CAN ? [] : [[-1, -1], [1, -1], [-1, 1], [1, 1]]).map(([sx, sz]) => ({ x: sx * 50 * (ISL ? 1.25 : 1), z: sz * 50 * (ISL ? 1.25 : 1), rot: Math.atan2(sz, sx) * -1 + 0, len: ISL ? 44 : 24, diag: true }))
 ];
+/* canyon: the three passes through the ridge (z positions), the middle one runs over the boss plateau */
+export const PASSES = CAN ? [S(-330), 0, S(330)] : [];
 
-export const TOWERS = [{ x: 0, z: -279 }, { x: 0, z: 279 }, { x: -279, z: 0 }, { x: 279, z: 0 },
-  { x: -48, z: -210 }, { x: 48, z: 210 }, { x: -210, z: 48 }, { x: 210, z: -48 }].map(t => ({ x: S(t.x), z: S(t.z) }));
+export const TOWERS = (CAN ? [{ x: -60, z: -330 }, { x: 60, z: 330 }, { x: -279, z: 0 }, { x: 279, z: 0 }, { x: 60, z: -330 }, { x: -60, z: 330 }, { x: -210, z: 48 }, { x: 210, z: -48 }]
+  : [{ x: 0, z: -279 }, { x: 0, z: 279 }, { x: -279, z: 0 }, { x: 279, z: 0 }, { x: -48, z: -210 }, { x: 48, z: 210 }, { x: -210, z: 48 }, { x: 210, z: -48 }]).map(t => ({ x: S(t.x), z: S(t.z) }));
 export const ISLAND_R = 60;
 export const BOSS = { x: 0, z: 0, name: 'มังกรอัสนี' };
 
@@ -112,10 +125,19 @@ export const riverZ = x => -2.5 * Math.sin(x * .026 + 1) - 1.2 * Math.sin(x * .0
 /* 0 = dry land, 1 = river channel */
 export function waterMask(x, z) {
   const r = Math.hypot(x, z);
+  if (ISL) {   /* wide straits on the cross, a moat round the boss island and open sea beyond the coast */
+    const keep = smooth(ISLAND_R + 2, ISLAND_R + 8, r), wob = 8 * (fbm(x * .02 + 3, z * .02 - 7, 3) - .5);
+    const a = smooth(46, 36, Math.abs(x - riverX(z) * 3) + wob), b = smooth(46, 36, Math.abs(z - riverZ(x) * 3) + wob);
+    const c = smooth(22, 12, Math.abs(r - (ISLAND_R + 24)) + wob * .5);
+    const sea = smooth(HALF - 46, HALF - 22, Math.max(Math.abs(x), Math.abs(z)) + wob * 2);
+    let w = Math.max(Math.max(a, b) * keep, c, sea);
+    for (const t of TOWERS) { const d = Math.hypot(x - t.x, z - t.z); if (d < 12) w *= smooth(6, 10, d); }
+    return w;
+  }
   const keep = smooth(ISLAND_R - 2, ISLAND_R + 6, r);
-  const a = smooth(15, 9, Math.abs(x - riverX(z)));
+  const a = CAN ? 0 : smooth(15, 9, Math.abs(x - riverX(z)));
   const b = smooth(15, 9, Math.abs(z - riverZ(x)));
-  const c = smooth(9, 4, Math.abs(r - (ISLAND_R + 10)));
+  const c = CAN ? 0 : smooth(9, 4, Math.abs(r - (ISLAND_R + 10)));
   let w = Math.max(Math.max(a, b) * keep, c);
   for (const t of TOWERS) { const d = Math.hypot(x - t.x, z - t.z); if (d < 12) w *= smooth(6, 10, d); }
   return w;
@@ -163,13 +185,23 @@ export const baseCore = (x, z) => BASES.some(b => Math.hypot(x - b.x, z - b.z) <
 /* mountain rim outside the playable square */
 export const rimMask = (x, z) => smooth(HALF - 18, HALF + 18, Math.max(Math.abs(x), Math.abs(z)));
 
+/* canyon: 1 on the ridge that splits the teams (impassable), 0 in the passes and elsewhere */
+const ridgeX = z => 10 * Math.sin(z * .013 + 1) + 6 * Math.sin(z * .041);
+export function cliffMask(x, z) {
+  if (!CAN) return 0;
+  let m = smooth(46, 30, Math.abs(x - ridgeX(z)) + 10 * (fbm(x * .03, z * .03, 2) - .5));
+  for (const pz of PASSES) m *= smooth(14, 26, Math.abs(z - pz) + (pz === 0 ? -ISLAND_R + 6 : 0));
+  return m;
+}
 export function heightAt(x, z) {
   let h = Math.max(-.2, (fbm(x * .018 + 11, z * .018 + 5, 3) - .5) * 1.8 + .15);
   const m = rimMask(x, z);
   if (m > 0) h += m * (9 + 26 * fbm(x * .03 + 7, z * .03 + 3, 3));
+  if (CAN) { const c = cliffMask(x, z); if (c > 0) { const rg = 1 - Math.abs(fbm(x * .035 + 2, z * .035 + 9, 4) * 2 - 1); h += Math.pow(c, 1.4) * (12 + 46 * rg * rg + 10 * noise(x * .15, z * .15)); } }   /* jagged peaks, not a flat mesa */
   for (const b of BASES) { const d = Math.hypot(x - b.x, z - b.z); if (d < 80) h = lerp(h, .35, smooth(62 + 18 * noise(x * .05, z * .05), 44, d)); }
   const r = Math.hypot(x, z);
   if (r < ISLAND_R + 4) h = lerp(h, .9, smooth(ISLAND_R + 4, ISLAND_R - 4, r));
+  if (mapType === 'volcano' && r < ISLAND_R + 4) { const cone = smooth(ISLAND_R - 4, 14, r) * 11 - smooth(13, 6, r) * 7; h += cone; }   /* the volcano on the boss island */
   const w = waterMask(x, z);
   if (w > 0) h = lerp(h, -2.4, w);
   return h;
@@ -183,12 +215,14 @@ export function forestDensity(x, z) {
   const g = fbm(x * .018 + 40, z * .018 - 20, 3);
   if (g > .66) d *= 1 - smooth(.66, .76, g) * .8;
   if (d < .04 && !baseCore(x, z)) d = .035;   // a lone tree now and then
+  if (mapType === 'volcano') d *= .38;   /* desert: thin scrub instead of forest */
   return d;
 }
 
 /* places a tree may not grow */
 export function treeBlocked(x, z) {
   if (waterMask(x, z) > .02) return true;
+  if (CAN && cliffMask(x, z) > .35) return true;
   if (Math.max(Math.abs(x), Math.abs(z)) > HALF) return true;
   if (Math.hypot(x, z) < ISLAND_R + 8) return true;
   for (const m of MINES) if (Math.hypot(x - m.x, z - m.z) < 17) return true;

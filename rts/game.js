@@ -16,7 +16,7 @@ import { kayReady, makeKayHero, kayWeapon } from './kayhero.js?v=24';
 import { KU, kuReady, makeKayUnit } from './kayunit.js?v=24';
 import { makeHawk, animateHawk } from './hawk.js?v=22';
 import { decorate, tickSmoke, BUILDING_FIT } from './decor.js?v=22';
-import { MINES, BASES, RACES, CAMPS, TOWERS, BOSS, heightAt } from './layout.js?v=24';
+import { MINES, BASES, RACES, CAMPS, TOWERS, BOSS, heightAt } from './layout.js?v=26';
 
 const MINE_SIZE = 14, MINE_TIME = 1.6, CHOP_TIME = 3.2, STAGES = ['neutral/building_scaffolding', 'neutral/building_stage_A', 'neutral/building_stage_B', 'neutral/building_stage_C'];
 const TEAMHEX = { blue: '#4f8fe6', red: '#e0533f' };

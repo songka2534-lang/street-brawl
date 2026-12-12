@@ -2,9 +2,9 @@
    gold mines, creep camps, bridges, watchtowers, boss island and the 4 base sites. */
 import {
   WORLD, WHALF, SIZE, HALF, RACES, BASES, BASE_R, MINES, CAMPS, BRIDGES, TOWERS, ISLAND_R, BOSS, PLAYER_RACE,
-  heightAt, waterMask, pathOpen, rimMask, forestDensity, treeBlocked, riverX, riverZ,
+  heightAt, waterMask, cliffMask, MAP_TYPE, pathOpen, rimMask, forestDensity, treeBlocked, riverX, riverZ,
   smooth, lerp, fbm, noise, rng
-} from './layout.js?v=24';
+} from './layout.js?v=26';
 
 const tick = () => new Promise(r => setTimeout(r, 0));
 
@@ -29,7 +29,7 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) a[j * N + i] = fn(-WHALF + i * S, -WHALF + j * S);
     return (x, z) => { const fx = Math.min(N - 1.001, Math.max(0, (x + WHALF) / S)), fz = Math.min(N - 1.001, Math.max(0, (z + WHALF) / S)), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = j * N + i;
       return (a[k] * (1 - u) + a[k + 1] * u) * (1 - v) + (a[k + N] * (1 - u) + a[k + N + 1] * u) * v; }; };
-  const fdAt = grid(forestDensity), poAt = grid(pathOpen), wAt = grid(waterMask), rimAt = grid(rimMask, 256);
+  const fdAt = grid(forestDensity), poAt = grid(pathOpen), wAt = grid(waterMask), rimAt = grid(rimMask, 256), clAt = MAP_TYPE === 'canyon' ? grid(cliffMask, 400) : () => 0;
   await tick();
   const TEX = mobile ? 1536 : 2560;
   const gc = document.createElement('canvas'); gc.width = gc.height = TEX;
@@ -82,6 +82,13 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
         // mountain rim
         const m = rimAt(x, z);
         if (m > .1) { const t = smooth(.1, .45, m), q = .78 + .4 * n1; r = lerp(r, 124 * q, t); g = lerp(g, 118 * q, t); b = lerp(b, 104 * q, t); }
+        // canyon ridge: bare layered rock
+        const cl = clAt(x, z);
+        if (cl > .05) { const t = smooth(.05, .35, cl), hh = heightAt(x, z), q = .74 + .42 * n1 + .1 * n2, snowcap = smooth(44, 60, hh) * .85; r = lerp(r, 128 * q, t); g = lerp(g, 120 * q, t); b = lerp(b, 106 * q, t); r = lerp(r, 236, snowcap); g = lerp(g, 240, snowcap); b = lerp(b, 244, snowcap); }
+        // volcano: black basalt round the lava and a glowing crater on the boss island
+        if (MAP_TYPE === 'volcano') { if (w > .05) { const t = smooth(.05, .45, w); r = lerp(r, 52, t); g = lerp(g, 40, t); b = lerp(b, 36, t); }
+          if (rr < ISLAND_R + 4) { const t = smooth(ISLAND_R + 4, ISLAND_R - 6, rr); r = lerp(r, 70 + 20 * n2, t); g = lerp(g, 58 + 14 * n2, t); b = lerp(b, 52 + 10 * n2, t); const cr = smooth(12, 5, rr); r = lerp(r, 255, cr); g = lerp(g, 120, cr); b = lerp(b, 30, cr); } }
+        if (MAP_TYPE === 'islands') { const sea = smooth(.3, .6, w); r = lerp(r, 214, smooth(0, .3, w) * (1 - sea) * .6); g = lerp(g, 198, smooth(0, .3, w) * (1 - sea) * .6); b = lerp(b, 150, smooth(0, .3, w) * (1 - sea) * .6); }
         const k = (j * TEX + i) * 4;
         px[k] = r; px[k + 1] = g; px[k + 2] = b; px[k + 3] = 255;
       }
@@ -127,8 +134,17 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
         vec3 refl = vec3(0.0);
         for (int i = 0; i < 48; i++) { vec4 L = uL[i]; if (L.w <= 0.0) continue; vec2 d = vW.xz - L.xy; float k = 1.0 - length(vec2(d.x, d.y * .45)) / (L.z * 1.4); if (k <= 0.0) continue; refl += uLC[i] * k * k * L.w * (.55 + .45 * n(vW.xz * vec2(.6, 2.2) + vec2(0.0, uTime * 1.5))); }
         c += refl * .9;
+        ${MAP_TYPE === 'volcano' ? `/* lava: slow glowing flow with a dark cooling crust, lit from within (ignores daylight) */
+        float fl = n(vW.xz * .07 + vec2(uTime * .05, uTime * .03)) * .6 + n(vW.xz * .19 - vec2(uTime * .08, -uTime * .04)) * .4;
+        float cr1 = abs(n(vW.xz * .32 + vec2(uTime * .03, 0.0)) - .5), cr2 = abs(n(vW.xz * .71 - vec2(0.0, uTime * .02)) - .5);
+        float crust = smoothstep(.06, .015, cr1) * .8 + smoothstep(.045, .01, cr2) * .5 + smoothstep(.62, .8, n(vW.xz * .05 + 7.0)) * .55;
+        c = mix(vec3(1.0, .42, .06), vec3(1.0, .82, .32), smoothstep(.3, .8, fl));
+        c = mix(c, vec3(.16, .07, .05), clamp(crust, 0.0, 1.0) * .85) + vec3(1.0, .5, .1) * smoothstep(.9, .2, dep) * .35;` : ''}
+        ${MAP_TYPE === 'snow' ? `/* frozen river: pale ice with white frost and cracks */
+        float fr2 = n(vW.xz * .09) * .6 + n(vW.xz * .4) * .4, crk = smoothstep(.02, 0.0, abs(n(vW.xz * .16) - .5)) * .6;
+        c = mix(vec3(.62,.8,.9), vec3(.9,.96,1.0), fr2) * max(uLight, .3) - crk * vec3(.25,.18,.1) + smoothstep(1.0, .1, dep) * .25;` : ''}
         c *= mix(1.0, texture2D(uFow, (vW.xz + 450.0) / 900.0).r, uFowOn);
-        gl_FragColor = vec4(c, .8);
+        gl_FragColor = vec4(c, ${MAP_TYPE === 'volcano' || MAP_TYPE === 'snow' ? '1.0' : '.8'});
       }`
   });
   const water = new THREE.Mesh(new THREE.PlaneGeometry(WORLD, WORLD).rotateX(-Math.PI / 2), waterMat);

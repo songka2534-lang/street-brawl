@@ -21,7 +21,10 @@ export const SEASONS = {
   autumn: { name: 'ใบไม้ร่วง', leaves: ['#e07a2e', '#d9572c', '#f2b544', '#c9452a', '#e99a3a', '#b8862f', '#6f8a3a'], tint: { hor: ['#f4cc9c', .22], hg: ['#7a6030', .35] },
     weather: { col: '#e8862e', n: 600, speed: 3.5, drift: 3.5, size: 2.1, shape: 'leaf' } },
   winter: { name: 'หนาว', leaves: ['#e8f0f5', '#d8e4ec', '#cbd9e3', '#a9c7d4', '#bcd6e1', '#7f9fae'], tint: { top: ['#7fa9d6', .25], hor: ['#e8f0f6', .4], hg: ['#d6e2ea', .55] },
-    weather: { col: '#ffffff', n: 1400, speed: 7, drift: 1.2, size: 1.4, shape: 'snow' } }
+    weather: { col: '#ffffff', n: 1400, speed: 7, drift: 1.2, size: 1.4, shape: 'snow' } },
+  /* Dec 2026 — the volcano map: dry olive scrub, sand and ash, embers drifting on the hot wind (not one of the rotating seasons) */
+  desert: { name: 'แห้งแล้ง', leaves: ['#8a8a4a', '#9a8a52', '#7a7444', '#a8945a', '#6e6a3e', '#b09a62'], tint: { top: ['#d9a070', .25], hor: ['#e8b888', .45], hg: ['#c09068', .45] },
+    weather: { col: '#ff9a4a', n: 500, speed: 1.6, drift: 2.6, size: 1.1, shape: 'snow' } }
 };
 export const SEASON_KEYS = ['spring', 'summer', 'winter'];   // autumn removed at the user's request (Dec 2026); its data stays unused
 
@@ -134,6 +137,7 @@ export function createAtmos(THREE, { scene, renderer, world, fow, game, mobile, 
         const green = Math.max(0, Math.min(1, (g - Math.max(r, b)) / 40));
         if (k === 'spring') { r = r * 1.03 + 4; g = g * 1.07 + 6; b = b * 1.02; if (green > .5 && ((i * 2654435761) >>> 0) % 997 === 0) { r = 255; g = 190; b = 215; } }
         else if (k === 'autumn') { const t = green * .8; r += (g * .98 + 22 - r) * t; g += (g * .84 - g) * t; b *= 1 - .45 * t; }
+        else if (k === 'desert') { const lum = Math.max(.55, Math.min(1.1, (r + g + b) / 300)), t = .35 + .55 * green; r += (206 * lum - r) * t; g += (170 * lum - g) * t; b += (116 * lum - b) * t; }
         else if (k === 'winter') { const lum = Math.max(.5, Math.min(1.08, (r + g + b) / 330)), sn = .55 + .35 * green; r += (226 * lum - r) * sn; g += (234 * lum - g) * sn; b += (244 * lum - b) * sn; }
         d[i] = r; d[i + 1] = g; d[i + 2] = b;
       }

@@ -1,9 +1,9 @@
 /* Asni Wars — step 2 round 1: economy. RTS camera, minimap, fog of war, day/night, selection, orders, building. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, forestDensity, clamp, lerp, smooth, SIZE, HALF, WORLD, WHALF, MAP_KEY } from './layout.js?v=24';
+import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, cliffMask, forestDensity, clamp, lerp, smooth, SIZE, HALF, WORLD, WHALF, MAP_KEY, MAP_TYPE } from './layout.js?v=26';
 import { createFow } from './fow.js?v=22';
-import { buildWorld } from './world.js?v=28';
+import { buildWorld } from './world.js?v=30';
 import { createGrid } from './grid.js?v=28';
 import { loadAssets, ghost as makeGhost } from './assets.js?v=22';
 import { loadPeople } from './people.js?v=22';
@@ -23,7 +23,7 @@ import { loadCreatures } from './creatures.js?v=23';
 import { commands, renderCommands, renderInfo, setIconSource } from './hud.js?v=35';
 import { createIcons } from './icons.js?v=32';
 import { createWeather } from './weather.js?v=2';
-import { createAtmos, PHASE_NAME, SEASONS, SEASON_KEYS } from './atmos.js?v=26';
+import { createAtmos, PHASE_NAME, SEASONS, SEASON_KEYS } from './atmos.js?v=27';
 import { createSparkle } from './sparkle.js?v=2';
 import { createGlow } from './glowfx.js?v=4';
 import { createBot } from './bot.js?v=31';
@@ -75,7 +75,7 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 await progress('กำลังเตรียมแผนที่…', 8);
 const world = await buildWorld(THREE, { scene, mobile, fow, mergeGeometries, progress });
 await progress('กำลังคำนวณทางเดิน…', 95);
-const grid = createGrid({ waterMask, bridges: world.bridges, trees: world.trees, mines: [] });
+const grid = createGrid({ waterMask: (x, z) => Math.max(waterMask(x, z), cliffMask(x, z)), bridges: world.bridges, trees: world.trees, mines: [] });
 await progress('กำลังโหลดโมเดลอาคาร…', 96);
 const T = 'blue', BNAMES = ['barracks', 'castle', 'home_A', 'home_B', 'archeryrange', 'lumbermill', 'blacksmith', 'tower_base', 'tower_A', 'tower_B', 'tower_catapult', 'well', 'market', 'church', 'tavern', 'windmill'];
 const MODELS = ['blue', 'red'].flatMap(c => BNAMES.map(n => `${c}/building_${n}_${c}`)).concat(['blue/building_mine_blue'])
@@ -94,17 +94,18 @@ let online = null;   // { role:'host'|'guest', api, partnerRace, setup }
 /* menu choices are remembered; the map size is baked into the world, so changing it saves the choices and reloads */
 const MENU_KEY = 'asniwars-menu', press = (g, v) => { const b = $(`#menu [data-group=${g}] [data-v="${v}"]`); if (b) b.parentElement.querySelectorAll('.mtog').forEach(x => x.setAttribute('aria-pressed', x === b)); };
 try { const saved = JSON.parse(localStorage.getItem(MENU_KEY) || 'null'); if (saved) for (const g of ['race', 'brace', 'season']) if (saved[g]) press(g, saved[g]); } catch (e) { }
-press('map', MAP_KEY);
+press('map', MAP_KEY); press('mapt', MAP_TYPE);
 const saveMenu = () => { try { localStorage.setItem(MENU_KEY, JSON.stringify({ race: pickV('race'), brace: pickV('brace'), season: pickV('season') })); } catch (e) { } };
-function switchMap(k, rejoin) {
-  saveMenu(); try { localStorage.setItem('asniwars-map', k); if (rejoin) sessionStorage.setItem('asniwars-rejoin', rejoin); } catch (e) { }
-  $('#menu').hidden = true; $('#load').classList.remove('done'); progress('กำลังเปลี่ยนขนาดแมพ…', 5); location.reload();
+function switchMap(k, rejoin, mt) {
+  saveMenu(); try { if (k) localStorage.setItem('asniwars-map', k); if (mt) localStorage.setItem('asniwars-mapt', mt); if (rejoin) sessionStorage.setItem('asniwars-rejoin', rejoin); } catch (e) { }
+  $('#menu').hidden = true; $('#load').classList.remove('done'); progress('กำลังเปลี่ยนแมพ…', 5); location.reload();
 }
 const choice = await new Promise(res => {
   const m = $('#menu'); m.hidden = false;
   const lobby = $('#lobby'), msgEl = $('#lbMsg');
   m.addEventListener('click', async e => {
     const t = e.target.closest('.mtog');
+    if (t && t.closest('[data-group=mapt]')) { if (t.dataset.v === MAP_TYPE) return; if (online) { msgEl.textContent = 'เปลี่ยนแผนที่ได้ก่อนสร้างห้องเท่านั้น'; return; } switchMap(null, null, t.dataset.v); return; }
     if (t && t.closest('[data-group=map]')) { if (t.dataset.v === MAP_KEY) return; if (online) { msgEl.textContent = 'เปลี่ยนขนาดแมพได้ก่อนสร้างห้องเท่านั้น'; return; } switchMap(t.dataset.v); return; }
     if (t) { t.parentElement.querySelectorAll('.mtog').forEach(x => x.setAttribute('aria-pressed', x === t)); saveMenu(); if (online && online.role === 'guest') online.api.send({ t: 'race', r: pickV('race') }); return; }
     const b = e.target.closest('[data-diff]'); if (b && !online) { m.hidden = true; res(b.dataset.diff); return; }
@@ -116,7 +117,7 @@ const choice = await new Promise(res => {
         const code = NET.newCode();
         try { const api = await NET.host(code, {
             onJoin: () => { msgEl.textContent = 'เพื่อนเข้าห้องแล้ว · รอเพื่อนเลือกเผ่า…'; },
-            onData: (pid, d) => { if (d.t === 'hi') online.api.send(pid, { t: 'map', s: MAP_KEY }); if (d.t === 'hi' || d.t === 'race') { online.partnerRace = d.r; online.pid = pid; msgEl.textContent = `เพื่อนเลือกเผ่า${RNAME[d.r]} · กดเริ่มได้เลย`; $('#lbStart').hidden = false; } else if (online.onData) online.onData(pid, d); },
+            onData: (pid, d) => { if (d.t === 'hi') online.api.send(pid, { t: 'map', s: MAP_KEY, mt: MAP_TYPE }); if (d.t === 'hi' || d.t === 'race') { online.partnerRace = d.r; online.pid = pid; msgEl.textContent = `เพื่อนเลือกเผ่า${RNAME[d.r]} · กดเริ่มได้เลย`; $('#lbStart').hidden = false; } else if (online.onData) online.onData(pid, d); },
             onLeave: () => { if (online.onLeave) online.onLeave(); else { online.partnerRace = null; $('#lbStart').hidden = true; msgEl.textContent = 'เพื่อนออกจากห้อง · รอคนใหม่…'; } } });
           online = { role: 'host', api, code }; $('#lbCode').textContent = code; msgEl.textContent = 'ส่งรหัสนี้ให้เพื่อน แล้วรอเพื่อนเข้าห้อง';
         } catch (err) { if (tries === 2) msgEl.textContent = 'สร้างห้องไม่ได้ (เช็กอินเทอร์เน็ต)'; }
@@ -127,7 +128,7 @@ const choice = await new Promise(res => {
       const code = $('#lbInput').value.trim().toUpperCase(); if (code.length !== 5) { msgEl.textContent = 'รหัสต้องมี 5 ตัว'; return; }
       msgEl.textContent = 'กำลังเข้าห้อง…';
       const NET = await import('./net.js?v=22');
-      try { const api = await NET.join(code, { onData: d => { if (d.t === 'map' && d.s !== MAP_KEY) { msgEl.textContent = 'เจ้าของห้องใช้แมพขนาดอื่น · กำลังเปลี่ยนแมพแล้วเข้าห้องใหม่…'; online.api.close && online.api.close(); switchMap(d.s, code); return; } if (d.t === 'go') { m.hidden = true; online.setup = d.setup; res('guest'); } else if (online.onData) online.onData(d); }, onClose: () => { if (online.onClose) online.onClose(); else msgEl.textContent = 'ห้องปิดแล้ว'; } });
+      try { const api = await NET.join(code, { onData: d => { if (d.t === 'map' && (d.s !== MAP_KEY || (d.mt || 'classic') !== MAP_TYPE)) { msgEl.textContent = 'เจ้าของห้องใช้แมพอื่น · กำลังเปลี่ยนแมพแล้วเข้าห้องใหม่…'; online.api.close && online.api.close(); switchMap(d.s, code, d.mt || 'classic'); return; } if (d.t === 'go') { m.hidden = true; online.setup = d.setup; res('guest'); } else if (online.onData) online.onData(d); }, onClose: () => { if (online.onClose) online.onClose(); else msgEl.textContent = 'ห้องปิดแล้ว'; } });
         online = { role: 'guest', api }; api.send({ t: 'hi', r: pickV('race') }); $('#lbJoinRow').hidden = true; msgEl.textContent = 'เข้าห้องแล้ว · เลือกเผ่าด้านบนได้ · รอเจ้าของห้องกดเริ่ม…';
       } catch (err) { msgEl.textContent = 'เข้าห้องไม่ได้ (รหัสผิด หรือห้องปิดแล้ว)'; }
     }
@@ -802,7 +803,7 @@ window.__sparkle = sparkle;
 const glow = createGlow(THREE, { scene, world, game, fow, camera, renderer, heightAt, waterMask, forestDensity, HALF, mobile });
 game.onFx = (t, x, z, o) => glow.onFx(t, x, z, o); window.__glow = glow;
 window.__atmos = { atmos, clock }; window.__world = world;   // test hooks
-const seasonMode = SEASON_KEYS.includes(choiceSeason) ? choiceSeason : 'auto', seasonStart = Math.floor(Math.random() * SEASON_KEYS.length);
+const seasonMode = MAP_TYPE === 'snow' ? 'winter' : MAP_TYPE === 'volcano' ? 'desert' : SEASON_KEYS.includes(choiceSeason) ? choiceSeason : 'auto', seasonStart = Math.floor(Math.random() * SEASON_KEYS.length);
 atmos.setSeason(seasonMode === 'auto' ? SEASON_KEYS[seasonStart] : seasonMode, true);
 const C1 = new THREE.Color(), SUN = new THREE.Vector3();
 const COL = { daySky: new THREE.Color('#9fc8e8'), nightSky: new THREE.Color('#0c1528'), sunDay: new THREE.Color('#fff1d6'), sunWarm: new THREE.Color('#ffb070'), moon: new THREE.Color('#8fa8ff'), hemiDay: new THREE.Color('#bfe3ff'), hemiNight: new THREE.Color('#2a3c6e'), gDay: new THREE.Color('#5b6b3a'), gNight: new THREE.Color('#141824') };
@@ -817,7 +818,7 @@ function updateLight(dt) {
   const t = clamp((h - 6) / 12, 0, 1), el = Math.sin(Math.PI * t);
   if (day > .02) SUN.set(-Math.cos(Math.PI * t) * .9, Math.max(.22, el), .5).normalize(); else SUN.set(.4, .85, .35).normalize();
   const LT = atmos.update(dt, TT, h, { sun, hemi, fog: scene.fog, camera, camTarget: cam, camDist: cam.dist });
-  const WK = weather.update(dt, cam, atmos.season, LT); weather.apply(WK, { sun, hemi, fog: scene.fog }); world.waterMat.uniforms.uRain.value = WK;
+  const WK = weather.update(dt, cam, atmos.season === 'desert' ? 'winter' : atmos.season, LT); weather.apply(WK, { sun, hemi, fog: scene.fog }); world.waterMat.uniforms.uRain.value = WK;
   sparkle.update(dt, TT, LT);
   glow.update(dt, LT, clock.h, cam);
   const hh = Math.floor(h), mmn = Math.floor((h - hh) * 60);
