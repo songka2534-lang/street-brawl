@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeOrcBuilding } from './orcbuild.js?v=22';
 import { makeDemonBuilding } from './demonbuild.js?v=22';
 import { makeElfBuilding } from './elfbuild.js?v=22';
-import { makeCreature } from './creatures.js?v=23';
+import { makeCreature } from './creatures.js?v=24';
 import { makeCatapult, animateCatapult, makeGolem, animateGolem } from './siege.js?v=22';
 import { model } from './assets.js?v=22';
 import { makePerson } from './people.js?v=22';
@@ -16,7 +16,21 @@ import { kayReady, makeKayHero, kayWeapon } from './kayhero.js?v=24';
 import { KU, kuReady, makeKayUnit } from './kayunit.js?v=24';
 import { makeHawk, animateHawk } from './hawk.js?v=22';
 import { decorate, tickSmoke, BUILDING_FIT } from './decor.js?v=22';
-import { MINES, BASES, RACES, CAMPS, TOWERS, BOSS, heightAt } from './layout.js?v=26';
+import { MINES, BASES, RACES, CAMPS, TOWERS, BOSS, MAP_TYPE, heightAt } from './layout.js?v=27';
+/* Dec 2026: every map has its own boss — the storm dragon of the forest, a sea leviathan on the islands, a stone titan in the canyon,
+   a fire dragon on the volcano and a frost dragon in the snow. bossfx.js draws their auras; here they get their look and special attack. */
+export const BOSS_THEMES = {
+  classic: { k: 'storm', name: 'มังกรอัสนี', tint: '#8a4cff', atk: 'line', desc: 'มังกรพายุ พ่นสายฟ้าเป็นแนวยาว' },
+  islands: { k: 'sea', name: 'ราชันทะเลลึก', creature: 'apato', csize: 30, hover: 0, tint: '#2fb8c8', atk: 'nova', radius: 17, dmg: 65, cd: 8, desc: 'อสรพิษยักษ์จากทะเลลึก ซัดคลื่นยักษ์รอบตัว' },
+  canyon: { k: 'titan', name: 'ไททันศิลา', creature: null, atk: 'nova', radius: 15, dmg: 85, cd: 9, hp: 5600, desc: 'ยักษ์หินโบราณ กระแทกพื้นจนแผ่นดินแยก' },
+  volcano: { k: 'fire', name: 'มังกรเพลิงลาวา', tint: '#ff4a1a', atk: 'line', meteors: 4, desc: 'มังกรไฟจากปากปล่อง พ่นเพลิงและเรียกฝนอุกกาบาต' },
+  snow: { k: 'frost', name: 'มังกรน้ำแข็งนิรันดร์', tint: '#8fe0ff', atk: 'line', slow: 3, desc: 'มังกรแห่งพายุหิมะ ลมหายใจเยือกแข็งทำให้ช้าลง' }
+};
+export const BOSS_THEME = BOSS_THEMES[MAP_TYPE] || BOSS_THEMES.classic;
+{ const B = BOSS_THEME, G = UNITS.golem; G.name = B.name + ' (บอส)'; G.desc = B.desc; G.bossK = B.k;
+  if (B.tint) G.tint = B.tint; if (B.creature !== undefined) { if (B.creature) { G.creature = B.creature; G.csize = B.csize; G.hover = B.hover; } else { delete G.creature; delete G.hover; G.attack = { ...G.attack, range: 4, missile: undefined }; } }
+  if (B.hp) G.hp = B.hp; if (B.atk === 'nova') G.breath = { nova: true, radius: B.radius, dmg: B.dmg, cd: B.cd, len: B.radius }; else G.breath = { ...G.breath, meteors: B.meteors || 0, slow: B.slow || 0 };
+  if (B.k === 'sea') G.attack = { ...G.attack, range: 10, missile: 'orbF' }; }
 
 const MINE_SIZE = 14, MINE_TIME = 1.6, CHOP_TIME = 3.2, STAGES = ['neutral/building_scaffolding', 'neutral/building_stage_A', 'neutral/building_stage_B', 'neutral/building_stage_C'];
 const TEAMHEX = { blue: '#4f8fe6', red: '#e0533f' };
@@ -107,7 +121,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     else if (def.creature) { const c = makeCreature(THREE, def.creature, { size: def.csize || 3, by: def.cby || (def.flying ? 'len' : 'h'), lift: def.hover || 0, ghostly: !!def.ghost, tint: def.tint || def.ghost || null, inject: fow.inject }); if (def.hover) c.play('fly'); u.mesh = c.root; u.cre = c; if (def.flying) u.bank = 0; }
     else if (def.flying) { u.mesh = makeHawk(THREE, m => fow.patch(m)); u.mesh.scale.setScalar(kind === 'gryphon' ? 2.3 : .95); u.bank = 0; }
     else if (def.siege) { u.mesh = makeCatapult(THREE, m => fow.patch(m), pl.hex); u.mesh.scale.setScalar(1.15); }
-    else if (kind === 'golem' && !def.creature) { u.mesh = makeGolem(THREE, m => fow.patch(m)); u.mesh.scale.setScalar(1.25); }
+    else if (kind === 'golem' && !def.creature) { u.mesh = makeGolem(THREE, m => fow.patch(m)); u.mesh.scale.setScalar(def.bossK === 'titan' ? 2.3 : 1.25); if (def.bossK === 'titan') u.mesh.traverse(o => { if (o.material && o.material.emissive && o.material.emissive.getHex() !== 0) { o.material.color.set('#ffb36a'); o.material.emissive.set('#ff5a10'); o.material.emissiveIntensity = 2.4; } }); }
     else {
       const p = makePerson(THREE, def.role, { team: pl.hex, inject: fow.inject, shadows, height: def.height || 5.6 });
       u.mesh = p.root; u.rig = p; u.tool = p.tool; u.nug = p.gold; u.log = p.log;
@@ -598,7 +612,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       if (lo && lo.st && !lo.neutral && !(e.type === 'building' && e.def.wall)) e.type === 'building' ? lo.st.lostB++ : lo.st.lost++;
       if (so && so.st && !so.neutral && src.owner !== e.owner && !(e.type === 'building' && e.def.wall)) e.type === 'building' ? so.st.razed++ : so.st.kills++; }
     if (e.type === 'building') { removeBuilding(e, true); return; }
-    if (e.def.boss) fxe('boss', e.x, e.z, {});
+    if (e.def.boss) fxe('boss', e.x, e.z, { k: e.def.bossK });
     if (!(e.def.passive === 'undying' && T - (e.undT == null ? -999 : e.undT) > 90) && !e.def.flying) { gore.death(e.x, e.z, (e.def.radius || 1) * 1.7 + (e.def.hero ? .6 : 0), goreKind(e)); EV.push(['G', Math.round(e.x * 10) / 10, Math.round(e.z * 10) / 10, (e.def.radius || 1) * 1.7, goreKind(e)]); }
     if (e.def.passive === 'undying' && T - (e.undT == null ? -999 : e.undT) > 90) { e.undT = T; e.hp = Math.round(e.maxHp * .25); e.invulT = 1.8; e.riseT = 1.6; e.swingT = null; e.target = null; e.state = 'idle'; e.path = []; if (e.rig) e.rig.play('Skeletons_Death_Resurrect', 1.1, true); vx('rise', e.id); snd('mx:whoomp', e.x, e.z); return; }
     if (pas(e, 'reincarnate') && (e.cds.reincarnate || 0) <= 0) { e.hp = 1; e.cds.reincarnate = ABILITIES.reincarnate.cd; e.rebirthT = 5; e.invulT = 5.2; e.stunT = 5; e.target = null; e.state = 'idle'; e.path = []; if (e.rig) e.rig.play('Death01', 1, true); return; }
@@ -623,7 +637,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     if (e.def.boss) {
       for (const p of players) if (!p.neutral && !enemy(p.id, src.owner)) { p.blessed = true; p.gold += 500; }
       const h = hs.find(h => h.items.includes(null)); if (h) { h.items[h.items.indexOf(null)] = 'crown'; heroStats(h); }
-      toast(PL(src.owner).team === PL(0).team ? 'ปราบอสูรอัสนีได้! ทั้งทีมได้พรอัสนี (ตีแรง +10%) และทองคนละ 500' : 'ศัตรูปราบอสูรอัสนีได้แล้ว!');
+      toast(PL(src.owner).team === PL(0).team ? 'ปราบ' + BOSS_THEME.name + 'ได้! ทั้งทีมได้พรอัสนี (ตีแรง +10%) และทองคนละ 500' : 'ศัตรูปราบอสูรอัสนีได้แล้ว!');
     }
   }
   function gainXp(h, xp) {
@@ -1072,9 +1086,15 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   }
   function bossBreath(u, t) {
     const B = u.def.breath, d = Math.hypot(t.x - u.x, t.z - u.z); if (d > B.len) return false;
+    if (B.nova) {   /* leviathan's tidal wave / titan's ground slam: everything round the boss is hit */
+      fxe('bossAtk', u.x, u.z, { k: u.def.bossK, r: B.radius }); snd('boom', u.x, u.z);
+      KZ.push({ t: .35, f: () => { if (u.dead) return; for (const e of [...units, ...buildings]) { if (e.dead || !enemy(u.owner, e.owner) || (e.def && e.def.flying)) continue; if (Math.hypot(e.x - u.x, e.z - u.z) < B.radius + (e.type === 'building' ? e.size / 2 : 0)) damage(e, B.dmg, u); } } });
+      return true; }
     const ux = (t.x - u.x) / (d || 1), uz = (t.z - u.z) / (d || 1);
     for (const e of [...units, ...buildings]) { if (e.dead || !enemy(u.owner, e.owner) || (e.def && e.def.flying)) continue; const rx = e.x - u.x, rz = e.z - u.z, along = rx * ux + rz * uz; if (along < 0 || along > B.len) continue; if (Math.abs(rx * uz - rz * ux) > B.width + (e.type === 'building' ? e.size / 2 : 0)) continue; damage(e, B.dmg, u); }
-    for (let i = 1; i <= 8; i++) { const k = i / 8 * B.len; burst(u.x + ux * k, u.z + uz * k, i % 2 ? '#ff7a2a' : '#ffd25a', 2 + i * .45); }
+    if (B.slow) for (const e of units) { if (e.dead || !enemy(u.owner, e.owner)) continue; const rx = e.x - u.x, rz = e.z - u.z, along = rx * ux + rz * uz; if (along > 0 && along < B.len && Math.abs(rx * uz - rz * ux) < B.width + 1) e.slowT = Math.max(e.slowT || 0, B.slow); }
+    if (B.meteors) for (let m = 0; m < B.meteors; m++) { const mx = t.x + (Math.random() - .5) * 16, mz = t.z + (Math.random() - .5) * 16; fxe('bossMet', mx, mz, { d: .5 + m * .35 }); KZ.push({ t: 1.1 + m * .35, f: () => { if (u.dead) return; for (const e of [...units, ...buildings]) if (!e.dead && enemy(u.owner, e.owner) && !(e.def && e.def.flying) && Math.hypot(e.x - mx, e.z - mz) < 5 + (e.type === 'building' ? e.size / 2 : 0)) damage(e, 45, u); } }); }
+    fxe('bossAtk', u.x, u.z, { k: u.def.bossK, tx: Math.round(u.x + ux * B.len), tz: Math.round(u.z + uz * B.len) });
     snd('boom', u.x, u.z); fxe('cast', u.x + ux * B.len * .5, u.z + uz * B.len * .5, { col: 0, tx: u.x + ux * B.len, tz: u.z + uz * B.len });
     return true;
   }
@@ -1335,7 +1355,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       // visuals
       if (u.nug) { u.nug.visible = !!u.carry && u.carry.type === 'gold' && !u.hidden; u.log.visible = !!u.carry && u.carry.type === 'wood'; }
       if (u.def.siege) animateCatapult(u.mesh, dt, !u.waiting && u.path && u.path.length > 0, u.def.speed);
-      else if (u.cre) { const mv = !u.waiting && u.path && u.path.length && ['move', 'amove', 'patrol', 'attack', 'cast'].includes(u.state); if (u.swingT == null) u.cre.play(u.def.flying ? 'fly' : mv ? 'run' : 'idle', mv ? 1.2 : 1); if (u.mesh.visible) u.cre.mixer.update(dt); if (u.def.boss) bossCircle(u, dt); }
+      else if (u.cre) { const mv = !u.waiting && u.path && u.path.length && ['move', 'amove', 'patrol', 'attack', 'cast'].includes(u.state); if (u.swingT == null) u.cre.play(u.def.flying ? 'fly' : mv ? 'run' : 'idle', mv ? 1.2 : 1); if (u.mesh.visible) u.cre.mixer.update(dt); if (u.def.boss && u.def.hover) bossCircle(u, dt); }
       else if (u.kind === 'golem' && !u.cre) animateGolem(u.mesh, dt, !u.waiting && u.path && u.path.length > 0 && u.state !== 'attack' || (u.state === 'attack' && u.swingT == null && u.path && u.path.length), u.swingT != null);
       else if (u.def.flying) {
         const turn = u.prevRot != null ? Math.atan2(Math.sin(u.rot - u.prevRot), Math.cos(u.rot - u.prevRot)) / Math.max(dt, 1e-3) : 0; u.prevRot = u.rot;

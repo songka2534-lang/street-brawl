@@ -1,9 +1,9 @@
 /* Asni Wars — step 2 round 1: economy. RTS camera, minimap, fog of war, day/night, selection, orders, building. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, cliffMask, forestDensity, clamp, lerp, smooth, SIZE, HALF, WORLD, WHALF, MAP_KEY, MAP_TYPE } from './layout.js?v=26';
+import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, cliffMask, forestDensity, clamp, lerp, smooth, SIZE, HALF, WORLD, WHALF, MAP_KEY, MAP_TYPE } from './layout.js?v=27';
 import { createFow } from './fow.js?v=22';
-import { buildWorld } from './world.js?v=30';
+import { buildWorld } from './world.js?v=31';
 import { createGrid } from './grid.js?v=28';
 import { loadAssets, ghost as makeGhost } from './assets.js?v=22';
 import { loadPeople } from './people.js?v=22';
@@ -11,7 +11,7 @@ import { loadKay, makeKayHero, kayReady } from './kayhero.js?v=24';
 import { KU, makeKayUnit, kuReady } from './kayunit.js?v=24';
 import { wallMesh } from './walls.js?v=1';
 import { createSfx } from '../moba/sfx.js?v=1210d';
-import { createGame } from './game.js?v=40';
+import { createGame } from './game.js?v=44';
 import { createAudio } from './audio.js?v=25';
 const audio = createAudio();
 addEventListener('pointerdown', () => audio.unlock(), { capture: true }); addEventListener('keydown', () => audio.unlock(), { capture: true });
@@ -19,13 +19,14 @@ import { BUILDINGS, ABILITIES, UNITS } from './data.js?v=31';
 import { makeOrcBuilding } from './orcbuild.js?v=22';
 import { makeDemonBuilding } from './demonbuild.js?v=22';
 import { makeElfBuilding } from './elfbuild.js?v=22';
-import { loadCreatures } from './creatures.js?v=23';
+import { loadCreatures } from './creatures.js?v=24';
 import { commands, renderCommands, renderInfo, setIconSource } from './hud.js?v=35';
 import { createIcons } from './icons.js?v=32';
 import { createWeather } from './weather.js?v=2';
+import { createBossFx } from './bossfx.js?v=2';
 import { createAtmos, PHASE_NAME, SEASONS, SEASON_KEYS } from './atmos.js?v=27';
 import { createSparkle } from './sparkle.js?v=2';
-import { createGlow } from './glowfx.js?v=4';
+import { createGlow } from './glowfx.js?v=5';
 import { createBot } from './bot.js?v=31';
 import { makePortrait } from './portrait.js?v=23';
 
@@ -83,7 +84,7 @@ const MODELS = ['blue', 'red'].flatMap(c => BNAMES.map(n => `${c}/building_${n}_
   .concat(['barrel', 'flag_blue', 'flag_red', 'wheelbarrow', 'resource_lumber', 'resource_stone', 'crate_A_big', 'crate_A_small', 'crate_B_big', 'crate_long_A', 'crate_open', 'sack', 'pallet', 'bucket_water', 'bucket_arrows', 'ladder', 'weaponrack', 'target'].map(n => 'props/' + n));
 await loadAssets(THREE, fow, MODELS, p => progress('กำลังโหลดโมเดลอาคาร…', 96 + p * 2));
 await progress('กำลังโหลดตัวละคร…', 98);
-await Promise.all([loadPeople(THREE), loadCreatures(THREE, ['dragon', 'raptor', 'skeleton', 'bat'])]);
+await Promise.all([loadPeople(THREE), loadCreatures(THREE, ['dragon', 'raptor', 'skeleton', 'bat', ...(MAP_TYPE === 'islands' ? ['apato'] : [])])]);
 loadKay(THREE); /* the three MOBA heroes load in the background */
 /* start menu: choose the bot's difficulty (or practise alone) */
 await progress('พร้อมแล้ว', 100);
@@ -652,7 +653,7 @@ mm.addEventListener('pointerup', () => { mmDrag = false; });
 /* ---------- labels over landmarks ---------- */
 const LB = world.landmarks.filter(l => l.type !== 'mine').map(l => {
   const el = document.createElement('div'); el.className = 'lb ' + l.type;
-  el.textContent = l.type === 'camp' ? 'แคมป์ ระดับ ' + l.sub.match(/\d/)[0] : l.type === 'boss' ? 'บอส: อสูรอัสนี' : l.name;
+  el.textContent = l.type === 'camp' ? 'แคมป์ ระดับ ' + l.sub.match(/\d/)[0] : l.type === 'boss' ? l.name : l.name;
   if (l.type === 'base') el.style.borderColor = RACES[l.race].color;
   $('#labels').appendChild(el);
   const lift = { camp: 7, tower: 22, boss: 16, base: 20 }[l.type];
@@ -801,7 +802,8 @@ atmos.onGroundRepaint = () => paintMinimapBg();
 const sparkle = createSparkle(THREE, { scene, fow, game, camera, renderer, heightAt, waterMask, forestDensity, HALF, mobile });
 window.__sparkle = sparkle;
 const glow = createGlow(THREE, { scene, world, game, fow, camera, renderer, heightAt, waterMask, forestDensity, HALF, mobile });
-game.onFx = (t, x, z, o) => glow.onFx(t, x, z, o); window.__glow = glow;
+const bossFx = createBossFx(THREE, { scene, heightAt, glow, mobile, theme: { classic: 'storm', islands: 'sea', canyon: 'titan', volcano: 'fire', snow: 'frost' }[MAP_TYPE] });
+game.onFx = (t, x, z, o) => { glow.onFx(t, x, z, o); bossFx.onFx(t, x, z, o); }; window.__glow = glow; window.__bossFx = bossFx;
 window.__atmos = { atmos, clock }; window.__world = world;   // test hooks
 const seasonMode = MAP_TYPE === 'snow' ? 'winter' : MAP_TYPE === 'volcano' ? 'desert' : SEASON_KEYS.includes(choiceSeason) ? choiceSeason : 'auto', seasonStart = Math.floor(Math.random() * SEASON_KEYS.length);
 atmos.setSeason(seasonMode === 'auto' ? SEASON_KEYS[seasonStart] : seasonMode, true);
@@ -820,7 +822,7 @@ function updateLight(dt) {
   const LT = atmos.update(dt, TT, h, { sun, hemi, fog: scene.fog, camera, camTarget: cam, camDist: cam.dist });
   const WK = weather.update(dt, cam, atmos.season === 'desert' ? 'winter' : atmos.season, LT); weather.apply(WK, { sun, hemi, fog: scene.fog }); world.waterMat.uniforms.uRain.value = WK;
   sparkle.update(dt, TT, LT);
-  glow.update(dt, LT, clock.h, cam);
+  glow.update(dt, LT, clock.h, cam); bossFx.update(dt, game.units);
   const hh = Math.floor(h), mmn = Math.floor((h - hh) * 60);
   const txt = `ฤดู${SEASONS[atmos.season].name} · ${PHASE_NAME(h)}${weather.raining ? ' · ฝนตก' : ''} ${String(hh).padStart(2, '0')}:${String(mmn).padStart(2, '0')}`;
   if (txt !== updateLight.last) { $('#clockTxt').textContent = txt; updateLight.last = txt; }

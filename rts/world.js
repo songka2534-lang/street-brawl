@@ -4,7 +4,7 @@ import {
   WORLD, WHALF, SIZE, HALF, RACES, BASES, BASE_R, MINES, CAMPS, BRIDGES, TOWERS, ISLAND_R, BOSS, PLAYER_RACE,
   heightAt, waterMask, cliffMask, MAP_TYPE, pathOpen, rimMask, forestDensity, treeBlocked, riverX, riverZ,
   smooth, lerp, fbm, noise, rng
-} from './layout.js?v=26';
+} from './layout.js?v=27';
 
 const tick = () => new Promise(r => setTimeout(r, 0));
 
@@ -343,7 +343,7 @@ export async function buildWorld(THREE, { scene, mobile, fow, mergeGeometries, p
   }
 
   /* ---------- boss island ---------- */
-  progress('กำลังปลุกอสูรอัสนี…', 88);
+  progress('กำลังปลุก' + BOSS.name + '…', 88);
   const pillarMat = std('#a49c8c'), runeMat = new THREE.MeshBasicMaterial({ color: '#b48cff', transparent: true, opacity: .55 });
   for (let k = 0; k < 8; k++) {
     const a = k / 8 * 6.28 + .2, h = k % 3 === 1 ? 4 + rand() * 3 : 10 + rand() * 3;

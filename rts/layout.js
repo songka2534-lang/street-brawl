@@ -69,7 +69,7 @@ export const PASSES = CAN ? [S(-330), 0, S(330)] : [];
 export const TOWERS = (CAN ? [{ x: -60, z: -330 }, { x: 60, z: 330 }, { x: -279, z: 0 }, { x: 279, z: 0 }, { x: 60, z: -330 }, { x: -60, z: 330 }, { x: -210, z: 48 }, { x: 210, z: -48 }]
   : [{ x: 0, z: -279 }, { x: 0, z: 279 }, { x: -279, z: 0 }, { x: 279, z: 0 }, { x: -48, z: -210 }, { x: 48, z: 210 }, { x: -210, z: 48 }, { x: 210, z: -48 }]).map(t => ({ x: S(t.x), z: S(t.z) }));
 export const ISLAND_R = 60;
-export const BOSS = { x: 0, z: 0, name: 'มังกรอัสนี' };
+export const BOSS = { x: 0, z: 0, name: { classic: 'มังกรอัสนี', islands: 'ราชันทะเลลึก', canyon: 'ไททันศิลา', volcano: 'มังกรเพลิงลาวา', snow: 'มังกรน้ำแข็งนิรันดร์' }[mapType] || 'มังกรอัสนี' };
 
 /* no roads: the map is dense forest. Armies move along open grass corridors (polylines, world units),
    drawn for the top-left quadrant and mirrored to the other three. */

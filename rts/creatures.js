@@ -7,7 +7,8 @@ const SRC = {}, ALIAS = {
   dragon:   { idle: 'Dragon_Flying', run: 'Dragon_Flying', fly: 'Dragon_Flying', attack: 'Dragon_Attack', death: 'Dragon_Death' },
   raptor:   { idle: 'Velociraptor_Idle', run: 'Velociraptor_Run', attack: 'Velociraptor_Attack', death: 'Velociraptor_Death' },
   skeleton: { idle: 'Skeleton_Idle', run: 'Skeleton_Running', attack: 'Skeleton_Attack', death: 'Skeleton_Death' },
-  bat:      { idle: 'Bat_Flying', run: 'Bat_Flying', fly: 'Bat_Flying', attack: 'Bat_Attack', death: 'Bat_Death' }
+  bat:      { idle: 'Bat_Flying', run: 'Bat_Flying', fly: 'Bat_Flying', attack: 'Bat_Attack', death: 'Bat_Death' },
+  apato:    { idle: 'Apatosaurus_Idle', run: 'Apatosaurus_Walk', fly: 'Apatosaurus_Idle', attack: 'Apatosaurus_Attack', death: 'Stegosaurus_Death' }
 };
 export async function loadCreatures(THREE, names) {
   const ld = new GLTFLoader();
