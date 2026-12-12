@@ -5,7 +5,9 @@ import { BUILDINGS, UNITS, HALLS, POP_MAX } from './data.js?v=31';
 const LEVEL = {
   easy:   { creepParty: 3, boss: false, workers: 12, goldWorkers: 6, firstWave: 300, waveEvery: 170, waveSize: 5, grow: 1, barracks: 1, towers: 0, think: 2.2, armyCap: 14, tier: 1 },
   normal: { creepParty: 4, boss: true, workers: 16, goldWorkers: 8, firstWave: 230, waveEvery: 140, waveSize: 7, grow: 2, barracks: 1, towers: 1, think: 1.4, armyCap: 24, tier: 2 },
-  hard:   { creepParty: 6, boss: true, workers: 20, goldWorkers: 10, firstWave: 190, waveEvery: 120, waveSize: 9, grow: 3, barracks: 2, towers: 2, think: .9, armyCap: 34, tier: 3 }
+  hard:   { creepParty: 6, boss: true, workers: 20, goldWorkers: 10, firstWave: 190, waveEvery: 120, waveSize: 9, grow: 3, barracks: 2, towers: 2, think: .9, armyCap: 34, tier: 3 },
+  /* Dec 2026 — hell: faster, bigger, and every wave splits to hit you from two or three sides at once */
+  hell:   { creepParty: 6, boss: true, workers: 22, goldWorkers: 11, firstWave: 160, waveEvery: 100, waveSize: 10, grow: 3, barracks: 3, towers: 2, think: .7, armyCap: 44, tier: 3, split: 3 }
 };
 
 export function createBot(game, grid, owner, difficulty = 'normal') {
@@ -207,7 +209,14 @@ export function createBot(game, grid, owner, difficulty = 'normal') {
     const ready = army.filter(u => !u.creeping && (u.state === 'idle' || u.state === 'move'));
     if (game.time > nextWave && ready.length >= L.waveSize + wave * L.grow) {
       wave++; nextWave = game.time + L.waveEvery;
-      const tgt = target(ready[0]); if (tgt) game.attackMove(ready, tgt.x, tgt.z);
+      const tgt = target(ready[0]);
+      if (tgt && L.split && ready.length >= 6) {   /* pincer: the wave splits and swings round to come at the base from different sides */
+        const n = Math.min(L.split, Math.floor(ready.length / 3)), dx = tgt.x - h.x, dz = tgt.z - h.z, dl = Math.hypot(dx, dz) || 1, px = -dz / dl, pz = dx / dl;
+        ready.sort((a, b) => (a.x - h.x) * px + (a.z - h.z) * pz - ((b.x - h.x) * px + (b.z - h.z) * pz));
+        for (let g = 0; g < n; g++) { const grp = ready.slice(Math.floor(g * ready.length / n), Math.floor((g + 1) * ready.length / n)), side = n === 1 ? 0 : (g / (n - 1)) * 2 - 1;
+          const wx = tgt.x - dx / dl * 45 + px * side * 75, wz = tgt.z - dz / dl * 45 + pz * side * 75;
+          if (side === 0) game.attackMove(grp, tgt.x, tgt.z); else game.attackMove(grp, wx, wz); }
+      } else if (tgt) game.attackMove(ready, tgt.x, tgt.z);
     }
     // stragglers that finished an attack-move with nothing around: push on to the next enemy building
     for (const u of army) if (!u.creeping && u.state === 'idle' && Math.hypot(u.x - h.x, u.z - h.z) > 90) { const t = target(u); if (t) game.attackMove([u], t.x, t.z); }

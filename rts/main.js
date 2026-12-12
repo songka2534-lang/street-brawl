@@ -26,7 +26,7 @@ import { createWeather } from './weather.js?v=2';
 import { createAtmos, PHASE_NAME, SEASONS, SEASON_KEYS } from './atmos.js?v=26';
 import { createSparkle } from './sparkle.js?v=2';
 import { createGlow } from './glowfx.js?v=4';
-import { createBot } from './bot.js?v=30';
+import { createBot } from './bot.js?v=31';
 import { makePortrait } from './portrait.js?v=23';
 
 const $ = s => document.querySelector(s);
@@ -135,7 +135,7 @@ const choice = await new Promise(res => {
   let rj = null; try { rj = sessionStorage.getItem('asniwars-rejoin'); sessionStorage.removeItem('asniwars-rejoin'); } catch (e) { }
   if (rj) { $('#onJoin').click(); $('#lbInput').value = rj; setTimeout(() => $('#lbGo').click(), 50); }
 });
-const MUL = { easy: .85, normal: 1, hard: 1.2 };
+const MUL = { easy: .85, normal: 1, hard: 1.2, hell: 1.4 };
 const choiceSeason = pickV('season');
 const myRace = pickV('race'), botRace = pickV('brace') === 'random' ? ['human', 'orc', 'demon', 'elf'][Math.floor(Math.random() * 4)] : pickV('brace');
 const setup = { players: [{ corner: 'human', color: 'blue', team: 1, race: myRace }] };
@@ -563,6 +563,25 @@ function armyClick(e) {
   if (e.detail >= 2) centerOn([h]); else setSel([h]);
 }
 $('#army').addEventListener('click', armyClick);
+/* ---------- hell mode raids (Dec 2026): every few minutes a flock of giant bats and fire whelps flies in from the map edge at your base ---------- */
+window.__raids = dt => updateRaids(dt);
+const HELL = !game.puppet && game.players.some(p => p.ai && p.difficulty === 'hell');
+let raidT = 400, raidN = 0, raidWarned = false;
+function updateRaids(dt) {
+  if (!HELL || game.ended) return;
+  raidT -= dt;
+  const h = game.hall; if (!h) return;
+  const ang = Math.atan2(h.z, h.x) + (raidN % 2 ? .7 : -.7), R = HALF - 16, sx = Math.cos(ang) * R, sz = Math.sin(ang) * R;
+  if (raidT < 20 && !raidWarned) { raidWarned = true; toast('🐉 ฝูงมังกรกำลังบินมาบุกฐาน! อีก 20 วินาที (กด Space ไปดู)'); audio.play('alert'); lastAlertPos = { x: sx, z: sz, t: performance.now() }; pings.push({ x: sx, z: sz, t: performance.now(), mine: false }); }
+  if (raidT > 0) return;
+  raidN++; raidWarned = false; raidT = 300;
+  const list = [], add = (k, n) => { for (let i = 0; i < n; i++) { const u = game.spawn(k, sx + (Math.random() - .5) * 14, sz + (Math.random() - .5) * 14, game.NEU); if (u) { u.raid = true; list.push(u); } } };
+  add('bat', 3 + raidN * 2); add('whelp', 1 + raidN);
+  for (const u of list) { u.maxHp = u.hp = Math.round(u.maxHp * (1 + raidN * .15)); }
+  game.attackMove(list, h.x, h.z);
+  const help = game.players.find(p => p.remote); if (help && online && online.role === 'host' && online.pid != null) online.api.send(online.pid, { t: 'al', x: Math.round(sx), z: Math.round(sz), b: 0 });
+  toast(`🐉 ฝูงมังกรระลอก ${raidN} บุกแล้ว!`);
+}
 /* ---------- map pings (Dec 2026): ปักหมุด button or Alt+click on the map/minimap; the partner sees it too, with a chime ---------- */
 const pings = [];
 let pingMode = false;
@@ -852,7 +871,7 @@ function frame(now) {
   if (markT > 0) { markT -= dt; markRing.scale.setScalar(1 + (1 - markT / .7) * 1.2); markRing.material.opacity = Math.max(0, markT / .7); if (markT <= 0) markRing.visible = false; }
 
   _m('misc'); fowT -= dt; if (fowT <= 0) { fowT = .12; fow.update(game.visionSources()); } _m('fow');
-  mmT -= dt; if (mmT <= 0) { mmT = .1; drawMinimap(); } _m('minimap'); updateBattle(dt); updateArmy(dt);
+  mmT -= dt; if (mmT <= 0) { mmT = .1; drawMinimap(); } _m('minimap'); updateBattle(dt); updateArmy(dt); updateRaids(dt);
   hudT -= dt; if (hudT <= 0 || hudDirty) { hudT = .25; updateHUD(); } _m('hud');
 
   updateLight(dt);
