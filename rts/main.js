@@ -68,6 +68,21 @@ function placeCamera() {
 placeCamera();
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 function groundAt(cx, cy, out = new THREE.Vector3()) { ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); return ray.ray.intersectPlane(ground, out); }
+/* Dec 2026: clicks land where the cursor really points — march the view ray down onto the terrain (hills, ridges, the volcano)
+   instead of a flat y=0 plane, which put orders and markers off to one side on raised ground. Panning keeps the flat plane. */
+const _tp = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), _ta = new THREE.Vector3(), _tb = new THREE.Vector3(), _tc = new THREE.Vector3();
+window.__terrainAt = (x, y) => terrainAt(x, y); window.__hAt = (x, z) => Math.max(heightAt(x, z), -.45);
+function terrainAt(cx, cy, out = new THREE.Vector3()) {
+  ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); const R = ray.ray;
+  const gh = (x, z) => Math.max(heightAt(x, z), -.45);
+  _tp.constant = -70; let a = R.intersectPlane(_tp, _ta); if (!a) a = _ta.copy(R.origin); if (R.origin.y < 70) a.copy(R.origin);
+  _tp.constant = 4; const b = R.intersectPlane(_tp, _tb); if (!b) return groundAt(cx, cy, out);
+  const L = a.distanceTo(b), n = Math.max(8, Math.ceil(L / 1.5)); let prev = 0;
+  for (let i = 1; i <= n; i++) { const t = i / n; _tc.lerpVectors(a, b, t);
+    if (_tc.y <= gh(_tc.x, _tc.z)) { let lo = prev, hi = t; for (let k = 0; k < 10; k++) { const m = (lo + hi) / 2; _tc.lerpVectors(a, b, m); if (_tc.y <= gh(_tc.x, _tc.z)) hi = m; else lo = m; } _tc.lerpVectors(a, b, hi); return out.copy(_tc); }
+    prev = t; }
+  return out.copy(b);
+}
 const V3 = new THREE.Vector3();
 function toScreen(x, y, z) { V3.set(x, y, z).project(camera); return { x: (V3.x + 1) / 2 * innerWidth, y: (1 - V3.y) / 2 * innerHeight, ok: V3.z < 1 && Math.abs(V3.x) < 1.15 && Math.abs(V3.y) < 1.15 }; }
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 2200); }
@@ -240,7 +255,7 @@ function pickUnit(cx, cy) {
 }
 function pickAt(cx, cy) {
   const u = pickUnit(cx, cy); if (u) return u;
-  const g = groundAt(cx, cy); if (!g) return null;
+  const g = terrainAt(cx, cy); if (!g) return null;
   for (const b of game.buildings) if ((b.owner === 0 || b.seen) && Math.abs(g.x - b.x) <= b.size / 2 + .5 && Math.abs(g.z - b.z) <= b.size / 2 + .5) return b;
   for (const m of game.mines) if (Math.abs(g.x - m.x) <= m.size / 2 + 1 && Math.abs(g.z - m.z) <= m.size / 2 + 1) return m;
   const t = grid.treeAt(g.x, g.z, 3.2); if (t && fow.isExplored(t.x, t.z)) return t;
@@ -249,7 +264,7 @@ function pickAt(cx, cy) {
 
 /* ---------- orders ---------- */
 function orderAt(cx, cy, target) {
-  const g = groundAt(cx, cy); if (!g) return;
+  const g = terrainAt(cx, cy); if (!g) return;
   const r = game.smartOrder(sel, g.x, g.z, target);
   if (r) ping(target && target.x != null && target.type !== 'unit' ? target : g, r === 'attack' ? '#ff5a4a' : r === 'move' ? '#9be27a' : r === 'rally' ? '#f2c14e' : '#e9c98a');
   hudDirty = true;
@@ -331,7 +346,7 @@ function startPlace(kind) {
 function snap(v, size) { const half = size / 2; return Math.round((v - half + HALF) / 2) * 2 - HALF + half; }
 function updateGhost(cx, cy) {
   if (!mode || mode.act !== 'place') return;
-  const g = groundAt(cx, cy); if (!g) return;
+  const g = terrainAt(cx, cy); if (!g) return;
   const def = BUILDINGS[mode.kind], x = snap(g.x, def.size), z = snap(g.z, def.size), h = def.size / 2;
   const explored = [[-h, -h], [h, -h], [h, h], [-h, h], [0, 0]].every(([a, b]) => fow.isExplored(x + a, z + b));
   mode.x = x; mode.z = z; mode.ok = explored && !!game.spotFree(mode.kind, x, z, 0);
@@ -365,7 +380,7 @@ function wallDrawPreview() {
   mode.info = { n: okN, gold: okN * def.gold, wood: okN * def.wood };
   const tip = $('#wallTip'); if (tip) { tip.hidden = !mode.pts.length; tip.textContent = `กำแพง ${okN} ท่อน · ทอง ${okN * def.gold} · ไม้ ${okN * def.wood}`; tip.style.left = mouse.x + 16 + 'px'; tip.style.top = mouse.y + 12 + 'px'; }
 }
-function wallPoint(x, y) { const g = groundAt(x, y); if (!g || !mode || mode.act !== 'wall') return; const L = mode.pts[mode.pts.length - 1]; if (!L || Math.hypot(g.x - L[0], g.z - L[1]) > 1) { mode.pts.push([g.x, g.z]); wallDrawPreview(); } }
+function wallPoint(x, y) { const g = terrainAt(x, y); if (!g || !mode || mode.act !== 'wall') return; const L = mode.pts[mode.pts.length - 1]; if (!L || Math.hypot(g.x - L[0], g.z - L[1]) > 1) { mode.pts.push([g.x, g.z]); wallDrawPreview(); } }
 function wallFinish() {
   if (!mode || mode.act !== 'wall') return;
   const pts = mode.pts; mode.pts = []; const tip = $('#wallTip'); if (tip) tip.hidden = true;
@@ -380,7 +395,7 @@ const P = new Map(); let drag = null, lastClick = { t: 0, id: null };
 const box = $('#box'), mouse = { x: innerWidth / 2, y: innerHeight / 2, in: false };
 cvs.addEventListener('contextmenu', e => e.preventDefault());
 cvs.addEventListener('pointerdown', e => {
-  if ((pingMode && e.button === 0) || (e.altKey && e.button === 0)) { const g = groundAt(e.clientX, e.clientY); if (g) doPing(g.x, g.z, true); setPingMode(false); return; }
+  if ((pingMode && e.button === 0) || (e.altKey && e.button === 0)) { const g = terrainAt(e.clientX, e.clientY); if (g) doPing(g.x, g.z, true); setPingMode(false); return; }
   cvs.setPointerCapture(e.pointerId);
   P.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now() });
   if (e.pointerType === 'mouse') {
@@ -449,7 +464,7 @@ function clickSelect(x, y, shift) {
 }
 function modeClick(x, y) {
   if (mode.act === 'place') { updateGhost(x, y); confirmPlace(); return; }
-  const hit = pickAt(x, y), g = groundAt(x, y); if (!g) return;
+  const hit = pickAt(x, y), g = terrainAt(x, y); if (!g) return;
   if (mode.act === 'gather') { if (hit && (hit.type === 'mine' || hit.type === 'tree')) orderAt(x, y, hit); else toast('เลือกเหมืองทองหรือต้นไม้'); }
   else if (mode.act === 'move') { game.moveTo(sel, g.x, g.z); ping(g, '#9be27a'); }
   else if (mode.act === 'attack') { if (hit && (hit.type === 'unit' || hit.type === 'building') && game.enemy(0, hit.owner)) { game.attack(sel, hit); ping(hit, '#ff5a4a'); } else { game.attackMove(sel, g.x, g.z); ping(g, '#ff5a4a'); } }
@@ -462,7 +477,7 @@ function modeClick(x, y) {
 function tap(x, y) {
   if (mode) {
     if (mode.act === 'place') {
-      const g = groundAt(x, y);
+      const g = terrainAt(x, y);
       if (mode.ghost.visible && g && Math.abs(g.x - mode.x) <= BUILDINGS[mode.kind].size / 2 && Math.abs(g.z - mode.z) <= BUILDINGS[mode.kind].size / 2) confirmPlace();
       else updateGhost(x, y);
       return;
