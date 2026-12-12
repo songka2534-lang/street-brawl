@@ -1,6 +1,6 @@
 /* Asni Wars — game simulation: economy, building, training, and combat for several players.
    Player 0 is you (blue, team 1); bots are other owners (red, team 2). */
-import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut, FORT, WALL_LEN, WALL_TIER } from './data.js?v=32';
+import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut, FORT, WALL_LEN, WALL_TIER } from './data.js?v=33';
 import { wallMesh, setDoor } from './walls.js?v=1';
 import { createGore } from './gore.js?v=1';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
