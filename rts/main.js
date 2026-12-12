@@ -835,7 +835,7 @@ function updateLight(dt) {
   const t = clamp((h - 6) / 12, 0, 1), el = Math.sin(Math.PI * t);
   if (day > .02) SUN.set(-Math.cos(Math.PI * t) * .9, Math.max(.22, el), .5).normalize(); else SUN.set(.4, .85, .35).normalize();
   const LT = atmos.update(dt, TT, h, { sun, hemi, fog: scene.fog, camera, camTarget: cam, camDist: cam.dist });
-  const WK = weather.update(dt, cam, atmos.season === 'desert' ? 'winter' : atmos.season, LT); weather.apply(WK, { sun, hemi, fog: scene.fog }); world.waterMat.uniforms.uRain.value = WK;
+  /* rain turned off at the user's request (Dec 2026) — weather.js stays for later, but is never run */
   sparkle.update(dt, TT, LT);
   glow.update(dt, LT, clock.h, cam); bossFx.update(dt, game.units);
   const hh = Math.floor(h), mmn = Math.floor((h - hh) * 60);
