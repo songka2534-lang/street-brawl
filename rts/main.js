@@ -11,7 +11,7 @@ import { loadKay, makeKayHero, kayReady } from './kayhero.js?v=24';
 import { KU, makeKayUnit, kuReady } from './kayunit.js?v=25';
 import { wallMesh } from './walls.js?v=1';
 import { createSfx } from '../moba/sfx.js?v=1210d';
-import { createGame } from './game.js?v=44';
+import { createGame } from './game.js?v=45';
 import { createAudio } from './audio.js?v=25';
 const audio = createAudio();
 addEventListener('pointerdown', () => audio.unlock(), { capture: true }); addEventListener('keydown', () => audio.unlock(), { capture: true });
@@ -266,7 +266,8 @@ function pickAt(cx, cy) {
 function orderAt(cx, cy, target) {
   const g = terrainAt(cx, cy); if (!g) return;
   const r = game.smartOrder(sel, g.x, g.z, target);
-  if (r) ping(target && target.x != null && target.type !== 'unit' ? target : g, r === 'attack' ? '#ff5a4a' : r === 'move' ? '#9be27a' : r === 'rally' ? '#f2c14e' : '#e9c98a');
+  if (r === 'attack' && target && target.type) game.mark(target);
+  if (r) ping(target && target.x != null && (target.type !== 'unit' || r === 'attack') ? target : g, r === 'attack' ? '#ff5a4a' : r === 'move' ? '#9be27a' : r === 'rally' ? '#f2c14e' : '#e9c98a');
   hudDirty = true;
 }
 const markRing = new THREE.Mesh(new THREE.RingGeometry(2, 2.8, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#9be27a', transparent: true, depthTest: false }));
@@ -295,6 +296,7 @@ function ping(p, col) {
     const legs = []; for (let i = 0; i < 3; i++) { const g = new THREE.Group(), m = new THREE.Mesh(bentArrowGeo, mat), e = new THREE.Mesh(bentArrowGeo, edgeMat); e.scale.setScalar(1.06); g.add(e, m); scene.add(g); legs.push(g); }
     const ring = new THREE.Mesh(arrowRingGeo, new THREE.MeshBasicMaterial({ color: '#8dff6a', transparent: true, depthTest: false, depthWrite: false })); ring.renderOrder = 7; scene.add(ring);
     A = { legs, mat, edgeMat, ring, t: 9 }; arrows.push(A); } }
+  { const C = !col || col === '#9be27a' ? '#4fdc3c' : col; A.mat.color.set(C); A.mat.emissive.set(C).multiplyScalar(.45); A.edgeMat.color.set(C).multiplyScalar(.22); A.ring.material.color.set(!col || col === '#9be27a' ? '#8dff6a' : col); }   /* the marker takes the order's colour: red for attack */
   A.x = p.x; A.z = p.z; A.y = Math.max(heightAt(p.x, p.z), 0); A.s = clamp(cam.dist / 150, .5, 2.2); A.t = 0;
   A.legs.forEach((g, i) => { const ang = [Math.PI * .95, Math.PI * .05, -Math.PI / 2][i], dx = Math.cos(ang), dz = Math.sin(ang); g.userData.d = [dx, dz]; g.rotation.set(0, Math.atan2(dz, -dx), 0); g.scale.setScalar(A.s); g.visible = true; });
 }
@@ -467,7 +469,7 @@ function modeClick(x, y) {
   const hit = pickAt(x, y), g = terrainAt(x, y); if (!g) return;
   if (mode.act === 'gather') { if (hit && (hit.type === 'mine' || hit.type === 'tree')) orderAt(x, y, hit); else toast('เลือกเหมืองทองหรือต้นไม้'); }
   else if (mode.act === 'move') { game.moveTo(sel, g.x, g.z); ping(g, '#9be27a'); }
-  else if (mode.act === 'attack') { if (hit && (hit.type === 'unit' || hit.type === 'building') && game.enemy(0, hit.owner)) { game.attack(sel, hit); ping(hit, '#ff5a4a'); } else { game.attackMove(sel, g.x, g.z); ping(g, '#ff5a4a'); } }
+  else if (mode.act === 'attack') { if (hit && (hit.type === 'unit' || hit.type === 'building') && game.enemy(0, hit.owner)) { game.attack(sel, hit); game.mark(hit); ping(hit, '#ff5a4a'); } else { game.attackMove(sel, g.x, g.z); ping(g, '#ff5a4a'); } }
   else if (mode.act === 'patrol') { game.patrol(sel, g.x, g.z); ping(g, '#f2c14e'); }
   else if (mode.act === 'repair') { if (hit && hit.type === 'building' && hit.owner === 0 && hit.done && hit.hp < hit.maxHp) { sel.forEach(u => u.type === 'unit' && game.repair(u, hit)); ping(hit, '#e9c98a'); } else toast('เลือกอาคารของคุณที่เสียหาย'); }
   else if (mode.act === 'rally') orderAt(x, y, hit);

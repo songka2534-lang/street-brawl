@@ -75,6 +75,9 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   /* chibi soldiers are much smaller than their footprint: hug the model instead (heroes and other units keep def.radius) */
   const fitRing = u => { if (u.kuOn && u.ring) u.ring.scale.setScalar(Math.max(1, (KU[u.kind].height || 2.8) * RING_K)); };
   const RING_K = .42;
+  /* Dec 2026: an attack order flashes a red ring under the enemy it targets (enemy rings use the red material) */
+  const markOn = e => e.markT > T && (Math.floor((e.markT - T) * 7) % 2 === 0);
+  function mark(e) { if (e && (e.type === 'unit' || e.type === 'building')) e.markT = T + 1.3; }
   function makeRing(r, square, owner) { const m = new THREE.Mesh(square ? squareGeo : ringGeo, owner === 0 ? ringMat : ringMatE); m.scale.setScalar(r); m.renderOrder = 6; m.visible = false; return m; }
 
   /* ---------- mines ---------- */
@@ -138,7 +141,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     const gy = Math.max(heightAt(u.x, u.z), 0);
     u.mesh.position.set(u.x, gy + (u.def.flying ? (u.kind === 'gryphon' ? 10 : 13) + Math.sin(u.anim * 1.1) * .6 : 0) - (u.sink || 0) + (u.hop ? hopY(u) : 0), u.z);
     u.mesh.rotation.y = u.rot;
-    u.ring.position.set(u.x, gy + .2, u.z); u.ring.visible = u.sel && !u.hidden && !u.dead && u.mesh.visible;
+    u.ring.position.set(u.x, gy + .2, u.z); u.ring.visible = (u.sel || markOn(u)) && !u.hidden && !u.dead && u.mesh.visible;
     if (u.vetS) { u.vetS.position.set(u.x, u.mesh.position.y + (u.def.flying ? 3.2 : 5.6) + (u.def.csize ? u.def.csize * .35 : 0), u.z); u.vetS.visible = !u.dead && !u.hidden && u.mesh.visible; }
   }
   const atk = u => u.militia > 0 ? MILITIA : u.atkC || u.def.attack;
@@ -1398,7 +1401,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
         b.cd -= dt;
         if (b.cd <= 0) { const t = (b.target && alive(b.target) && Math.hypot(b.target.x - b.x, b.target.z - b.z) < b.def.attack.range + 4 && !b.target.dead) ? b.target : findEnemyFrom(b, b.def.attack.range); b.target = t; if (t) { b.cd = b.def.attack.cd; const a = b.def.attack; shoot(b, t, a.dmg[0] + Math.random() * (a.dmg[1] - a.dmg[0])); } }
       }
-      b.ring.visible = b.sel;
+      b.ring.visible = b.sel || markOn(b);
       if (b.done && b.smoke) tickSmoke(b.smoke, dt);
     }
     updateMissiles(dt); gore.update(dt); updateZones(dt); kayTick(dt); for (const u of units) if (u.def.kay && !u.kayOn) kaySpawn(u); kuSweep(dt);
@@ -1610,7 +1613,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   const API = {
     spawn: spawnUnit, players, P: players[0], units, buildings, mines, hall: players[0].hall, scout, mainMine: players[0].mine,
     update, smartOrder, moveTo, stop, gather, returnCargo, place, cancel, train, cancelQueue, build, repair, upgrade, callToArms,
-    stats, damage, attack, attackMove, patrol, hold, enemy, alive, atk, research, tier, hasDone, canHit, _add: addBuilding, NEU, towers, learn, canLearn, cast, buy, useItem, revive, heroCount, hasHero, idleWorkers, status, visionSources, canAfford, findEnemy, planWall, placeWall, setGate, demolish, spotFree,
+    mark, stats, damage, attack, attackMove, patrol, hold, enemy, alive, atk, research, tier, hasDone, canHit, _add: addBuilding, NEU, towers, learn, canLearn, cast, buy, useItem, revive, heroCount, hasHero, idleWorkers, status, visionSources, canAfford, findEnemy, planWall, placeWall, setGate, demolish, spotFree,
     get time() { return T; }, get ended() { return ended; },
     onHit: fn => hitListeners.push(fn),
     set onTreeFell(f) { onTreeFell = f; }, set onGain(f) { onGain = f; }, set onHealPop(f) { onHealPop = f; }, set onSound(f) { onSound = f; }, set onFx(f) { onFx = f; }, set view(v) { VIEW = v; },
