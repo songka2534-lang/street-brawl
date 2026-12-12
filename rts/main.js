@@ -11,7 +11,7 @@ import { loadKay, makeKayHero, kayReady } from './kayhero.js?v=24';
 import { KU, makeKayUnit, kuReady } from './kayunit.js?v=24';
 import { wallMesh } from './walls.js?v=1';
 import { createSfx } from '../moba/sfx.js?v=1210d';
-import { createGame } from './game.js?v=39';
+import { createGame } from './game.js?v=40';
 import { createAudio } from './audio.js?v=25';
 const audio = createAudio();
 addEventListener('pointerdown', () => audio.unlock(), { capture: true }); addEventListener('keydown', () => audio.unlock(), { capture: true });
@@ -176,10 +176,35 @@ if (online && online.role === 'guest') {
 const startT = performance.now();
 function showEnd(win) {
   const el = $('#end'); el.hidden = false;
-  const mins = Math.floor((performance.now() - startT) / 60000), lost = game.units.filter(u => u.owner === 0).length;
+  const mins = Math.max(1, Math.round(game.time / 60)), lost = game.units.filter(u => u.owner === 0).length;
   el.querySelector('h2').textContent = win ? 'ชนะ!' : 'แพ้แล้ว';
   el.querySelector('h2').style.color = win ? '#d9a441' : '#ff8a7a';
   el.querySelector('p').textContent = win ? `ทำลายฐานศัตรูได้หมดในเวลาราว ${mins} นาที` : 'อาคารทั้งหมดของคุณถูกทำลาย';
+  try { renderStats(game.stats()); } catch (e) { console.warn('stats', e); }
+}
+/* end-of-match summary (Dec 2026): a table of totals per side and a line graph over time */
+const RACE_TH = { human: 'มนุษย์', orc: 'ออร์ค', elf: 'เอลฟ์', undead: 'อันเดด', demon: 'ปีศาจ' };
+function renderStats(S) {
+  const box = $('#endStats'); if (!box || !S) return;
+  const ps = S.P.filter(p => p && !p.neutral);
+  const nm = p => p.id === 0 ? 'คุณ' : p.remote ? 'เพื่อน' : p.ai ? 'บอท' : 'ผู้เล่น';
+  const cols = [['kills', 'ฆ่าศัตรู'], ['lost', 'ทหารที่เสีย'], ['trained', 'ผลิตทหาร'], ['built', 'สร้างอาคาร'], ['razed', 'ทำลายอาคาร'], ['gold', 'ทองที่เก็บ'], ['wood', 'ไม้ที่เก็บ']];
+  const best = {}; for (const [k] of cols) best[k] = Math.max(...ps.map(p => p.st[k] || 0));
+  const fmt = v => v >= 10000 ? (v / 1000).toFixed(1) + 'k' : v.toLocaleString();
+  box.innerHTML = `<table class="stt"><thead><tr><th></th>${cols.map(c => `<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${ps.map(p => `<tr class="${p.id === 0 ? 'me' : ''}"><td class="who"><i style="background:${p.hex}"></i>${nm(p)} <small>${RACE_TH[p.race] || ''}${p.team === S.P[0].team && p.id !== 0 ? ' · ทีมเรา' : ''}</small></td>${cols.map(([k]) => `<td class="${p.st[k] && p.st[k] === best[k] ? 'top' : ''}">${fmt(p.st[k] || 0)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    <div class="gtabs"><button data-g="0" class="on">กองทัพ (ประชากร)</button><button data-g="1">ทองที่เก็บสะสม</button><button data-g="2">ฆ่าศัตรูสะสม</button></div><canvas id="endGraph" width="900" height="260"></canvas>`;
+  const cv = box.querySelector('#endGraph'), draw = gi => {
+    const c = cv.getContext('2d'), W = cv.width, H = cv.height, L = 52, R = 14, Tp = 14, B = 30; c.clearRect(0, 0, W, H);
+    const rows = S.S; if (rows.length < 2) { c.fillStyle = '#9aa3b5'; c.font = '16px Sarabun,sans-serif'; c.fillText('เกมสั้นเกินไปสำหรับกราฟ', W / 2 - 90, H / 2); return; }
+    const tMax = Math.max(1, rows[rows.length - 1].t); let vMax = 1; for (const r of rows) for (const p of ps) vMax = Math.max(vMax, (r.p[p.id] || [0, 0, 0])[gi]);
+    const nice = Math.pow(10, Math.floor(Math.log10(vMax))); vMax = Math.ceil(vMax / nice) * nice;
+    c.strokeStyle = 'rgba(255,255,255,.08)'; c.fillStyle = '#9aa3b5'; c.font = '12px Sarabun,sans-serif'; c.lineWidth = 1;
+    for (let k = 0; k <= 4; k++) { const y = Tp + (H - Tp - B) * (1 - k / 4); c.beginPath(); c.moveTo(L, y); c.lineTo(W - R, y); c.stroke(); c.fillText(fmt(Math.round(vMax * k / 4)), 6, y + 4); }
+    for (let k = 0; k <= 5; k++) { const t = tMax * k / 5, x = L + (W - L - R) * k / 5; c.fillText(Math.floor(t / 60) + ':' + String(Math.round(t % 60)).padStart(2, '0'), x - 12, H - 8); }
+    for (const p of ps) { c.strokeStyle = p.hex; c.lineWidth = p.id === 0 ? 3.5 : 2.2; c.beginPath(); rows.forEach((r, i) => { const v = (r.p[p.id] || [0, 0, 0])[gi], x = L + (W - L - R) * r.t / tMax, y = Tp + (H - Tp - B) * (1 - v / vMax); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); }
+  };
+  box.querySelectorAll('.gtabs button').forEach(b => b.onclick = () => { box.querySelectorAll('.gtabs button').forEach(x => x.classList.toggle('on', x === b)); draw(+b.dataset.g); });
+  draw(0);
 }
 
 /* ---------- selection state ---------- */
@@ -457,6 +482,8 @@ window.addEventListener('blur', () => { mouse.in = false; keys.clear(); });
 const keys = new Set();
 function centerOn(list) { if (!list.length) return; cam.x = list.reduce((s, e) => s + e.x, 0) / list.length; cam.z = list.reduce((s, e) => s + e.z, 0) / list.length + 8; placeCamera(); }
 const ACT = {
+  army() { const l = armyUnits(false); if (!l.length) { toast('ยังไม่มีทหาร'); return; } setSel(l); },
+  idleArmy() { const l = armyUnits(true); if (!l.length) { toast('ไม่มีทหารว่าง'); return; } setSel(l); centerOn(l); },
   home() { cam.x = game.hall.x; cam.z = game.hall.z + 14; cam.want = 120; placeCamera(); },
   fog() { fow.setOn(!fow.on); syncToggles(); toast(fow.on ? 'เปิดหมอกบังวิสัยทัศน์' : 'ปิดหมอก: เห็นทั้งแผนที่'); },
   labels() { $('#labels').classList.toggle('off'); syncToggles(); },
@@ -490,7 +517,7 @@ window.addEventListener('keydown', e => {
     return;
   }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  const map = { F8: 'idle', F9: 'fog', F10: 'labels', F1: 'help', Backspace: 'home' };
+  const map = { F8: 'idle', F9: 'fog', F10: 'labels', F1: 'help', Backspace: 'home', F2: 'army', F3: 'idleArmy' };
   if (map[e.key]) { e.preventDefault(); ACT[map[e.key]](); return; }
   const k = e.key.length === 1 ? e.key.toUpperCase() : e.key;
   const s = cmdSlots.find(s => s && s.key === k && !s.disabled);
@@ -502,6 +529,40 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => keys.delete(e.key));
 
+/* ---------- army bar (Dec 2026): hero cards with one-tap revive, and select-all / idle-soldier buttons ---------- */
+function armyUnits(idleOnly) { return game.units.filter(u => u.owner === 0 && !u.dead && !u.def.worker && !u.def.hero && u.def.attack && (!idleOnly || u.state === 'idle')); }
+function myAltar(kind) { return game.buildings.find(b => b.owner === 0 && b.done && b.def.trains && b.def.trains.includes(kind) && UNITS[b.def.trains[0]].hero); }
+let armyT = 0, armyKey = '';
+function updateArmy(dt) {
+  armyT -= dt; if (armyT > 0) return; armyT = .25;
+  const el = $('#army'); if (!el) return;
+  const live = game.units.filter(u => u.owner === 0 && u.def.hero && !u.dead), fallen = game.P.fallen || [];
+  const reviving = []; for (const b of game.buildings) if (b.owner === 0) b.queue.forEach((q, i) => { if (q.revive) reviving.push({ id: q.revive.id, kind: q.kind, left: i === 0 ? Math.ceil(q.total - q.t) : null }); });
+  const cards = [...live.map(h => ({ h, st: 'live' })), ...reviving.map(r => ({ h: { id: r.id, kind: r.kind, def: UNITS[r.kind] }, st: 'rev', left: r.left })), ...fallen.filter(f => !reviving.some(r => r.id === f.id)).map(h => ({ h, st: 'dead' }))];
+  const all = armyUnits(false), idle = armyUnits(true);
+  /* rebuild only when the set of cards changes; bars, timers and counts are updated in place so a tap is never lost to a re-render */
+  const skel = cards.map(c => c.st + c.h.id + (c.st === 'live' || c.st === 'rev' || icons.get('u:' + c.h.kind) ? '' : '?') + (icons.get('u:' + c.h.kind) ? 'i' : '')).join('|');
+  if (skel !== armyKey) { armyKey = skel;
+    const img = k => { const u = icons.get('u:' + k); return u ? `<img src="${u}" alt="">` : `<span class="ph">${(UNITS[k].name || '?')[0]}</span>`; };
+    el.innerHTML = '<div class="hcards">' + cards.map(c => { const d = c.h.def || UNITS[c.h.kind];
+      if (c.st === 'live') return `<button class="hcard" data-h="${c.h.id}" title="${d.name} — คลิกเลือก, ดับเบิลคลิกไปดู">${img(c.h.kind)}<b class="lv"></b><i class="hp"><s></s></i><i class="mp"><s></s></i></button>`;
+      if (c.st === 'rev') return `<div class="hcard rev" data-r="${c.h.id}" title="${d.name} กำลังฟื้นคืนชีพ">${img(c.h.kind)}<em></em></div>`;
+      return `<div class="hcard dead" title="${d.name} ตายแล้ว">${img(c.h.kind)}<b class="lv">${c.h.level}</b><span class="skull">💀</span><button class="rv" data-rv="${c.h.id}">ชุบ 💰${110 + c.h.level * 40}</button></div>`; }).join('') + '</div>'
+      + '<button class="abtn" data-a="army" title="เลือกทหารทั้งหมด (F2)">⚔️ ทั้งกองทัพ <b></b></button><button class="abtn" data-a="idleArmy" title="เลือกทหารที่ยืนว่าง (F3)">💤 ทหารว่าง <b></b></button>'; }
+  for (const c of cards) {
+    if (c.st === 'live') { const n = el.querySelector(`[data-h="${c.h.id}"]`); if (!n) continue; n.classList.toggle('on', !!c.h.sel); n.querySelector('.lv').textContent = c.h.level; n.querySelector('.hp s').style.width = Math.round(c.h.hp / c.h.maxHp * 100) + '%'; n.querySelector('.mp s').style.width = Math.round((c.h.mana || 0) / (c.h.maxMana || 1) * 100) + '%'; }
+    else if (c.st === 'rev') { const n = el.querySelector(`[data-r="${c.h.id}"] em`); if (n) n.textContent = c.left != null ? c.left + ' วิ' : 'รอคิว'; }
+    else { const n = el.querySelector(`[data-rv="${c.h.id}"]`); if (n) n.classList.toggle('no', game.P.gold < 110 + c.h.level * 40); } }
+  const [ba, bi] = el.querySelectorAll('.abtn'); if (ba) { ba.lastChild.textContent = all.length; bi.lastChild.textContent = idle.length; bi.classList.toggle('hot', idle.length > 0); }
+}
+function armyClick(e) {
+  const t = e.target.closest('[data-h],[data-rv],[data-a]'); if (!t) return;
+  if (t.dataset.a) { ACT[t.dataset.a](); return; }
+  if (t.dataset.rv) { const h = (game.P.fallen || []).find(f => f.id === +t.dataset.rv); if (!h) return; const b = myAltar(h.kind); if (!b) { toast('ต้องมีแท่นฮีโร่ก่อนจึงจะชุบชีวิตได้'); return; } if (game.revive(b, h)) { toast(`เริ่มชุบชีวิต ${h.def.name} ที่แท่นฮีโร่`); armyKey = ''; } return; }
+  const h = game.units.find(u => u.id === +t.dataset.h); if (!h) return;
+  if (e.detail >= 2) centerOn([h]); else setSel([h]);
+}
+$('#army').addEventListener('click', armyClick);
 /* ---------- map pings (Dec 2026): ปักหมุด button or Alt+click on the map/minimap; the partner sees it too, with a chime ---------- */
 const pings = [];
 let pingMode = false;
@@ -791,7 +852,7 @@ function frame(now) {
   if (markT > 0) { markT -= dt; markRing.scale.setScalar(1 + (1 - markT / .7) * 1.2); markRing.material.opacity = Math.max(0, markT / .7); if (markT <= 0) markRing.visible = false; }
 
   _m('misc'); fowT -= dt; if (fowT <= 0) { fowT = .12; fow.update(game.visionSources()); } _m('fow');
-  mmT -= dt; if (mmT <= 0) { mmT = .1; drawMinimap(); } _m('minimap'); updateBattle(dt);
+  mmT -= dt; if (mmT <= 0) { mmT = .1; drawMinimap(); } _m('minimap'); updateBattle(dt); updateArmy(dt);
   hudT -= dt; if (hudT <= 0 || hudDirty) { hudT = .25; updateHUD(); } _m('hud');
 
   updateLight(dt);

@@ -211,6 +211,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     b.stageIdx = i;
   }
   function finish(b) {
+    { const st = PL(b.owner) && PL(b.owner).st; if (st && !b.def.wall) st.built++; }
     b.done = true; b.progress = 1; b.hp = Math.max(b.hp, b.maxHp * .99); b.hp = b.maxHp;
     if (b.stage) { scene.remove(b.stage); b.stage = null; }
     b.final.visible = true; b.decor.visible = true;
@@ -488,6 +489,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     pay(L, b.owner); b.researching = { id: r.id, name: r.name, lvl: lvl + 1, gold: L.gold, wood: L.wood, time: L.time, t: 0 }; return true;
   }
   function spawnFrom(b, kind) {
+    { const st = PL(b.owner).st; if (st) st.trained++; }
     const tgt = b.rally || { x: b.x, z: b.z + b.size };
     const ang = Math.atan2(tgt.z - b.z, tgt.x - b.x), d = b.size / 2 + 2.5;
     const f = grid.nearestFree(b.x + Math.cos(ang) * d, b.z + Math.sin(ang) * d, 10) || { x: b.x, z: b.z + d };
@@ -592,6 +594,9 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   function kill(e, src) {
     if (e.dead) return;
     if (e.type === 'unit') addKill(src, e);
+    { const lo = PL(e.owner), so = src && src.owner != null ? PL(src.owner) : null;
+      if (lo && lo.st && !lo.neutral && !(e.type === 'building' && e.def.wall)) e.type === 'building' ? lo.st.lostB++ : lo.st.lost++;
+      if (so && so.st && !so.neutral && src.owner !== e.owner && !(e.type === 'building' && e.def.wall)) e.type === 'building' ? so.st.razed++ : so.st.kills++; }
     if (e.type === 'building') { removeBuilding(e, true); return; }
     if (e.def.boss) fxe('boss', e.x, e.z, {});
     if (!(e.def.passive === 'undying' && T - (e.undT == null ? -999 : e.undT) > 90) && !e.def.flying) { gore.death(e.x, e.z, (e.def.radius || 1) * 1.7 + (e.def.hero ? .6 : 0), goreKind(e)); EV.push(['G', Math.round(e.x * 10) / 10, Math.round(e.z * 10) / 10, (e.def.radius || 1) * 1.7, goreKind(e)]); }
@@ -1186,10 +1191,16 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   }
 
   /* ---------- update ---------- */
+  /* Dec 2026: match statistics for the end screen — totals per player, and every 15 s a sample of army size, gold gathered and kills for the graph */
+  for (const p of players) p.st = { kills: 0, lost: 0, trained: 0, built: 0, razed: 0, lostB: 0, gold: 0, wood: 0 };
+  const SER = []; let serT = 0, remoteStats = null;
+  function sample() { SER.push({ t: Math.round(T), p: players.map(p => [p.popUsed || 0, p.st.gold, p.st.kills]) }); }
+  function stats() { if (remoteStats) return remoteStats; if (!SER.length || T - SER[SER.length - 1].t > 1) sample(); return { T: Math.round(T), P: players.map(p => ({ id: p.id, hex: p.hex, team: p.team, ai: !!p.ai, remote: !!p.remote, neutral: !!p.neutral, race: p.race, st: { ...p.st } })), S: SER }; }
   function update(dt) {
     if (ended) return;
     T += dt;
     if (puppet) return puppetUpdate(dt);
+    serT -= dt; if (serT <= 0) { serT = 15; sample(); }
     processPaths();
     for (let i = units.length - 1; i >= 0; i--) {
       const u = units[i];
@@ -1299,7 +1310,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
           const s = step(u, dt);
           if (!u.drop || !buildings.includes(u.drop)) { returnCargo(u); break; }
           if (s === 'arrived') {
-            if (u.carry) { PL(u.owner)[u.carry.type] += u.carry.amt; if (u.owner === 0) { onGain && onGain(u.carry.type, u.carry.amt, u.x, u.z); if (u.carry.type === 'gold') onSound && onSound('coin', u.x, u.z); } u.carry = null; }
+            if (u.carry) { PL(u.owner)[u.carry.type] += u.carry.amt; { const st = PL(u.owner).st; if (st) st[u.carry.type] += u.carry.amt; } if (u.owner === 0) { onGain && onGain(u.carry.type, u.carry.amt, u.x, u.z); if (u.carry.type === 'gold') onSound && onSound('coin', u.x, u.z); } u.carry = null; }
             if (u.res) gather(u, u.res); else u.state = 'idle';
           } else if (s === 'stuck') u.state = 'idle';
           break;
@@ -1463,7 +1474,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       u.def.hero ? [u.level, Math.floor(u.xp), u.points, Math.round(u.mana), u.items, u.def.abilities.map(a => u.ab[a]), u.def.abilities.map(a => Math.max(0, Math.round(u.cds[a] || 0)))] : 0, u.vet || 0]);
     const B = buildings.map(b => [b.id, b.kind, b.owner, b.x, b.z, Math.round(b.hp), b.maxHp, b.done ? 1 : 0, Math.round(b.progress * 100), b.queue.map(q => [q.kind, Math.round(q.t), q.total, q.revive ? q.revive.id : 0]), b.upgrading ? [b.upgrading.to, Math.round(b.upgrading.t), b.upgrading.time] : 0, b.researching ? [b.researching.id, b.researching.name, b.researching.lvl, Math.round(b.researching.t), b.researching.time] : 0, b.rally ? 1 : 0, b.def.wall ? [...b.seg.map(r1), b.endPost ? 1 : 0, b.group, b.gateK > .5 ? 1 : 0] : 0]);
     const Pl = players.map(p => [p.gold | 0, p.wood | 0, p.popCap, p.popUsed, p.tech, p.blessed ? 1 : 0, p.fallen.map(h => [h.id, h.kind, h.level, h.items, h.def.abilities.map(a => h.ab[a])]), p.alive ? 1 : 0]);
-    const out = { t: 's', T: r1(T), U, B, P: Pl, M: mines.map(m => m.gold), W: towers.map(t => t.team), E: EV.splice(0), end: ended ? (endWin ? 1 : 2) : 0 };
+    const out = { t: 's', T: r1(T), U, B, P: Pl, M: mines.map(m => m.gold), W: towers.map(t => t.team), E: EV.splice(0), end: ended ? (endWin ? 1 : 2) : 0 }; if (ended) out.st = stats();
     return out;
   }
   let endWin = null;
@@ -1516,6 +1527,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
       else if (e[0] === 'f') { const t = grid.treeAt(e[1], e[2], 4) || world.trees.find(t => Math.hypot(t.x - e[1], t.z - e[2]) < 3 && t.wood > 0); if (t && t.wood > 0) { t.wood = 0; world.fellTree(t); grid.stampTree(t, false); onTreeFell && onTreeFell(t); } }
       else if (e[0] === 'm') { const [geo, mat] = MIS[e[1]] || MIS.arrow; const m = new THREE.Mesh(geo, mat); m.position.set(e[2], e[3], e[4]); scene.add(m); const ps = { m, x0: e[2], y0: e[3], z0: e[4], tid: e[5], t: 0, slow: e[1] === 'rock' ? .7 : 1, kind: e[1] }; launch(ps, units.find(u => u.id === e[5]) || buildings.find(b => b.id === e[5])); pmis.push(ps); }
     }
+    if (s.st) { const S = s.st, P = []; S.P.forEach((p, i) => { const li = L(i); P[li] = { ...p, id: li }; }); remoteStats = { T: S.T, P, S: S.S.map(r => { const q = []; r.p.forEach((v, i) => q[L(i)] = v); return { t: r.t, p: q }; }) }; }
     if (s.end && !ended) { ended = true; onEnd && onEnd(s.end === 1); }
   }
   function puppetUpdate(dt) {
@@ -1578,7 +1590,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
   const API = {
     spawn: spawnUnit, players, P: players[0], units, buildings, mines, hall: players[0].hall, scout, mainMine: players[0].mine,
     update, smartOrder, moveTo, stop, gather, returnCargo, place, cancel, train, cancelQueue, build, repair, upgrade, callToArms,
-    damage, attack, attackMove, patrol, hold, enemy, alive, atk, research, tier, hasDone, canHit, _add: addBuilding, NEU, towers, learn, canLearn, cast, buy, useItem, revive, heroCount, hasHero, idleWorkers, status, visionSources, canAfford, findEnemy, planWall, placeWall, setGate, demolish, spotFree,
+    stats, damage, attack, attackMove, patrol, hold, enemy, alive, atk, research, tier, hasDone, canHit, _add: addBuilding, NEU, towers, learn, canLearn, cast, buy, useItem, revive, heroCount, hasHero, idleWorkers, status, visionSources, canAfford, findEnemy, planWall, placeWall, setGate, demolish, spotFree,
     get time() { return T; }, get ended() { return ended; },
     onHit: fn => hitListeners.push(fn),
     set onTreeFell(f) { onTreeFell = f; }, set onGain(f) { onGain = f; }, set onHealPop(f) { onHealPop = f; }, set onSound(f) { onSound = f; }, set onFx(f) { onFx = f; }, set view(v) { VIEW = v; },
