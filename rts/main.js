@@ -273,11 +273,13 @@ function orderAt(cx, cy, target) {
 const markRing = new THREE.Mesh(new THREE.RingGeometry(2, 2.8, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#9be27a', transparent: true, depthTest: false }));
 markRing.renderOrder = 7; markRing.visible = false; scene.add(markRing); let markT = 0;
 /* order marker: three broad, bent 3D arrows (shaft then a hook down to a wide head) dip down together onto the clicked spot, ripple, fade (Warcraft-style) */
-const bentArrowGeo = (() => {
-  // side profile in the x/y plane: the shaft runs forward, then hooks down to the tip at the origin
-  const c = new THREE.CubicBezierCurve3(new THREE.Vector3(-5.2, 3.6, 0), new THREE.Vector3(-2.2, 5.2, 0), new THREE.Vector3(-.35, 3.0, 0), new THREE.Vector3(0, 0, 0));
-  const N = 26, HEAD = .64, th = .42, Z = new THREE.Vector3(0, 0, 1), rings = [];
-  const width = (u, head) => head ? 2.9 * (1 - (u - HEAD) / (1 - HEAD)) + .02 : 1.25;
+/* Dec 2026: several marker styles to choose from (?marker= or localStorage 'asniwars-marker'):
+   bent = three hooked arrows (the original), straight = three straight arrows stabbing down, drop = one big arrow that drops and bounces,
+   chevron = a stack of V-chevrons falling onto the spot, cross = four flat arrows sliding in along the ground, ripple = rings only */
+const MARKER = (() => { try { return new URLSearchParams(location.search).get('marker') || localStorage.getItem('asniwars-marker') || 'bent'; } catch (e) { return 'bent'; } })();
+function arrowGeo(c, opt = {}) {
+  const N = opt.n || 26, HEAD = opt.head || .64, th = opt.th || .42, Z = new THREE.Vector3(0, 0, 1), rings = [];
+  const width = (u, head) => head ? (opt.hw || 2.9) * (1 - (u - HEAD) / (1 - HEAD)) + .02 : (opt.sw || 1.25);
   for (let i = 0; i <= N; i++) { const u = i / N; if (u >= HEAD && (i === 0 || (i - 1) / N < HEAD)) { rings.push([HEAD, false]); rings.push([HEAD, true]); } rings.push([u, u >= HEAD]); }
   const pos = [], quad = (a, b, c2, d) => pos.push(...a, ...b, ...c2, ...a, ...c2, ...d);
   const sec = rings.map(([u, head]) => { const p = c.getPoint(u), t = c.getTangent(u), n = new THREE.Vector3().crossVectors(t, Z).normalize(), w = width(u, head) / 2;
@@ -285,29 +287,50 @@ const bentArrowGeo = (() => {
   for (let i = 0; i < sec.length - 1; i++) { const A = sec[i], B = sec[i + 1]; for (let k = 0; k < 4; k++) quad(A[k], A[(k + 1) % 4], B[(k + 1) % 4], B[k]); }
   quad(sec[0][3], sec[0][2], sec[0][1], sec[0][0]);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
-})();
+}
+const V3_ = (x, y, z) => new THREE.Vector3(x, y, z);
+const chevronGeo = (() => { const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(2.2, 1.9); sh.lineTo(2.2, 3.0); sh.lineTo(0, 1.1); sh.lineTo(-2.2, 3.0); sh.lineTo(-2.2, 1.9); sh.closePath();
+  const g = new THREE.ExtrudeGeometry(sh, { depth: .45, bevelEnabled: false }); g.translate(0, 0, -.225); return g; })();
+const MK = {
+  bent: { geo: arrowGeo(new THREE.CubicBezierCurve3(V3_(-5.2, 3.6, 0), V3_(-2.2, 5.2, 0), V3_(-.35, 3.0, 0), V3_(0, 0, 0))), dirs: [Math.PI * .95, Math.PI * .05, -Math.PI / 2], rise: 7, back: 2.5 },
+  straight: { geo: arrowGeo(new THREE.LineCurve3(V3_(-3.6, 4.4, 0), V3_(0, 0, 0)), { n: 8, head: .55 }), dirs: [Math.PI * .95, Math.PI * .05, -Math.PI / 2], rise: 6, back: 3 },
+  drop: { geo: arrowGeo(new THREE.LineCurve3(V3_(0, 6.5, 0), V3_(0, 0, 0)), { n: 8, head: .5, hw: 3.6, sw: 1.5, th: .55 }), dirs: [0], rise: 11, back: 0, bounce: true, spin: true },
+  chevron: { geo: chevronGeo, dirs: [0, 0, 0], stack: 1.7, rise: 9, back: 0, face: true },
+  cross: { geo: arrowGeo(new THREE.LineCurve3(V3_(-4.2, 0, 0), V3_(0, 0, 0)), { n: 8, head: .5, th: .3 }), dirs: [Math.PI / 4, Math.PI * 3 / 4, -Math.PI * 3 / 4, -Math.PI / 4], rise: .2, back: 6, flat: true },
+  ripple: { geo: null, dirs: [], rings: 3 }
+};
+/* the player picked two: straight arrows for moves and other orders, flat arrows closing in for attacks */
+let MS = MK.straight;
+const msFor = col => col === '#ff5a4a' ? MK.cross : MK.straight;
+window.__setMarker = k => { MS = MK[k] || MK.bent; for (const A of arrows) { A.legs.forEach(g => scene.remove(g)); A.rings.forEach(r => scene.remove(r)); } arrows.length = 0; try { localStorage.setItem('asniwars-marker', k); } catch (e) { } };
 const arrowRingGeo = new THREE.RingGeometry(1.6, 2.3, 36).rotateX(-Math.PI / 2);
 const arrows = []; window.__arrows = arrows;   // test hook
 function ping(p, col) {
-  let A = arrows.find(a => a.t >= 1.1);
-  if (!A) { if (arrows.length >= 6) A = arrows.reduce((m, a) => a.t > m.t ? a : m, arrows[0]); else {
+  MS = msFor(col);
+  let A = arrows.find(a => a.t >= 1.3 && a.ms === MS);
+  if (!A) { const mine = arrows.filter(a => a.ms === MS); if (mine.length >= 6) A = mine.reduce((m, a) => a.t > m.t ? a : m, mine[0]); else {
     const mat = new THREE.MeshStandardMaterial({ color: '#4fdc3c', emissive: '#1f7a14', emissiveIntensity: .85, roughness: .5, metalness: .05, transparent: true, flatShading: true, side: THREE.DoubleSide });
     const edgeMat = new THREE.MeshBasicMaterial({ color: '#0f3a08', side: THREE.BackSide, transparent: true });
-    const legs = []; for (let i = 0; i < 3; i++) { const g = new THREE.Group(), m = new THREE.Mesh(bentArrowGeo, mat), e = new THREE.Mesh(bentArrowGeo, edgeMat); e.scale.setScalar(1.06); g.add(e, m); scene.add(g); legs.push(g); }
-    const ring = new THREE.Mesh(arrowRingGeo, new THREE.MeshBasicMaterial({ color: '#8dff6a', transparent: true, depthTest: false, depthWrite: false })); ring.renderOrder = 7; scene.add(ring);
-    A = { legs, mat, edgeMat, ring, t: 9 }; arrows.push(A); } }
-  { const C = !col || col === '#9be27a' ? '#4fdc3c' : col; A.mat.color.set(C); A.mat.emissive.set(C).multiplyScalar(.45); A.edgeMat.color.set(C).multiplyScalar(.22); A.ring.material.color.set(!col || col === '#9be27a' ? '#8dff6a' : col); }   /* the marker takes the order's colour: red for attack */
+    const legs = []; for (let i = 0; i < MS.dirs.length; i++) { const g = new THREE.Group(), m = new THREE.Mesh(MS.geo, mat), e = new THREE.Mesh(MS.geo, edgeMat); e.scale.setScalar(1.06); g.add(e, m); scene.add(g); legs.push(g); }
+    const rings = []; for (let i = 0; i < (MS.rings || 1); i++) { const ring = new THREE.Mesh(arrowRingGeo, new THREE.MeshBasicMaterial({ color: '#8dff6a', transparent: true, depthTest: false, depthWrite: false })); ring.renderOrder = 7; scene.add(ring); rings.push(ring); }
+    A = { legs, mat, edgeMat, ring: rings[0], rings, t: 9, ms: MS }; arrows.push(A); } }
+  { const C = !col || col === '#9be27a' ? '#4fdc3c' : col; A.mat.color.set(C); A.mat.emissive.set(C).multiplyScalar(.45); A.edgeMat.color.set(C).multiplyScalar(.22); for (const r of A.rings) r.material.color.set(!col || col === '#9be27a' ? '#8dff6a' : col); }   /* the marker takes the order's colour: red for attack */
   A.x = p.x; A.z = p.z; A.y = Math.max(heightAt(p.x, p.z), 0); A.s = clamp(cam.dist / 150, .5, 2.2); A.t = 0;
-  A.legs.forEach((g, i) => { const ang = [Math.PI * .95, Math.PI * .05, -Math.PI / 2][i], dx = Math.cos(ang), dz = Math.sin(ang); g.userData.d = [dx, dz]; g.rotation.set(0, Math.atan2(dz, -dx), 0); g.scale.setScalar(A.s); g.visible = true; });
+  A.legs.forEach((g, i) => { const ang = MS.dirs[i], dx = Math.cos(ang), dz = Math.sin(ang); g.userData.d = MS.back ? [dx, dz] : [0, 0]; g.rotation.set(0, MS.back ? Math.atan2(dz, -dx) : 0, 0); g.scale.setScalar(A.s); g.visible = true; });
 }
 function updateArrows(dt) {
-  for (const A of arrows) {
-    if (A.t >= 1.1) continue; A.t += dt; const t = A.t, done = t >= 1.1;
-    const k = Math.min(1, t / .5), e = 1 - (1 - k) ** 3, rise = (1 - e) * 7 * A.s, back = (1 - e) * 2.5 * A.s, sink = t > .6 ? (t - .6) / .5 * .9 * A.s : 0;
+  for (const A of arrows) { const MS = A.ms, END = MS.rings > 1 ? 1.2 : 1.1;
+    if (A.t >= END) continue; A.t += dt; const t = A.t, done = t >= END;
     A.mat.opacity = A.edgeMat.opacity = done ? 0 : t < .75 ? 1 : 1 - (t - .75) / .35;
-    for (const g of A.legs) { g.visible = !done; const [dx, dz] = g.userData.d; g.position.set(A.x + dx * (back + .25 * A.s), A.y + rise - sink + .15, A.z + dz * (back + .25 * A.s)); }
-    const rt = t - .45; A.ring.visible = !done && rt > 0;
-    if (rt > 0 && !done) { const q = Math.min(1, rt / .55); A.ring.position.set(A.x, A.y + .3, A.z); A.ring.scale.setScalar(A.s * (.6 + q * 1.6)); A.ring.material.opacity = (1 - q) * .9; }
+    A.legs.forEach((g, i) => { g.visible = !done; const [dx, dz] = g.userData.d, tl = Math.max(0, t - (MS.stack ? i * .07 : 0));
+      let k = Math.min(1, tl / .5), e = 1 - (1 - k) ** 3;
+      if (MS.bounce) { const b = k; e = b < .55 ? (b / .55) ** 2 : 1 - Math.abs(Math.sin((b - .55) / .45 * Math.PI)) * .22 * (1 - b); }
+      const rise = (1 - e) * MS.rise * A.s, back = (1 - e) * MS.back * A.s, sink = t > .6 ? (t - .6) / .5 * .9 * A.s : 0;
+      g.position.set(A.x + dx * (back + (MS.flat ? .6 : .25) * A.s), A.y + rise - (MS.flat ? 0 : sink) + .15 + (MS.stack ? i * MS.stack * A.s * (1 - Math.min(1, Math.max(0, t - .55) / .3)) : 0), A.z + dz * (back + (MS.flat ? .6 : .25) * A.s));
+      if (MS.face) g.rotation.y = Math.atan2(camera.position.x - A.x, camera.position.z - A.z);
+      if (MS.spin) g.rotation.y = Math.atan2(camera.position.x - A.x, camera.position.z - A.z) + Math.PI / 2; });
+    A.rings.forEach((r, i) => { const rt = t - (MS.rings > 1 ? .05 + i * .22 : .45); r.visible = !done && rt > 0;
+      if (rt > 0 && !done) { const q = Math.min(1, rt / .6); r.position.set(A.x, A.y + .3, A.z); r.scale.setScalar(A.s * (MS.rings > 1 ? (.3 + q * 2.4) : (.6 + q * 1.6))); r.material.opacity = (1 - q) * .9; } });
   }
 }
 
