@@ -15,7 +15,7 @@ import { createGame } from './game.js?v=44';
 import { createAudio } from './audio.js?v=25';
 const audio = createAudio();
 addEventListener('pointerdown', () => audio.unlock(), { capture: true }); addEventListener('keydown', () => audio.unlock(), { capture: true });
-import { BUILDINGS, ABILITIES, UNITS } from './data.js?v=31';
+import { BUILDINGS, ABILITIES, UNITS } from './data.js?v=32';
 import { makeOrcBuilding } from './orcbuild.js?v=22';
 import { makeDemonBuilding } from './demonbuild.js?v=22';
 import { makeElfBuilding } from './elfbuild.js?v=22';

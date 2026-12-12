@@ -1,5 +1,5 @@
 /* Asni Wars — bottom HUD: info panel + command card (4 x 3), rebuilt from the current selection. */
-import { BUILDINGS, BUILD_MENU, UNITS, ABILITIES, ITEMS, SHOP_ITEMS, HERO_XP } from './data.js?v=31';
+import { BUILDINGS, BUILD_MENU, UNITS, ABILITIES, ITEMS, SHOP_ITEMS, HERO_XP } from './data.js?v=32';
 /* skills are always at full power now: show only the top value of 'a/b/c' and drop the old learn-level notes */
 const fullDesc = d => String(d || '').replace(/\s*\(เรียนได้เลเวล \d+\)/g, '').replace(/(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)/g, '$3');
 
