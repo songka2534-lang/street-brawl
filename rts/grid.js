@@ -1,7 +1,7 @@
 /* Walkability grid (2-unit cells over the 900 x 900 map) and A* pathfinding.
    Blocked: trees, buildings, gold mines, the deep middle of the river (bridges stay open), the rim. */
 
-import { HALF } from './layout.js?v=26';
+import { HALF } from './layout.js?v=27';
 export const CELL = 2, N = 450;
 export const FREE = 0, TREE = 1, BUILDING = 2, WATER = 3, ROCK = 4, WALL = 5, GATE = 6;
 
