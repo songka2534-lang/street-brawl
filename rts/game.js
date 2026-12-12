@@ -1,6 +1,6 @@
 /* Asni Wars — game simulation: economy, building, training, and combat for several players.
    Player 0 is you (blue, team 1); bots are other owners (red, team 2). */
-import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut, FORT, WALL_LEN, WALL_TIER } from './data.js?v=33';
+import { BUILDINGS, UNITS, START, CARRY, POP_MAX, MILITIA, HALLS, HERO_XP, ABILITIES, ITEMS, CAMP_UNITS, RACE_KIT, armorCut, FORT, WALL_LEN, WALL_TIER } from './data.js?v=34';
 import { wallMesh, setDoor } from './walls.js?v=1';
 import { createGore } from './gore.js?v=1';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -13,7 +13,7 @@ import { model } from './assets.js?v=22';
 import { makePerson } from './people.js?v=22';
 import { makeVFX } from './vfx3d.js?v=22';
 import { kayReady, makeKayHero, kayWeapon } from './kayhero.js?v=24';
-import { KU, kuReady, makeKayUnit } from './kayunit.js?v=24';
+import { KU, kuReady, makeKayUnit } from './kayunit.js?v=25';
 import { makeHawk, animateHawk } from './hawk.js?v=22';
 import { decorate, tickSmoke, BUILDING_FIT } from './decor.js?v=22';
 import { MINES, BASES, RACES, CAMPS, TOWERS, BOSS, MAP_TYPE, heightAt } from './layout.js?v=27';

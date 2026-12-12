@@ -10,14 +10,15 @@ const K = { chars: {}, w: {}, clips: {}, ready: false, xReady: false, p: null };
 const STAFF_UP = .42;
 export const KU = {
   // human soldiers
-  peasant:  { base: 'Ranger', hide: ['Ranger_Cape', 'Ranger_Quiver'], wr: 'axe_2handed', wrS: .7, height: 2.6, atk: ['Melee_1H_Attack_Chop'], worker: true },
+  /* Dec 2026: the peasant is now a small, stocky farmer in earth-brown clothes and a wide straw hat — easy to tell from the soldiers */
+  peasant:  { base: 'Barbarian', hide: ['Barbarian_BearHat', 'Barbarian_Cape'], tint: { Barbarian_Body: '#c89a62', Barbarian_LegLeft: '#7a5a3a', Barbarian_LegRight: '#7a5a3a' }, hat: '#e8c65a', wr: 'axe_2handed', wrS: .5, height: 2.05, atk: ['Melee_1H_Attack_Chop'], worker: true },
   footman:  { base: 'Knight', hide: ['Knight_Cape', 'Knight_HelmetVisor'], wr: 'sword_1handed', wl: 'shield_badge_color', height: 2.9, atk: ['Melee_1H_Attack_Chop', 'Melee_1H_Attack_Slice_Diagonal', 'Melee_1H_Attack_Slice_Horizontal'] },
   archer:   { base: 'Ranger', wl: 'bow_withString', idle: 'Ranged_Bow_Idle', height: 2.8, shoot: 'Ranged_Bow_Release' },
   knight:   { base: 'Knight', wr: 'sword_1handed', wl: 'shield_badge_color', height: 3.35, atk: ['Melee_1H_Attack_Chop', 'Melee_1H_Attack_Slice_Diagonal', 'Melee_Block_Attack'] },
   priest:   { base: 'Ranger', hide: ['Ranger_Head', 'Ranger_Quiver', 'Ranger_Cape'], add: [['Barbarian', 'Barbarian_Head'], ['Mage', 'Mage_Cape']], tint: { Ranger_Body: '#fff4dc', Mage_Cape: '#ffe9a8' }, wr: 'staff', up: STAFF_UP, orb: '#ffd860', height: 2.8 },
   mage:     { base: 'Mage', wr: 'wand', orb: '#b070ff', height: 2.7 },
   // undead soldiers
-  acolyte:  { base: 'Skeleton_Minion', hide: ['Skeleton_Minion_Cloak'], add: [['Skeleton_Rogue', 'Skeleton_Rogue_Hood']], wr: 'dagger', height: 2.55, atk: ['Melee_1H_Attack_Chop'], worker: true, run: 'Skeletons_Walking' },
+  acolyte:  { base: 'Skeleton_Minion', hide: ['Skeleton_Minion_Cloak'], add: [['Skeleton_Rogue', 'Skeleton_Rogue_Hood']], tint: { Skeleton_Rogue_Hood: '#8a3ab8' }, wr: 'dagger', height: 2.05, atk: ['Melee_1H_Attack_Chop'], worker: true, run: 'Skeletons_Walking' },
   skeleton: { base: 'Skeleton_Minion', wr: 'Skeleton_Blade', wl: 'Skeleton_Shield_Large_A', wlS: .75, height: 2.8, atk: ['Melee_1H_Attack_Chop', 'Melee_1H_Attack_Slice_Diagonal', 'Melee_1H_Attack_Stab'] },
   cultist:  { base: 'Skeleton_Minion', add: [['Skeleton_Rogue', 'Skeleton_Rogue_Hood'], ['Skeleton_Rogue', 'Skeleton_Rogue_Cape']], wr: 'Skeleton_Crossbow', height: 2.8, shoot: 'Ranged_2H_Shoot' },
   abom:     { base: 'Skeleton_Warrior', wr: 'Skeleton_Axe', wrS: 1.4, idle: 'Melee_2H_Idle', height: 3.7, tint: { '*': '#c8e0b0' }, atk: ['Melee_2H_Attack_Chop', 'Melee_2H_Attack_Slice'] },
@@ -25,7 +26,7 @@ export const KU = {
   banshee:  { base: 'Skeleton_Rogue', hide: ['Skeleton_Rogue_LegLeft', 'Skeleton_Rogue_LegRight'], ghost: '#7ab8ff', float: .5, idle: 'Skeletons_Idle', run: 'Skeletons_Idle', height: 2.85 },
 
   // orc soldiers: adventurers re-proportioned (broad chest, heavy arms, smaller head, a forward hunch), green skin and tusks
-  peon:     { base: 'Barbarian', hide: ['Barbarian_BearHat'], skin: 'orc', cloth: 'peon', orc: { bulk: .55, tusk: .7 }, wr: 'axe_2handed', wrS: .55, height: 2.6, atk: ['Melee_1H_Attack_Chop'], worker: true },
+  peon:     { base: 'Barbarian', hide: ['Barbarian_BearHat'], skin: 'orc', cloth: 'peon', orc: { bulk: .55, tusk: .7 }, hat: '#a8743a', wr: 'axe_2handed', wrS: .45, height: 2.05, atk: ['Melee_1H_Attack_Chop'], worker: true },   /* small peon in a leather work hat */
   grunt:    { base: 'Barbarian', hide: ['Barbarian_BearHat'], skin: 'orc', cloth: 'grunt', orc: { bulk: 1, tusk: 1, spikes: true, topknot: true }, wr: 'Skeleton_Axe', wrS: .8, wl: 'Skeleton_Shield_Large_A', wlS: .55, height: 2.9, atk: ['Melee_1H_Attack_Chop', 'Melee_1H_Attack_Slice_Diagonal', 'Melee_1H_Attack_Slice_Horizontal'] },
   headhunter: { base: 'Ranger', hide: ['Ranger_Cape', 'Ranger_Quiver', 'Ranger_Hood'], skin: 'troll', cloth: 'troll', orc: { bulk: .2, tall: 1.12, tusk: 1.5, mohawk: '#e2452f', hunch: .28 }, spear: true, height: 2.8, shoot: 'Ranged_Magic_Shoot' },
   tauren:   { base: 'Barbarian', hide: ['Barbarian_BearHat'], skin: 'tauren', cloth: 'tauren', orc: { bulk: 1.45, horns: 1, snout: true, hunch: .2 }, wr: 'Skeleton_Axe', wrS: 1.05, idle: 'Melee_2H_Idle', height: 3.35, atk: ['Melee_2H_Attack_Chop', 'Melee_2H_Attack_Slice'] },
@@ -33,7 +34,7 @@ export const KU = {
   shaman:   { base: 'Mage', hide: ['Mage_Hat'], skin: 'orc', cloth: 'shaman', orc: { bulk: .6, tusk: .9, horns: .55 }, wr: 'staff', up: .42, orb: '#7ec8ff', height: 2.7 },
 
   // night elves: slim and tall, lavender skin, long ears; the worker is a floating wisp of light
-  wisp:     { wisp: '#9fe8ff', height: 2.6, worker: true },
+  wisp:     { wisp: '#9fe8ff', height: 2.0, worker: true },
   sentinel: { base: 'Rogue', skin: 'nelf', orc: { bulk: -.22, tall: 1.12, head: .9, hunch: -.04, ears: 1 }, wr: 'sword_1handed', wl: 'dagger', height: 2.9, idle: 'Idle_B', atk: ['Melee_Dualwield_Attack_Slice', 'Melee_Dualwield_Attack_Chop', 'Melee_Dualwield_Attack_Stab'] },
   earcher:  { base: 'Rogue', skin: 'nelf', orc: { bulk: -.25, tall: 1.12, head: .9, hunch: -.04, ears: 1 }, wl: 'bow_withString', idle: 'Ranged_Bow_Idle', height: 2.8, shoot: 'Ranged_Bow_Release' },
   druid:    { base: 'Mage', hide: ['Mage_Hat'], skin: 'nelf', orc: { bulk: -.15, tall: 1.08, head: .92, hunch: .05, ears: 1, antlers: 1 }, wr: 'staff', up: .42, orb: '#8dff6a', height: 2.8 },
@@ -142,6 +143,12 @@ export function makeKayUnit(THREE, spec, { height, inject, shadows = true, team 
     const tip = new THREE.Mesh(new THREE.ConeGeometry(.16, .55, 4), M('#c8ccd2')); tip.position.y = 2.05; sp.add(tip);
     const wrap = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, .3, 6), M('#b8402c')); wrap.position.y = 1.6; sp.add(wrap);
     sp.traverse(o => { if (o.isMesh) o.castShadow = shadows; }); sl.add(sp); } }
+  /* a wide-brimmed straw hat on the head bone */
+  if (spec.hat) { let hb = null; m.traverse(o => { if (!hb && o.isBone && /^head$/i.test(o.name)) hb = o; });
+    if (hb) { const hm = mat(new THREE.MeshStandardMaterial({ color: spec.hat, roughness: .9, flatShading: true }), 'hat'), band2 = mat(new THREE.MeshStandardMaterial({ color: '#8a3a2a', roughness: .8, flatShading: true }), 'hatband');
+      const hat = new THREE.Group(), brim = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.1, .08, 12), hm), crown = new THREE.Mesh(new THREE.CylinderGeometry(.42, .58, .5, 10), hm), rib = new THREE.Mesh(new THREE.CylinderGeometry(.6, .6, .12, 10), band2);
+      crown.position.y = .28; rib.position.y = .1; hat.add(brim, crown, rib); hat.traverse(o => { if (o.isMesh) o.castShadow = shadows; });
+      const ws = new THREE.Vector3(); hb.getWorldScale(ws); hat.scale.setScalar(.62 / Math.max(.001, ws.x)); hat.position.y = .62 / Math.max(.001, ws.y); hb.add(hat); } }
   /* workers swap the axe for a builder's hammer while building or repairing */
   let hammer = null;
   if (spec.worker) { const sl = m.getObjectByName('handslot.r') || m.getObjectByName('handslotr'); if (sl) { const M2 = (c, o = {}) => { const x = new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .7, flatShading: true }, o)); if (inject) { x.onBeforeCompile = inject; x.customProgramCacheKey = () => 'fow1'; } return x; };

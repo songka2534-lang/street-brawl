@@ -31,7 +31,7 @@ export const BUILD_MENU = ['hall', 'house', 'barracks', 'lumber', 'smith', 'towe
 
 /* attack: dmg range [min,max], range (edge to edge), cd seconds, hit = seconds into the swing when damage lands */
 export const UNITS = {
-  peasant: { name: 'ชาวนา', height: 2.6, key: 'P', gold: 75, wood: 0, time: 15, pop: 1, hp: 220, armor: 0, speed: 11, vision: 22, radius: 1.5, worker: true, role: 'peasant',
+  peasant: { name: 'ชาวนา', height: 2.05, key: 'P', gold: 75, wood: 0, time: 15, pop: 1, hp: 220, armor: 0, speed: 11, vision: 22, radius: 1.5, worker: true, role: 'peasant',
     attack: { dmg: [5, 6], range: 1.2, cd: 2, hit: .35, anim: 'Sword_Regular_A' }, desc: 'ขุดทอง ตัดไม้ สร้างและซ่อมอาคาร' },
   footman: { name: 'ทหารราบ', height: 2.9, key: 'F', gold: 135, wood: 0, time: 20, pop: 2, hp: 420, armor: 2, speed: 10, vision: 26, radius: 1.7, role: 'footman',
     attack: { dmg: [12, 13], range: 1.4, cd: 1.35, hit: .38, anim: ['Sword_Regular_A', 'Sword_Regular_B', 'Sword_Regular_C'] }, desc: 'ทหารประชิด เลือดหนา มีโล่' },
@@ -148,7 +148,7 @@ Object.assign(BUILDINGS, {
   roost:      { name: 'รังไวเวิร์น', key: 'G', gold: 150, wood: 140, time: 60, size: 12, hp: 1000, armor: 5, orc: true, tier: 3, vision: 30, trains: ['wyvern'], desc: 'ผลิตไวเวิร์น สัตว์บินขว้างหอก' }
 });
 Object.assign(UNITS, {
-  peon:       { ...UNITS.peasant, name: 'พีออน', role: 'peon', hp: 250, desc: 'คนงานออร์ค ขุดทอง ตัดไม้ สร้างอาคาร' },
+  peon:       { ...UNITS.peasant, height: 2.05, name: 'พีออน', role: 'peon', hp: 250, desc: 'คนงานออร์ค ขุดทอง ตัดไม้ สร้างอาคาร' },
   grunt:      { name: 'กรันท์', key: 'G', gold: 190, wood: 0, time: 24, pop: 3, hp: 640, armor: 1, speed: 10, vision: 26, radius: 1.8, role: 'grunt', height: 6,
     attack: { dmg: [17, 20], range: 1.5, cd: 1.5, hit: .4, anim: ['Sword_Regular_A', 'Sword_Regular_B', 'Sword_Regular_C'] }, desc: 'นักรบออร์คเลือดหนา ตีแรง' },
   headhunter: { name: 'โทรลล่าหัว', key: 'H', gold: 150, wood: 25, time: 22, pop: 2, hp: 320, armor: 0, speed: 10, vision: 30, radius: 1.6, role: 'headhunter', height: 6.2,
@@ -206,7 +206,7 @@ Object.assign(BUILDINGS, {
   boneyard:   { name: 'สุสานมังกร', key: 'G', gold: 150, wood: 150, time: 60, size: 12, hp: 1000, armor: 5, demon: true, tier: 3, vision: 30, trains: ['wyrm'], desc: 'ผลิตมังกรน้ำแข็ง พ่นลมเย็นวงกว้าง' }
 });
 Object.assign(UNITS, {
-  acolyte:  { ...UNITS.peasant, name: 'สาวกลัทธิ', role: 'acolyte', hp: 220, desc: 'คนงานปีศาจ ขุดทอง ตัดไม้ สร้างอาคาร' },
+  acolyte:  { ...UNITS.peasant, height: 2.05, name: 'สาวกลัทธิ', role: 'acolyte', hp: 220, desc: 'คนงานปีศาจ ขุดทอง ตัดไม้ สร้างอาคาร' },
   skeleton: { name: 'ทหารโครงกระดูก', key: 'K', gold: 130, wood: 0, time: 18, pop: 2, hp: 400, armor: 1, speed: 11.5, vision: 26, radius: 1.6, creature: 'skeleton', csize: 2.8,
     attack: { dmg: [12, 14], range: 1.4, cd: 1.2, hit: .4 }, desc: 'นักรบกระดูก ถูก เร็ว ตีถี่' },
   cultist:  { name: 'นักธนูลัทธิมืด', height: 2.8, key: 'R', gold: 165, wood: 30, time: 22, pop: 2, hp: 300, armor: 0, speed: 10, vision: 30, radius: 1.6, role: 'cultist',
@@ -280,7 +280,7 @@ Object.assign(BUILDINGS, {
   wind:         { name: 'บรรพไม้แห่งสายลม', key: 'G', gold: 150, wood: 140, time: 60, size: 12, hp: 1000, armor: 5, elf: true, tier: 3, vision: 30, trains: ['moonbat'], desc: 'ผลิตค้างคาวจันทรา หน่วยบิน' }
 });
 Object.assign(UNITS, {
-  wisp:     { ...UNITS.peasant, name: 'ผู้เก็บเกี่ยว', role: 'wisp', hp: 220, desc: 'คนงานเอลฟ์ ขุดทอง ตัดไม้ สร้างอาคาร' },
+  wisp:     { ...UNITS.peasant, height: 2.05, name: 'ผู้เก็บเกี่ยว', role: 'wisp', hp: 220, desc: 'คนงานเอลฟ์ ขุดทอง ตัดไม้ สร้างอาคาร' },
   sentinel: { name: 'ผู้พิทักษ์', key: 'S', gold: 150, wood: 20, time: 20, pop: 2, hp: 480, armor: 2, speed: 11, vision: 28, radius: 1.7, role: 'sentinel', height: 6,
     attack: { dmg: [15, 17], range: 1.5, cd: 1.3, hit: .38, anim: ['Sword_Regular_A', 'Sword_Regular_B', 'Sword_Regular_C'] }, desc: 'นักรบเอลฟ์ว่องไว' },
   earcher:  { name: 'นักธนูเอลฟ์', key: 'A', gold: 130, wood: 10, time: 18, pop: 2, hp: 260, armor: 0, speed: 10.5, vision: 32, radius: 1.6, role: 'earcher', height: 5.8,
