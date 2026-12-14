@@ -1,7 +1,7 @@
 import { ITEMS, SETS } from './shop.js?v=1210a';
 import { icon, SPELLS } from './icons.js?v=1209x';
 import { heroSelect } from './select.js?v=1210c';
-import { homeCSS, homeHTML, heroStage } from './home.js?v=1210c';
+import { homeCSS, homeHTML, heroStage } from './home.js?v=1214a';
 import { createSfx } from './sfx.js?v=1209v';
 /* Thunder Valley MOBA — single-player combat slice: hero, minion waves, towers, nexus, gold, items */
 const CSS = `
@@ -108,9 +108,10 @@ const BASE = { tank: { atk: 60, ap: 0, armor: 60, mr: 40, as: .9, range: 3.8 }, 
 /* new heroes start from their archetype's base and get a nudge */
 for (const [k, a, t] of [['skwar', 'tank', { atk: 62, armor: 56 }], ['skmage', 'mage', { ap: 85 }], ['skrogue', 'assassin', { atk: 88 }], ['skxbow', 'marksman', { atk: 64 }], ['slime', 'tank', { atk: 55, armor: 58, mr: 46 }], ['bat', 'assassin', { atk: 82, as: 1.2 }], ['dragon', 'fighter', { atk: 72, mr: 40 }]]) BASE[k] = Object.assign({}, BASE[a], t);
 const MIN = { m: { hp: 380, atk: 28, range: 2.6, as: 1, armor: 10, speed: 5, gold: 40 }, g: { hp: 260, atk: 38, range: 8, as: .9, armor: 0, speed: 5, gold: 40 }, c: { hp: 850, atk: 70, range: 9, as: .6, armor: 30, speed: 4.4, gold: 80 } };
-const LANES = ['top', 'mid', 'bot'];
+let LANES = ['top', 'mid', 'bot'], NL = 3, MIDI = 1, DMK = false;   // set per map in createGame
 
 export function createGame(A) {
+  LANES = A.laneNames || ['top', 'mid', 'bot']; NL = LANES.length; MIDI = NL === 3 ? 1 : 0; DMK = A.mapK === 'demon';
   const ARCH = {}; for (const h of A.HD) ARCH[h.kit] = h.arch || h.kit; const AR = k => ARCH[k] || k;
   const { THREE, scene } = A;
   const safe = f => f && ((...a) => { if (!G.on || !P) return; try { f(...a); } catch (e) { console.warn('game fx', e); } });
@@ -150,7 +151,7 @@ export function createGame(A) {
   /* ---------- structures (towers, nexus) from the map ---------- */
   function structs() {
     for (const t of A.towers) t.g.visible = true;
-    for (const t of A.towers) if (G.mode === 3 && !(t.lane === 'mid' && t.tier < 2)) t.g.visible = false; else units.push(mkUnit({ kind: 'tower', team: t.team, lane: t.lane, laneK: t.lane, lu: laneU(Math.max(0, LANES.indexOf(t.lane)), t.g.position.x, t.g.position.z).u, tier: t.tier, g: t.g, x: t.g.position.x, z: t.g.position.z, y: t.g.position.y, max: [4000, 4500, 5000][t.tier], atk: 260, as: .9, range: 13, armor: 60, mr: 60, radius: 2.8, bw: 92, col: t.team === 'b' ? '#4fa3ff' : '#e24b4a', bh: 13.5 }));
+    for (const t of A.towers) if (G.mode === 3 && !(t.lane === LANES[MIDI] && t.tier < 2)) t.g.visible = false; else units.push(mkUnit({ kind: 'tower', team: t.team, lane: t.lane, laneK: t.lane, lu: laneU(Math.max(0, LANES.indexOf(t.lane)), t.g.position.x, t.g.position.z).u, tier: t.tier, g: t.g, x: t.g.position.x, z: t.g.position.z, y: t.g.position.y, max: [4000, 4500, 5000][t.tier], atk: 260, as: .9, range: 13, armor: 60, mr: 60, radius: 2.8, bw: 92, col: t.team === 'b' ? '#4fa3ff' : '#e24b4a', bh: 13.5 }));
     for (const n of A.nexi) units.push(mkUnit({ kind: 'nexus', team: n.team, g: n.g, x: n.g.position.x, z: n.g.position.z, y: n.g.position.y, max: 7000, atk: 300, as: .9, range: 12, armor: 60, mr: 60, radius: 7.5, bw: 120, col: n.team === 'b' ? '#4fa3ff' : '#e24b4a', bh: 15 }));
   }
   function mkUnit(o) { const u = Object.assign({ id: ++uid, alive: true, hp: o.max, mp: 0, mpMax: 0, ap: 0, mr: 0, armor: 0, cd: 0, speed: 0, radius: .8, y: A.gy(o.x, o.z), shield: 0, shieldEnd: 0, dr: 0, drEnd: 0, slowK: 0, slowEnd: 0, spdK: 0, spdEnd: 0, stunEnd: 0, invisUntil: 0, invulnUntil: 0, burn: null }, o);
@@ -178,7 +179,7 @@ export function createGame(A) {
     const lL = limb(-.17, .95), lR = limb(.17, .95), aL = limb(-.42, 1.62), aR = limb(.42, 1.62); add(SG.leg, NM, lL); add(SG.leg, NM, lR); add(SG.arm, NM, aL); add(SG.arm, NM, aR);
     if (type === 'm') { add(SG.helmK, NM); add(SG.plume, tm); add(SG.sword, NM, aR); add(SG.shield, tm, aL); } else { add(SG.helmG, NM); add(SG.strap, NM); const mu = add(SG.musket, NM, aR); mu.position.set(0, -.62, .1); }
     g.scale.setScalar(1.2); g.userData = { lL, lR, aL, aR }; return g; }
-  function spawnWave() { wave++; for (const team of ['b', 'r']) for (let li = 0; li < 3; li++) { if (G.mode === 3 && li !== 1) continue; const types = ['m', 'm', 'm', 'g', 'g']; if (wave % 3 === 0) types.push('c');
+  function spawnWave() { wave++; for (const team of ['b', 'r']) for (let li = 0; li < NL; li++) { if (G.mode === 3 && li !== MIDI) continue; const types = ['m', 'm', 'm', 'g', 'g']; if (wave % 3 === 0) types.push('c');
       types.forEach((ty, k) => { const C = A.lanes[li], len = C.getLength(), du = (k * 2.2 + 1) / len, u0 = team === 'b' ? .035 - du : .965 + du, p = C.getPointAt(Math.min(1, Math.max(0, u0))), st = MIN[ty];
         const mb = minBuff[team] > 0 ? 1 : 0, m = mkUnit({ kind: 'minion', type: ty, team, lane: li, u: u0, len, lat: rr(-1.6, 1.6), x: p.x, z: p.z, max: st.hp * (mb ? 1.5 : 1), atk: st.atk * (mb ? 1.3 : 1), range: st.range, as: st.as, armor: st.armor, speed: st.speed, radius: ty === 'c' ? 1.4 : .7, col: team === 'b' ? '#4fa3ff' : '#e24b4a', bw: ty === 'c' ? 54 : 40, bh: ty === 'c' ? 3.4 : 3.3, ph: R() * 6 });
         m.g = minionMesh(team, ty); m.g.position.set(p.x, A.gy(p.x, p.z), p.z); scene.add(m.g); units.push(m); }); } for (const tm of ['b', 'r']) if (minBuff[tm] > 0) minBuff[tm]--; }
@@ -754,7 +755,7 @@ export function createGame(A) {
     el.className = 'gmk' + (ours ? '' : ' foe'); void el.offsetWidth; el.classList.add('on'); clearTimeout(mkTO); mkTO = setTimeout(() => el.classList.remove('on'), 2600);
     setTimeout(() => SFX.play('multi', null, k === P ? 1 : ours ? .8 : .6, n / 2), 250); }
   /* ---------- death recap: who killed you and with what (last 10 s of damage) ---------- */
-  const JGN = { dragon: 'มังกร', golem: 'ยักษ์หิน', blue: 'ภูตน้ำเงิน', red: 'ภูตแดง', small: 'สไลม์', frog: 'กบ', crab: 'ปู' };
+  const JGN = { dragon: 'มังกร', golem: DMK ? 'โกเลม' : 'ยักษ์หิน', blue: 'ภูตน้ำเงิน', red: 'ภูตแดง', small: 'สไลม์', frog: 'กบ', crab: 'ปู' };
   function dmgLabel(src, o) { if (o.lbl) return o.lbl; if (!src) return 'พื้นที่ฐานศัตรู'; if (src.kind === 'tower') return 'ยิงป้อม'; if (src.kind === 'nexus') return 'คริสตัลหลัก'; if (src.kind === 'minion') return 'ครีป';
     if (src.kind === 'jungle') return JGN[src.sub] || 'มอนป่า'; if (o.ba) return 'ตีปกติ';
     const hd = src === P ? HD() : A.HD[src.hi], i = G.T - (src.lastSkT === undefined ? -99 : src.lastSkT) < 4.5 ? src.lastSkI : -1, sk = hd && i >= 0 ? hd.sk[i + 1] : null;
@@ -823,11 +824,12 @@ export function createGame(A) {
     if (!P.alive) { const n = Math.max(1, Math.ceil((P.deadUntil || G.T) - G.T)), rs = q('[data-rsp]'); if (rs.classList.contains('on')) { const b = q('[data-rspn]'); if (b.textContent !== String(n)) b.textContent = n; } else q('[data-msg]').textContent = 'เกิดใหม่ใน ' + n + ' วิ'; } else if (q('[data-rsp].on')) hideRecap(); }
   const escH = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   /* ---------- minimap ---------- */
-  let MM = null, mmLook = null; const MMX = 114;
+  let MM = null, mmLook = null; const MMX = DMK ? 272 : 114;
   function mmInit() { const cv = hud && hud.querySelector('[data-mm]'); if (!cv) return null; const S = cv.clientWidth || 170, dpr = Math.min(2, devicePixelRatio || 1); cv.width = S * dpr; cv.height = S * dpr;
     const bg = document.createElement('canvas'); bg.width = cv.width; bg.height = cv.height; const g = bg.getContext('2d'), k = cv.width / (2 * MMX), P2 = (x, z) => [(x + MMX) * k, (z + MMX) * k];
     g.fillStyle = '#25402d'; g.fillRect(0, 0, bg.width, bg.height); g.fillStyle = 'rgba(20,50,30,.55)'; [[-45, -45], [45, 45], [-60, 10], [10, -60], [60, -10], [-10, 60]].forEach(([x, z]) => { g.beginPath(); g.arc(...P2(x, z), 18 * k, 0, 7); g.fill(); });
-    g.strokeStyle = '#3f86b8'; g.lineCap = 'round'; g.lineWidth = 9 * k; g.beginPath(); for (let i = 0; i <= 60; i++) { const sv = -1 + 2 * i / 60, b = sv * 126, off = Math.sin(sv * Math.PI * 2.3) * 7, [x, y] = P2(b + off * .7071, b - off * .7071); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+    if (DMK && A.mapShape) { g.fillStyle = '#140d1c'; g.fillRect(0, 0, bg.width, bg.height); g.fillStyle = '#3a2c4a'; g.beginPath(); A.mapShape.forEach(([x, z], i) => { const [a, b] = P2(x, z); i ? g.lineTo(a, b) : g.moveTo(a, b); }); g.closePath(); g.fill(); }
+    else { g.strokeStyle = '#3f86b8'; g.lineCap = 'round'; g.lineWidth = 9 * k; g.beginPath(); for (let i = 0; i <= 60; i++) { const sv = -1 + 2 * i / 60, b = sv * 126, off = Math.sin(sv * Math.PI * 2.3) * 7, [x, y] = P2(b + off * .7071, b - off * .7071); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
     g.strokeStyle = '#c4a46c'; g.lineWidth = 4.2 * k; for (const C of A.lanes) { g.beginPath(); for (let i = 0; i <= 60; i++) { const p = C.getPointAt(i / 60), [x, y] = P2(p.x, p.z); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
     for (const [t, c] of [['b', '#2f6fd6'], ['r', '#d64a3a']]) { const [x, y] = P2(A.FOUNT[t][0], A.FOUNT[t][1]); g.fillStyle = c; g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 1.5 * dpr; g.beginPath(); g.arc(x, y, 12 * k, 0, 7); g.fill(); g.stroke(); }
     const look = e => { const r = cv.getBoundingClientRect(); mmLook = { x: ((e.clientX - r.left) / r.width) * 2 * MMX - MMX, z: ((e.clientY - r.top) / r.height) * 2 * MMX - MMX }; };
@@ -874,14 +876,14 @@ export function createGame(A) {
     return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, b[0] - a[0], b[1] - a[1]]; }
   /* walking out of base without cutting through the nexus: blue waypoints per lane; red uses the mirror of the opposite lane */
   const WPB = [[[-97, 78]], [[-97, 76]], [[-78, 97]]];
-  const wayPts = (team, li) => team === 'b' ? WPB[li] : WPB[2 - li].map(([x, z]) => [-x, -z]);
+  const wayPts = (team, li) => { if (DMK) { const p = A.lanes[li].getPointAt(team === 'b' ? .01 : .99); return [[p.x, p.z]]; } return team === 'b' ? WPB[li] : WPB[2 - li].map(([x, z]) => [-x, -z]); };
   const spawnPt = team => team === 'b' ? [A.FOUNT.b[0] + 6, A.FOUNT.b[1] - 6] : [A.FOUNT.r[0] - 6, A.FOUNT.r[1] + 6];
   const ringG = new THREE.RingGeometry(1.15, 1.45, 36), ringM = { b: new THREE.MeshBasicMaterial({ color: '#4fa3ff', transparent: true, opacity: .85, depthWrite: false, side: THREE.DoubleSide }), r: new THREE.MeshBasicMaterial({ color: '#ff5a4a', transparent: true, opacity: .85, depthWrite: false, side: THREE.DoubleSide }) };
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  function assignLanes(list, extra) { /* list: bots of one team; extra: lane already covered by the player */ const cnt = [0, 0, 0]; if (extra >= 0) cnt[extra]++;
-    for (const b of list) { const l = ROLE_LANE[b.kit]; if (l >= 0) { b.lane = l; cnt[l]++; } else b.roam = true; }
+  function assignLanes(list, extra) { /* list: bots of one team; extra: lane already covered by the player */ const cnt = Array(NL).fill(0); if (extra >= 0) cnt[extra]++;
+    for (const b of list) { let l = ROLE_LANE[b.kit]; if (NL === 2 && l >= 0) l = l === 2 ? 1 : 0; if (l >= 0) { b.lane = l; cnt[l]++; } else b.roam = true; }
     for (const b of list) if (b.roam) { b.lane = cnt.indexOf(Math.min(...cnt)); cnt[b.lane]++; }
-    for (let li = 0; li < 3; li++) if (!cnt[li]) { const mx = cnt.indexOf(Math.max(...cnt)), b = list.find(o => o.lane === mx && !o.roam) || list.find(o => o.lane === mx); if (b) { b.lane = li; cnt[mx]--; cnt[li]++; } } }
+    for (let li = 0; li < NL; li++) if (!cnt[li]) { const mx = cnt.indexOf(Math.max(...cnt)), b = list.find(o => o.lane === mx && !o.roam) || list.find(o => o.lane === mx); if (b) { b.lane = li; cnt[mx]--; cnt[li]++; } } }
   function makeBot(hi, team, opt = {}) { const h = A.HD[hi], b0 = BASE[h.kit], D = opt.D || DIFF[RUNCFG[team]] || DIFF.normal, H = A.makeRigHero(h.kit); H.root.visible = true; const [sx, sz] = spawnPt(team);
     const u = mkUnit({ kind: 'hero', bot: true, team, kit: h.kit, hi, name: opt.name || h.n, H, g: H.root, x: sx + rr(-3, 3), z: sz + rr(-3, 3), max: A.HPMAX(h) * D.hp, mpMax: A.MPMAX[h.kit], atk: b0.atk, ap: b0.ap, armor: b0.armor, mr: b0.mr, as: b0.as, range: b0.range, ranged: b0.ranged, speed: 9, radius: .9, bw: 96, col: team === 'b' ? '#4fa3ff' : '#e24b4a', bh: 4.5 });
     Object.assign(u, { D, mp: u.mpMax, base: { ...b0, hp: u.max, mp: u.mpMax }, yaw: team === 'b' ? Math.PI * .75 : -Math.PI * .25, sk: [0, 0, 0, 0, 0], anim: null, animEnd: 0, atkN: 0, crit: 0, cdr: 0, ls: 0, apen: 0, mpen: 0, mpenF: 0, passT: 0, tankShT: -99, gold: 300, inv: [], thinkT: R() * .5, mode: 'go', path: [], lat: rr(-1.8, 1.8), engT: -99, stuckT: 0, roamT: rr(70, 100), vx: 0, vz: 0 });
@@ -892,7 +894,7 @@ export function createGame(A) {
     const rb = remotes.filter(p => p.team === 'b'), rr_ = remotes.filter(p => p.team === 'r');
     const NT = G.mode === 3 ? 3 : 5, allies = heroesFor(NT - 1 - rb.length, new Set([G.heroIdx, ...rb.map(p => p.hi)])).map(i => makeBot(i, 'b'));
     const foes = heroesFor(NT - rr_.length, new Set(rr_.map(p => p.hi))).map(i => makeBot(i, 'r'));
-    assignLanes(allies, ROLE_LANE[KIT()] >= 0 ? ROLE_LANE[KIT()] : 1); assignLanes(foes, -1); if (G.mode === 3) for (const b of [...allies, ...foes, ...bots]) { b.lane = 1; b.roam = false; }
+    assignLanes(allies, ROLE_LANE[KIT()] >= 0 ? (NL === 2 ? (ROLE_LANE[KIT()] === 2 ? 1 : 0) : ROLE_LANE[KIT()]) : MIDI); assignLanes(foes, -1); if (G.mode === 3) for (const b of [...allies, ...foes, ...bots]) { b.lane = MIDI; b.roam = false; }
     for (const b of [...allies, ...foes]) { skinU(b, R() < .45 ? 0 : 1 + Math.floor(R() * 3)); b.path = [...wayPts(b.team, b.lane).map(p => [...p]), lanePt(b.lane, b.team === 'b' ? .05 : .95).slice(0, 2)]; bots.push(b); units.push(b); } }
   function botStats(b) { const s = parseSt(b.inv), bs = b.base, D = b.D, hr = b.hp / b.max, mr = b.mp / b.mpMax;
     b.atk = (bs.atk + s.atk) * D.dmg; b.ap = (bs.ap + s.ap) * D.dmg; b.armor = bs.armor + s.armor; b.mr = bs.mr + s.mr; b.as = bs.as * (1 + s.as); b.crit = Math.min(1, s.crit); b.cdr = Math.min(.4, s.cdr);
@@ -949,7 +951,7 @@ export function createGame(A) {
     else if (k === 'marksman') { if (d < 28 && th < .45 && botCast(b, 2, A_())) return; if (d < 4.5 && hr < .7 && botCast(b, 1, t)) return; if (d < 12) botCast(b, 0, A_()); }
     else if (k === 'support') { if (hr < .45 && botCast(b, 2)) return; if (d < 7 && botCast(b, 0, A_())) return; if (b.hitT > G.T - 1 && hr < .8) botCast(b, 1); } }
   function botThink(b) { const D = b.D, team = b.team, foe = team === 'b' ? 'r' : 'b', hr = b.hp / b.max; b.tgt = null; b.goal = null; b.coll = false; botShop(b);
-    if (b.roam && G.mode !== 3 && b.mode === 'lane' && G.T > b.roamT) { b.roamT = G.T + rr(60, 100); const opts = [0, 1, 2].filter(l => l !== b.lane); b.lane = opts[Math.floor(R() * opts.length)]; }
+    if (b.roam && G.mode !== 3 && b.mode === 'lane' && G.T > b.roamT) { b.roamT = G.T + rr(60, 100); const opts = LANES.map((_, i) => i).filter(l => l !== b.lane); b.lane = opts[Math.floor(R() * opts.length)]; }
     const heroesNear = units.filter(o => o.kind === 'hero' && o.alive && o !== b && dist(o, b) < 20), foes = heroesNear.filter(o => o.team !== team && visible(o)), mates = heroesNear.filter(o => o.team === team);
     if (b.recall) { if (foes.some(f => dist(f, b) < 9)) botRecallCancel(b); else return; }
     if (b.mode === 'heal') { const [sx, sz] = spawnPt(team); if (hr > .93 && b.mp > b.mpMax * .75) botGo(b); else { b.goal = Math.hypot(b.x - sx, b.z - sz) > 4 ? [sx, sz] : null; return; } }
@@ -1041,7 +1043,7 @@ export function createGame(A) {
     const add = o => { const u = mkUnit(Object.assign({ kind: 'jungle', team: 'n', col: '#e8c35a' }, o)); u.alive = false; u.hp = u.max; u.respawnAt = o.first; units.push(u); return u; };
     J.slimes.forEach((g, i) => { const big = i % 3 === 0, h = J.home(g); add({ sub: 'small', g, x: h[0], z: h[1], hx: h[0], hz: h[1], max: big ? 1400 : 700, atk: big ? 45 : 28, as: .8, range: 2.4, armor: 20, mr: 20, radius: big ? 1.3 : .9, bw: big ? 56 : 40, bh: big ? 3.2 : 2.4, gold: big ? 30 : 15, re: 70, first: 30, speed: 6, leash: 10 }); });
     J.elems.forEach(g => { const h = J.home(g), blue = !!g.userData.blue; add({ sub: blue ? 'blue' : 'red', g, x: h[0], z: h[1], hx: h[0], hz: h[1], max: 3200, atk: 75, as: .7, range: 7, armor: 40, mr: 40, radius: 2, bw: 70, bh: 5.8, gold: 80, re: 90, first: 30, speed: 5, leash: 9 }); });
-    for (const [sub, g] of [['dragon', J.dragon], ['golem', J.golem]]) { const h = J.home(g); add({ sub, g, x: h[0], z: h[1], hx: h[0], hz: h[1], max: BOSSHP[sub][0], atk: BOSSATK[sub][0], as: .6, range: 12, armor: 60, mr: 60, radius: 4, bw: 120, bh: sub === 'dragon' ? 11 : 9.5, re: 180, first: 120, speed: 0, leash: 16 }); }
+    for (const [sub, g] of DMK ? [['golem', J.golem]] : [['dragon', J.dragon], ['golem', J.golem]]) { const h = J.home(g); add({ sub, g, x: h[0], z: h[1], hx: h[0], hz: h[1], max: BOSSHP[sub][0], atk: BOSSATK[sub][0], as: .6, range: 12, armor: 60, mr: 60, radius: 4, bw: 120, bh: sub === 'dragon' ? 11 : 9.5, re: 180, first: 120, speed: 0, leash: 16 }); }
     J.frogCamps.forEach(c => c.frogs.forEach(f => add({ sub: 'frog', g: f.g, fr: f, x: f.g.position.x, z: f.g.position.z, hx: c.x, hz: c.z, max: 500, atk: 0, radius: .9, bw: 36, bh: 2.2, gold: 15, re: 60, first: 30, passive: true })));
     J.crabs.forEach(c => add({ sub: 'crab', g: c.g, fr: c, x: c.g.position.x, z: c.g.position.z, hx: c.g.position.x, hz: c.g.position.z, max: 1200, atk: 0, radius: 1.2, bw: 44, bh: 2.8, gold: 60, re: 120, first: 30, passive: true }));
     for (const u of units) if (u.kind === 'jungle') { u.ns = 1; jgHide(u, true); } J.form(0); J.setRiver(true); }
@@ -1050,7 +1052,7 @@ export function createGame(A) {
   function jgShow(u, form) { if (u.sub === 'dragon' || u.sub === 'golem') { const f = form || 1; u.form = f; if (A.jungle) A.jungle.form(f); for (const o of units) if ((o.sub === 'dragon' || o.sub === 'golem') && o !== u && !o.alive && o.g) o.g.visible = false; }
     u.alive = true; u.x = u.hx; u.z = u.hz; u.y = A.gy(u.x, u.z); if (u.fr) u.fr.dead = false; else if (u.g) { u.g.visible = true; u.g.position.x = u.x; u.g.position.z = u.z; } syncBar(u); }
   function jgSpawn(u) { if (u.sub === 'dragon' || u.sub === 'golem') { const f = G.T < 480 ? 1 : G.T < 840 ? 2 : 3; u.max = BOSSHP[u.sub][f - 1]; u.atk = BOSSATK[u.sub][f - 1]; u.re = f === 3 ? 240 : 180; jgShow(u, f); } else jgShow(u); u.hp = u.max; u.hitT = -99; syncBar(u);
-    if (u.sub === 'dragon' && G.T < 125) msg('มังกรกับยักษ์หินเกิดแล้ว', '#c9a8ff', 2.5); }
+    if ((DMK ? u.sub === 'golem' : u.sub === 'dragon') && G.T < 125) msg(DMK ? 'โกเลมกลางเกาะตื่นแล้ว' : 'มังกรกับยักษ์หินเกิดแล้ว', '#c9a8ff', 2.5); }
   function jgFx(u, t, hit) { const a = pos(u, u.sub === 'dragon' ? 9 : u.sub === 'golem' ? 6 : u.sub === 'small' ? 1 : 3), b = pos(t, (t.bh || 3) * .5), H = () => { try { hit && hit(); } catch (e) { } };
     try { if (u.sub === 'small') after(.15, () => { H(); fx.fxHit(b, '#c8ffa8', .45); });
       else if (u.sub === 'blue' || u.sub === 'red') { const c = u.sub === 'blue' ? '#7fd0ff' : '#ff9a5a'; fx.fxBall(a, b, c, Math.max(.15, a.distanceTo(b) / 30), .4, () => { H(); fx.fxHit(b, c, .6); }); }
@@ -1070,11 +1072,11 @@ export function createGame(A) {
     u.y = A.gy(u.x, u.z); if (u.g) { u.g.position.x = u.x; u.g.position.z = u.z; if (u.sub === 'small') u.g.rotation.y = u.yaw || 0; } }
   function jgMsg(sub, team) { const ours = P && team === P.team;
     if (sub === 'dragon') msg(ours ? 'ทีมเราล้มมังกรได้! ตีแรงขึ้น 90 วิ' : 'ทีมศัตรูล้มมังกร!', ours ? '#c9a8ff' : '#ff9a8a', 3);
-    else if (sub === 'golem') msg(ours ? 'ทีมเราล้มยักษ์หินได้! ครีปแข็งแรงขึ้น 2 รอบ' : 'ทีมศัตรูล้มยักษ์หิน!', ours ? '#ffd08a' : '#ff9a8a', 3); }
+    else if (sub === 'golem') msg(DMK ? (ours ? 'ทีมเราล้มโกเลมได้! ตีแรงขึ้น 90 วิ ครีปแข็งแรงขึ้น 2 รอบ' : 'ทีมศัตรูล้มโกเลม!') : ours ? 'ทีมเราล้มยักษ์หินได้! ครีปแข็งแรงขึ้น 2 รอบ' : 'ทีมศัตรูล้มยักษ์หิน!', ours ? '#ffd08a' : '#ff9a8a', 3); }
   function jgDie(u, src) { const kb = src && src.kind === 'hero' ? src : u.lastHeroHit && u.lastHeroHit.kind === 'hero' && G.T - (u.hitT || -99) < 5 ? u.lastHeroHit : null;
     u.respawnAt = G.T + u.re; jgHide(u); if (!kb) return; const give = (h, v) => { if (h === P) gold(v, u); else if (h.bot) earn(h, v, u); };
     if (u.sub === 'dragon' || u.sub === 'golem') { const f = u.form || 1, v = [80, 120, 160][f - 1];
-      for (const h of units) if (h.kind === 'hero' && h.team === kb.team) { give(h, v); addXP(h, 200); if (u.sub === 'dragon') { h.dragonEnd = G.T + 90; h.dragonK = .08 * f; } }
+      for (const h of units) if (h.kind === 'hero' && h.team === kb.team) { give(h, v); addXP(h, 200); if (u.sub === 'dragon' || (DMK && u.sub === 'golem')) { h.dragonEnd = G.T + 90; h.dragonK = .08 * f; } }
       if (u.sub === 'golem') minBuff[kb.team] = 2; jgMsg(u.sub, kb.team); bc({ t: 'jk', sub: u.sub, tm: kb.team }); return; }
     give(kb, Math.round(u.gold * 1.5)); addXP(kb, Math.round(u.gold * 1.4));
     if (u.sub === 'blue') kb.buffB = G.T + 70; else if (u.sub === 'red') kb.buffR = G.T + 70;
@@ -1086,7 +1088,7 @@ export function createGame(A) {
       const mates = units.filter(h => h.kind === 'hero' && h.alive && h.team === team && dist(h, o) < 32).length; if (mates >= 2 || (o.aggro && o.aggro.team === team)) { b.tgt = o; if (dist(b, o) - o.radius > b.range - .3) { b.goal = [o.x, o.z]; b.coll = true; } botSpell(b, hr, foes, false); return true; } }
     if (!b.roam || hr < .45 || foes.some(f => dist(f, b) < 14)) return false;
     let best = null, bd = 1e9; for (const o of units) { if (o.kind !== 'jungle' || !o.alive || o.passive || o.sub === 'dragon' || o.sub === 'golem' || !mine(o)) continue; const d = dist(b, o); if (d < bd) { bd = d; best = o; } }
-    if (!best || bd > 95) return false; b.tgt = best; if (dist(b, best) - best.radius > b.range - .3) { b.goal = [best.x, best.z]; b.coll = true; } botSpell(b, hr, foes, false); return true; }
+    if (!best || bd > (DMK ? 160 : 95)) return false; b.tgt = best; if (dist(b, best) - best.radius > b.range - .3) { b.goal = [best.x, best.z]; b.coll = true; } botSpell(b, hr, foes, false); return true; }
   /* ---------- challenger spells + passive readouts ---------- */
   const SPD = Object.fromEntries(SPELLS.map(s => [s.id, s]));
   const PICON = { tank: 'tank2', fighter: 'fighter3', assassin: 'assa2', mage: 'mage1', marksman: 'atk:marksman', support: 'sup3', skwar: 'skw5', skmage: 'skm1', skrogue: 'skr2', skxbow: 'skx1', slime: 'sl5', bat: 'bat5', dragon: 'dr1' };
@@ -1310,7 +1312,7 @@ export function createGame(A) {
     const stg = on => { if (on) { const el = ov.querySelector('[data-stage]'); if (!el) return; try { if (!stage) stage = heroStage(A); stage.attach(el); stage.hero(A.HD[sel].kit, A.HD[sel].c, skinOf(sel)); } catch (e) { console.warn('home stage', e); stage = null; } } else if (stage) { stage.close(); stage = null; } };
     const kill = () => { stg(false); ov.remove(); };
     const draw = () => { let h = ''; A.home.enter();
-      if (mode === 'menu') { SFX.music(true); homeCSS(); ov.className = 'hm'; ov.innerHTML = homeHTML({ nm, hero: A.HD[sel], spell: SPD[mySpell] ? { id: mySpell, n: SPD[mySpell].n } : SPELLS[0], spells: SPELLS, icon, code: code0, busy: busy ? busyK : '', err, pnl, icat, S: A.settings, aim: SET, ver: A.appv, upd, nHero: A.HD.length, gm: MODE }); if (ov.style.display !== 'none') stg(true); return; }
+      if (mode === 'menu') { SFX.music(true); homeCSS(); ov.className = 'hm'; ov.innerHTML = homeHTML({ nm, hero: A.HD[sel], spell: SPD[mySpell] ? { id: mySpell, n: SPD[mySpell].n } : SPELLS[0], spells: SPELLS, icon, code: code0, busy: busy ? busyK : '', err, pnl, icat, S: A.settings, aim: SET, ver: A.appv, upd, nHero: A.HD.length, gm: MODE, map: DMK ? 'demon' : 'asni' }); if (ov.style.display !== 'none') stg(true); return; }
       ov.className = 'gh'; stg(false);
       if (mode === 'menu') h = `<h2>เล่นเกม</h2>${nameBox()}<div class="gmode"><button data-m="bot"><b>เล่นกับบอท</b><span>เล่นคนเดียว 5 ต่อ 5</span></button><button class="gold" data-m="host"><b>${busy ? 'กำลังสร้างห้อง…' : 'สร้างห้องออนไลน์'}</b><span>ได้รหัส 5 ตัว ส่งให้เพื่อน</span></button><button data-m="join"><b>เข้าห้องด้วยรหัส</b><span>กรอกรหัสที่เพื่อนส่งมา</span></button></div>${errP()}<button class="ggo2" data-x>ยกเลิก</button>`;
       else if (mode === 'bot') h = `<h2>เลือกฮีโร่</h2><p>5 ต่อ 5 · คุณ + บอททีมฟ้า 4 ตัว ปะทะบอททีมแดง 5 ตัว · บอทแบ่งเลนตามสายเอง</p>${grid()}${spRow()}
@@ -1339,7 +1341,8 @@ export function createGame(A) {
       else if (m.t === 'psk') p.sk = Math.max(0, Math.min(3, m.sk | 0));
       else if (m.t === 'tm') { const to = p.team === 'b' ? 'r' : 'b'; if (L.players.filter(x => x.team === to).length < (L.mode === 3 ? 3 : 5)) p.team = to; }
       pushL(); };
-    const lobbyC = (_, m) => { if (!m) return; if (m.t === 'L') { L = m.L; const mine = L.players.find(p => p.id === me); if (mine) { sel = mine.hi; if (SPD[mine.sp]) mySpell = mine.sp; } draw(); }
+    const lobbyC = (_, m) => { if (!m) return; if (m.t === 'L' && m.L && (m.L.map === 'demon') !== DMK) { /* the host plays the other map: reload into it and rejoin */ try { conn.close && conn.close(); } catch (er) { } try { localStorage.setItem('tv_map', m.L.map); } catch (er) { } const u = new URL(location.href); u.searchParams.set('map', m.L.map); u.searchParams.set('room', L0code()); u.searchParams.set('aj', '1'); location.href = u.toString(); return; }
+      if (m.t === 'L') { L = m.L; const mine = L.players.find(p => p.id === me); if (mine) { sel = mine.hi; if (SPD[mine.sp]) mySpell = mine.sp; } draw(); }
       else if (m.t === 'full') { err = 'ห้องเต็มแล้ว (10 คน)'; close(); L = null; mode = 'menu'; draw(); }
       else if (m.t === 'go') { live = true; if (hsH) { hsH.close(); hsH = null; } kill(); route = (__, mm) => netClientMsg(mm); startClient(m, conn, me); } };
     const lostC = () => { if (live) { netLost(); return; } conn = null; L = null; if (document.body.contains(ov)) { err = 'หลุดจากห้อง หรือหัวห้องปิดห้องแล้ว'; mode = 'menu'; draw(); } };
@@ -1347,11 +1350,13 @@ export function createGame(A) {
     const doHost = async () => { if (busy) return; busyK = 'host'; busy = true; err = ''; draw();
       try { const N = await loadNet(); let api = null, code = '';
         for (let k = 0; k < 3 && !api; k++) { code = N.newCode(); try { api = await N.host(code, { onData: (pid, m) => route && route(pid, m), onLeave: pid => leaveH(pid), onError: e => console.warn('net', e && e.type) }); } catch (e) { if (!(e && e.type === 'unavailable-id')) throw e; } }
-        if (!api) throw { type: 'server-error' }; conn = api; me = 'host'; L = { code, diff: BOTCFG.r, mode: MODE, players: [{ id: 'host', name: nm, team: 'b', hi: sel, sp: mySpell, sk: skinOf(sel) }] }; mode = 'lobby'; route = lobbyH; }
+        if (!api) throw { type: 'server-error' }; conn = api; me = 'host'; L = { code, diff: BOTCFG.r, mode: MODE, map: DMK ? 'demon' : 'asni', players: [{ id: 'host', name: nm, team: 'b', hi: sel, sp: mySpell, sk: skinOf(sel) }] }; mode = 'lobby'; route = lobbyH; }
       catch (e) { err = netErr(e); } busy = false; draw(); };
+    const L0code = () => code0;
     const doJoin = async code => { if (busy) return; busyK = 'join'; code0 = code; if (!/^[A-Z0-9]{5}$/.test(code)) { err = 'รหัสห้องต้องมี 5 ตัว'; draw(); return; } busy = true; err = ''; draw();
       try { const N = await loadNet(); conn = await N.join(code, { onData: m => route && route(null, m), onClose: () => lostC() }); me = conn.id; L = null; mode = 'lobby'; route = lobbyC; G.lastRoom = code; conn.send({ t: 'hi', name: nm, hi: sel, sp: mySpell, cid: CID, sk: skinOf(sel) }); }
       catch (e) { err = netErr(e); conn = null; } busy = false; draw(); };
+    if (qRoom && new URLSearchParams(location.search).get('aj') === '1' && !G.ajDone) { G.ajDone = true; setTimeout(() => doJoin(qRoom), 400); }
     const startNet = () => { if (!A.RIG.all || !conn) return; live = true; const players = L.players.map(p => ({ ...p })); conn.bcast({ t: 'go', players, diff: L.diff, mode: L.mode || 5 }); G.nextMode = L.mode || 5; route = (pid, m) => netHostMsg(pid, m); kill();
       G.net = { host: true, api: conn, me: 'host', players }; start(players[0].hi, players.filter(p => p.id !== 'host'), L.diff, nm); };
     const share = () => { const url = 'https://songka2534-lang.github.io/street-brawl/moba/?room=' + L.code, text = 'มาเล่น Asni Valley ด้วยกัน รหัสห้อง ' + L.code;
@@ -1372,6 +1377,7 @@ export function createGame(A) {
       const sp = q('[data-sp]'); if (sp) { mySpell = sp.dataset.sp; try { localStorage.setItem('tv_spell', mySpell); } catch (er) { } if (mode === 'lobby' && L) { if (me === 'host') { L.players[0].sp = mySpell; pushL(); } else conn && conn.send({ t: 'psp', sp: mySpell }); } draw(); return; }
       const df = q('[data-df]'); if (df) { const [tm, k] = df.dataset.df.split(':'); BOTCFG[tm] = k; try { localStorage.setItem('tv_bots', JSON.stringify(BOTCFG)); } catch (er) { } draw(); return; }
       const ld = q('[data-ld]'); if (ld && L) { L.diff = ld.dataset.ld; pushL(); return; }
+      const mpb = q('[data-map]'); if (mpb) { const k = mpb.dataset.map; if ((k === 'demon') !== DMK) { try { localStorage.setItem('tv_map', k); } catch (er) { } const u = new URL(location.href); u.searchParams.set('map', k); location.href = u.toString(); } return; }
       const gmb = q('[data-gm]'); if (gmb) { MODE = +gmb.dataset.gm === 3 ? 3 : 5; try { localStorage.setItem('tv_mode', String(MODE)); } catch (er) { } draw(); return; }
       const md = q('[data-m]'); if (md) { err = ''; const k = md.dataset.m; if (k === 'host') doHost(); else if (k === 'bot') openSel(false); else { mode = k; draw(); } return; }
       if (q('[data-pickh]')) { openSel(true); return; }
