@@ -181,7 +181,7 @@ export function createGame(A) {
     g.scale.setScalar(1.2); g.userData = { lL, lR, aL, aR }; return g; }
   function spawnWave() { wave++; for (const team of ['b', 'r']) for (let li = 0; li < NL; li++) { if (G.mode === 3 && li !== MIDI) continue; const types = ['m', 'm', 'm', 'g', 'g']; if (wave % 3 === 0) types.push('c');
       types.forEach((ty, k) => { const C = A.lanes[li], len = C.getLength(), du = (k * 2.2 + 1) / len, u0 = team === 'b' ? .035 - du : .965 + du, p = C.getPointAt(Math.min(1, Math.max(0, u0))), st = MIN[ty];
-        const mb = minBuff[team] > 0 ? 1 : 0, m = mkUnit({ kind: 'minion', type: ty, team, lane: li, u: u0, len, lat: rr(-1.6, 1.6), x: p.x, z: p.z, max: st.hp * (mb ? 1.5 : 1), atk: st.atk * (mb ? 1.3 : 1), range: st.range, as: st.as, armor: st.armor, speed: st.speed, radius: ty === 'c' ? 1.4 : .7, col: team === 'b' ? '#4fa3ff' : '#e24b4a', bw: ty === 'c' ? 54 : 40, bh: ty === 'c' ? 3.4 : 3.3, ph: R() * 6 });
+        const mb = minBuff[team] > 0 ? 1 : 0, m = mkUnit({ kind: 'minion', type: ty, team, lane: li, u: u0, len, lat: rr(-1.6, 1.6), x: p.x, z: p.z, max: st.hp * (mb ? 1.5 : 1), atk: st.atk * (mb ? 1.3 : 1), range: st.range, as: st.as, armor: st.armor, speed: st.speed * (DMK ? 1.25 : 1), radius: ty === 'c' ? 1.4 : .7, col: team === 'b' ? '#4fa3ff' : '#e24b4a', bw: ty === 'c' ? 54 : 40, bh: ty === 'c' ? 3.4 : 3.3, ph: R() * 6 });
         m.g = minionMesh(team, ty); m.g.position.set(p.x, A.gy(p.x, p.z), p.z); scene.add(m.g); units.push(m); }); } for (const tm of ['b', 'r']) if (minBuff[tm] > 0) minBuff[tm]--; }
   /* ---------- damage, death ---------- */
   const dealBA = (s_, d_, a_, t_ = 'phy', o_ = {}) => deal(s_, d_, a_, t_, Object.assign({ ba: 1 }, o_));
@@ -824,7 +824,7 @@ export function createGame(A) {
     if (!P.alive) { const n = Math.max(1, Math.ceil((P.deadUntil || G.T) - G.T)), rs = q('[data-rsp]'); if (rs.classList.contains('on')) { const b = q('[data-rspn]'); if (b.textContent !== String(n)) b.textContent = n; } else q('[data-msg]').textContent = 'เกิดใหม่ใน ' + n + ' วิ'; } else if (q('[data-rsp].on')) hideRecap(); }
   const escH = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   /* ---------- minimap ---------- */
-  let MM = null, mmLook = null; const MMX = DMK ? 272 : 114;
+  let MM = null, mmLook = null; const MMX = DMK ? 232 : 114;
   function mmInit() { const cv = hud && hud.querySelector('[data-mm]'); if (!cv) return null; const S = cv.clientWidth || 170, dpr = Math.min(2, devicePixelRatio || 1); cv.width = S * dpr; cv.height = S * dpr;
     const bg = document.createElement('canvas'); bg.width = cv.width; bg.height = cv.height; const g = bg.getContext('2d'), k = cv.width / (2 * MMX), P2 = (x, z) => [(x + MMX) * k, (z + MMX) * k];
     g.fillStyle = '#25402d'; g.fillRect(0, 0, bg.width, bg.height); g.fillStyle = 'rgba(20,50,30,.55)'; [[-45, -45], [45, 45], [-60, 10], [10, -60], [60, -10], [-10, 60]].forEach(([x, z]) => { g.beginPath(); g.arc(...P2(x, z), 18 * k, 0, 7); g.fill(); });
@@ -1088,7 +1088,7 @@ export function createGame(A) {
       const mates = units.filter(h => h.kind === 'hero' && h.alive && h.team === team && dist(h, o) < 32).length; if (mates >= 2 || (o.aggro && o.aggro.team === team)) { b.tgt = o; if (dist(b, o) - o.radius > b.range - .3) { b.goal = [o.x, o.z]; b.coll = true; } botSpell(b, hr, foes, false); return true; } }
     if (!b.roam || hr < .45 || foes.some(f => dist(f, b) < 14)) return false;
     let best = null, bd = 1e9; for (const o of units) { if (o.kind !== 'jungle' || !o.alive || o.passive || o.sub === 'dragon' || o.sub === 'golem' || !mine(o)) continue; const d = dist(b, o); if (d < bd) { bd = d; best = o; } }
-    if (!best || bd > (DMK ? 160 : 95)) return false; b.tgt = best; if (dist(b, best) - best.radius > b.range - .3) { b.goal = [best.x, best.z]; b.coll = true; } botSpell(b, hr, foes, false); return true; }
+    if (!best || bd > (DMK ? 140 : 95)) return false; b.tgt = best; if (dist(b, best) - best.radius > b.range - .3) { b.goal = [best.x, best.z]; b.coll = true; } botSpell(b, hr, foes, false); return true; }
   /* ---------- challenger spells + passive readouts ---------- */
   const SPD = Object.fromEntries(SPELLS.map(s => [s.id, s]));
   const PICON = { tank: 'tank2', fighter: 'fighter3', assassin: 'assa2', mage: 'mage1', marksman: 'atk:marksman', support: 'sup3', skwar: 'skw5', skmage: 'skm1', skrogue: 'skr2', skxbow: 'skx1', slime: 'sl5', bat: 'bat5', dragon: 'dr1' };

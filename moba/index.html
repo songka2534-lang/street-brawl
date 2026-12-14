@@ -181,7 +181,7 @@ body.home .title,body.home .bar,body.home .boss,body.home .walkui,body.home #lab
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
   /* auto-update: when a newer version is deployed, reload once so the plain link always runs the latest build */
-  const APPV = '1214a';
+  const APPV = '1214b';
   try { if (/github\.io$/.test(location.hostname)) fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (!j || !j.v || j.v === APPV) return; const k = 'tv_rl_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); const u = new URL(location.href); u.searchParams.set('v', j.v); location.replace(u.toString()); }).catch(() => { }); } catch (e) { }
 
 {
@@ -237,14 +237,14 @@ async function main() {
   const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, .5, 3200);
   camera.position.setFromSphericalCoords(335, 1.05, -.9);
   const controls = new OrbitControls(camera, renderer.domElement);
-  Object.assign(controls, { enableDamping: true, dampingFactor: .08, minDistance: 20, maxDistance: DM ? 560 : 340, maxPolarAngle: 1.22, minPolarAngle: .16, screenSpacePanning: false, rotateSpeed: .6, zoomSpeed: .9, panSpeed: .9 });
+  Object.assign(controls, { enableDamping: true, dampingFactor: .08, minDistance: 20, maxDistance: DM ? 480 : 340, maxPolarAngle: 1.22, minPolarAngle: .16, screenSpacePanning: false, rotateSpeed: .6, zoomSpeed: .9, panSpeed: .9 });
   controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 
   /* ---------- map layout ---------- */
   /* which map: หุบเขาอัสนี (3 lanes, river) or ป่าปีศาจ (2 lanes round a long floating island, one golem in the middle) */
-  const N = DM ? 300 : 240, SZ = DM ? 540 : 300, HALF = SZ / 2, ST = SZ / N, G = N + 1, OUT_Y = 16.4;
+  const N = DM ? 260 : 240, SZ = DM ? 464 : 300, HALF = SZ / 2, ST = SZ / N, G = N + 1, OUT_Y = 16.4;
   /* ป่าปีศาจ: the island outline is the user's sketch (pixel coords of the drawing, scaled) */
-  const WP = (px, py) => [(px - 560) * .5, (py - 315) * .5];
+  const WP = (px, py) => [(px - 560) * .425, (py - 315) * .425];   // island scale (shrunk 15% to keep games brisk)
   const ISL = [[35, 515], [105, 385], [185, 300], [275, 233], [400, 170], [490, 133], [620, 80], [750, 43], [870, 33], [1025, 30], [1050, 80], [1058, 145], [1030, 235], [960, 295], [850, 355], [720, 440], [600, 497], [450, 522], [300, 548], [180, 573], [110, 578], [60, 545]].map(([a, b]) => WP(a, b));
   const inIsl = (x, z) => { let c = false; for (let i = 0, j = ISL.length - 1; i < ISL.length; j = i++) { const [xi, zi] = ISL[i], [xj, zj] = ISL[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
   const islEdge = (x, z) => { let m = 1e9; for (let i = 0, j = ISL.length - 1; i < ISL.length; j = i++) { const [ax, az] = ISL[j], [bx, bz] = ISL[i], dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz; let t = ((x - ax) * dx + (z - az) * dz) / l; t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = ax + dx * t - x, ez = az + dz * t - z, d = ex * ex + ez * ez; if (d < m) m = d; } return Math.sqrt(m); };
@@ -686,11 +686,11 @@ transformed.z += sw * max(transformed.y, 0.0) * ${(amp * .6).toFixed(3)};`); };
   const trees = [], MIX_J = [.62, .38, 0, 0], MIX_B = [.4, .6, 0, 0], MIX_O = [.3, .7, 0, 0];
   const addTree = (x, z, mix, y) => { const q = R(); let type = 0, a = 0; for (let i = 0; i < 4; i++) { a += mix[i]; if (q < a) { type = i; break; } }
     const big = mix !== MIX_J; trees.push({ x, z, y: y === undefined ? groundAt(x, z) : y, s: (big ? rr(1.15, 1.8) : rr(.85, 1.3)) * (type === 3 ? rr(.9, 1.3) : 1), type, rot: R() * 6.3, col: '#ffffff' }); };
-  const RX = () => DM ? rr(-265, 250) : rr(-106, 106), RZ = () => DM ? rr(-145, 135) : rr(-106, 106);
-  for (let i = 0, n = 0; i < (DM ? 16000 : 8000) && n < (hiQ ? 780 : 540) * (DM ? 1.7 : 1); i++) { const x = RX(), z = RZ(); if (DM && isl(x, z) > -9) continue;
+  const RX = () => DM ? rr(-225, 213) : rr(-106, 106), RZ = () => DM ? rr(-124, 115) : rr(-106, 106);
+  for (let i = 0, n = 0; i < (DM ? 16000 : 8000) && n < (hiQ ? 780 : 540) * (DM ? 1.3 : 1); i++) { const x = RX(), z = RZ(); if (DM && isl(x, z) > -9) continue;
     if (samp(fL, x, z) < 10 + R() * 3 || samp(fR, x, z) < samp(fW, x, z) + 5.5 || baseDist(x, z) < 34 || pitDist(x, z) < 16.5 || campDist(x, z) < 9 || fbm(x * .07 + 11, z * .07 + 4) < .47) continue;
     addTree(x, z, MIX_J); n++; }
-  if (DM) for (let i = 0, n = 0; i < 9000 && n < (hiQ ? 520 : 320); i++) { const x = RX(), z = RZ(), e = isl(x, z); if (e > -6 || e < -20 || baseDist(x, z) < 34 || samp(fL, x, z) < 11) continue; addTree(x, z, MIX_B); n++; }   // a belt of trees along the rim
+  if (DM) for (let i = 0, n = 0; i < 9000 && n < (hiQ ? 400 : 250); i++) { const x = RX(), z = RZ(), e = isl(x, z); if (e > -6 || e < -20 || baseDist(x, z) < 34 || samp(fL, x, z) < 11) continue; addTree(x, z, MIX_B); n++; }   // a belt of trees along the rim
   if (!DM) for (let i = 0, n = 0; i < 4000 && n < (hiQ ? 950 : 560); i++) { const x = rr(-148, 148), z = rr(-148, 148); if (Math.max(Math.abs(x), Math.abs(z)) < 107 || baseDist(x, z) < 31 || samp(fR, x, z) < samp(fW, x, z) + 3) continue; addTree(x, z, MIX_B); n++; }
   if (!DM) for (let i = 0, n = 0; i < 2000 && n < (hiQ ? 700 : 380); i++) { const a = R() * 6.283, r = rr(152, 215), x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.max(Math.abs(x), Math.abs(z)) < 152) continue; addTree(x, z, MIX_O, OUT_Y); n++; }
   const trunkG = new THREE.CylinderGeometry(.26, .42, 2.7, 6).translate(0, 1.35, 0);
@@ -709,7 +709,7 @@ transformed.z += sw * max(transformed.y, 0.0) * ${(amp * .6).toFixed(3)};`); };
   const TM = [inst(roundG, canopyM, TL[0], treeSet), inst(pineG, canopyM, TL[1], treeSet), inst(spikyTallG, frondM, TL[2], treeSet), inst(spikyBushG, frondM, TL[3], treeSet)];
 
   const rocks = [];
-  for (let i = 0; i < 3200 && rocks.length < (DM ? 260 : 170); i++) { const x = RX(), z = RZ(), dl = samp(fL, x, z); if ((DM && isl(x, z) > -6) || dl < 6.5 || dl > 26 || samp(fR, x, z) < samp(fW, x, z) + 2 || baseDist(x, z) < 31 || pitDist(x, z) < 14) continue; rocks.push({ x, z, s: rr(.35, 1.2), col: pick(['#a29d90', '#948f84', '#b0aa9b']) }); }
+  for (let i = 0; i < 3200 && rocks.length < (DM ? 210 : 170); i++) { const x = RX(), z = RZ(), dl = samp(fL, x, z); if ((DM && isl(x, z) > -6) || dl < 6.5 || dl > 26 || samp(fR, x, z) < samp(fW, x, z) + 2 || baseDist(x, z) < 31 || pitDist(x, z) < 14) continue; rocks.push({ x, z, s: rr(.35, 1.2), col: pick(['#a29d90', '#948f84', '#b0aa9b']) }); }
   if (RIV.length) for (let i = 0; i < 70; i++) { const p = RIV[(R() * RIV.length) | 0], side = R() < .5 ? 1 : -1, o = side * (p.w + rr(2.2, 4.6)); const x = p.x + .7071 * o, z = p.z - .7071 * o; if (Math.max(Math.abs(x), Math.abs(z)) > 108 || samp(fL, x, z) < 6) continue; rocks.push({ x, z, s: rr(.5, 1.4), col: pick(['#9a978e', '#8a877e', '#b4b0a4']) }); }
   if (!DM) for (let i = 0; i < 110; i++) { const x = rr(-146, 146), z = rr(-146, 146); if (Math.max(Math.abs(x), Math.abs(z)) < 109 || baseDist(x, z) < 30) continue; rocks.push({ x, z, s: rr(1.8, 4.6), col: pick(['#8c887b', '#7c786c', '#9b9688']) }); }
   for (const p of DM ? [PIT_G] : [PIT_D, PIT_G]) for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2 + rr(-.1, .1), r = rr(13.2, 14.6); rocks.push({ x: p[0] + Math.cos(a) * r, z: p[1] + Math.sin(a) * r, s: rr(1, 1.9), col: pick(['#8e8a80', '#7e7a70']) }); }
@@ -723,7 +723,7 @@ transformed.z += sw * max(transformed.y, 0.0) * ${(amp * .6).toFixed(3)};`); };
   const bushI = inst(new THREE.IcosahedronGeometry(1, 1), sway(std('#ffffff', { roughness: .85 }), .05), bushes, b => { dummy.position.set(b.x, groundAt(b.x, b.z) + .25, b.z); dummy.rotation.set(0, R() * 6, 0); dummy.scale.set(b.s * 1.3, b.s * .95, b.s * 1.3); });
 
   setLoad('กำลังโรยหญ้า ดอกไม้ และใบบัว…', 86); await tick();
-  const tufts = [], want = DM ? 18000 : 14000;
+  const tufts = [], want = DM ? 15000 : 14000;
   for (let tries = 0; tufts.length < want && tries < want * 7; tries++) { const x = DM ? RX() : rr(-112, 112), z = DM ? RZ() : rr(-112, 112), dl = samp(fL, x, z);
     if ((DM && isl(x, z) > -5) || dl < 5.6 || samp(fR, x, z) < samp(fW, x, z) + 1.8 || baseDist(x, z) < 31 || pitDist(x, z) < 12 || campDist(x, z) < 4) continue; tufts.push([x, z, dl > 12 ? 1 : 0]); }
   const bladeG = new THREE.BufferGeometry();
@@ -1016,8 +1016,8 @@ void main(){ vec2 p = vW.xz * .0055; float t = uT * .012;
   /* ป่าปีศาจ: soft glowing motes drifting everywhere, low mist, crystals growing on the big rocks, glowing mushrooms, a white rune circle under the golem */
   const DMFX = [];
   if (DM) {
-    const NP = hiQ ? 4200 : 2200, pp = new Float32Array(NP * 3), pc = new Float32Array(NP * 3), ph = new Float32Array(NP), pal = ['#c88aff', '#7affe0', '#ffc66a', '#ff7ac8', '#9ad0ff'].map(c => new THREE.Color(c)), grn = [new THREE.Color('#8aff6a'), new THREE.Color('#e8fff0')];
-    for (let i = 0; i < NP; i++) { let x, z, n = 0; do { x = rr(-265, 250); z = rr(-145, 135); } while (isl(x, z) > -3 && n++ < 30);
+    const NP = hiQ ? 3400 : 1800, pp = new Float32Array(NP * 3), pc = new Float32Array(NP * 3), ph = new Float32Array(NP), pal = ['#c88aff', '#7affe0', '#ffc66a', '#ff7ac8', '#9ad0ff'].map(c => new THREE.Color(c)), grn = [new THREE.Color('#8aff6a'), new THREE.Color('#e8fff0')];
+    for (let i = 0; i < NP; i++) { let x, z, n = 0; do { x = RX(); z = RZ(); } while (isl(x, z) > -3 && n++ < 30);
       const nearPit = i < NP * .06; if (nearPit) { const a = R() * 6.28, r = rr(5, 26); x = PIT_G[0] + Math.cos(a) * r; z = PIT_G[1] + Math.sin(a) * r; }
       pp[i * 3] = x; pp[i * 3 + 1] = groundAt(x, z) + rr(.5, nearPit ? 22 : 14); pp[i * 3 + 2] = z; const c = nearPit ? grn[(R() * 2) | 0] : pal[(R() * pal.length) | 0]; pc[i * 3] = c.r; pc[i * 3 + 1] = c.g; pc[i * 3 + 2] = c.b; ph[i] = R() * 6.28; }
     const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(pp, 3)); mg.setAttribute('color', new THREE.BufferAttribute(pc, 3)); mg.setAttribute('ph', new THREE.BufferAttribute(ph, 1));
@@ -1027,12 +1027,12 @@ void main(){ vec3 p = position; p.x += sin(t*.3+ph*3.)*2.2; p.z += cos(t*.25+ph*
   va = .55+.45*sin(t*1.7+ph*5.); vc = color; gl_PointSize = clamp((.55+.55*fract(ph*7.13)) * sc / -mv.z, 1.0, 13.0); }`,
       fragmentShader: `varying vec3 vc; varying float va; void main(){ float d = length(gl_PointCoord-.5); float a = smoothstep(.5,.0,d); gl_FragColor = vec4(vc*1.4, a*a*va*.62); }` });
     const motes = new THREE.Points(mg, mm); motes.frustumCulled = false; scene.add(motes); addEventListener('resize', () => { mm.uniforms.sc.value = innerHeight * .9; });
-    for (let i = 0; i < (hiQ ? 70 : 36); i++) { const x = rr(-250, 240), z = rr(-135, 125); if (isl(x, z) > -10 || samp(fL, x, z) < 12) continue; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: R() < .5 ? '#8a5ac8' : '#4a8a8a', transparent: true, opacity: .16, depthWrite: false }));
+    for (let i = 0; i < (hiQ ? 70 : 36); i++) { const x = RX(), z = RZ(); if (isl(x, z) > -10 || samp(fL, x, z) < 12) continue; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: R() < .5 ? '#8a5ac8' : '#4a8a8a', transparent: true, opacity: .16, depthWrite: false }));
       sp.position.set(x, groundAt(x, z) + 2.5, z); sp.scale.set(rr(26, 44), rr(6, 10), 1); scene.add(sp); }
     const emi = k => { const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .35, flatShading: true }); m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#ifdef USE_INSTANCING_COLOR\ntotalEmissiveRadiance = vColor * ${k.toFixed(2)};\n#endif`); }; return m; };
     const crys = []; for (const r of rocks) if (r.s > 1.7 && R() < .45) for (let c = 0; c < 3; c++) crys.push({ x: r.x + rr(-r.s * .35, r.s * .35), y: groundAt(r.x, r.z) + r.s * rr(.5, .8), z: r.z + rr(-r.s * .35, r.s * .35), s: rr(.5, 1), col: R() < .5 ? '#c07cff' : '#5affd8' });
     inst(new THREE.OctahedronGeometry(1, 0).scale(.45, 1.6, .45), emi(2), crys, c => { dummy.position.set(c.x, c.y, c.z); dummy.rotation.set(rr(-.5, .5), R() * 6, rr(-.5, .5)); dummy.scale.setScalar(c.s * 1.4); }, false);
-    const shr = []; for (let i = 0; i < 6000 && shr.length < (hiQ ? 520 : 300); i++) { const x = rr(-265, 250), z = rr(-145, 135); if (isl(x, z) > -5 || samp(fL, x, z) < 8 || baseDist(x, z) < 30 || campDist(x, z) < 6) continue; shr.push({ x, z, s: rr(.35, .9), col: pick(['#ff7ad8', '#7affd8', '#ffb04a', '#b07cff']) }); }
+    const shr = []; for (let i = 0; i < 6000 && shr.length < (hiQ ? 420 : 240); i++) { const x = RX(), z = RZ(); if (isl(x, z) > -5 || samp(fL, x, z) < 8 || baseDist(x, z) < 30 || campDist(x, z) < 6) continue; shr.push({ x, z, s: rr(.35, .9), col: pick(['#ff7ad8', '#7affd8', '#ffb04a', '#b07cff']) }); }
     inst(new THREE.SphereGeometry(1, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), emi(1.6), shr, m => { dummy.position.set(m.x, groundAt(m.x, m.z) + m.s * .3, m.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(m.s, m.s * .7, m.s); }, false);
     const rt = (() => { const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.translate(256, 256); x.strokeStyle = '#fff'; x.lineCap = 'round';
       for (const [r, w] of [[240, 6], [214, 3], [150, 4]]) { x.lineWidth = w; x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke(); }
@@ -1048,7 +1048,7 @@ void main(){ vec3 p = position; p.x += sin(t*.3+ph*3.)*2.2; p.z += cos(t*.25+ph*
 
   const hemi = new THREE.HemisphereLight('#d8ecff', '#58703c', .55); scene.add(hemi);
   const sun = new THREE.DirectionalLight('#fff1d8', 2.3); sun.castShadow = hiQ;
-  Object.assign(sun.shadow.camera, DM ? { left: -285, right: 285, top: 285, bottom: -285, near: 20, far: 1000 } : { left: -165, right: 165, top: 165, bottom: -165, near: 20, far: 760 }); sun.shadow.camera.updateProjectionMatrix();
+  Object.assign(sun.shadow.camera, DM ? { left: -245, right: 245, top: 245, bottom: -245, near: 20, far: 900 } : { left: -165, right: 165, top: 165, bottom: -165, near: 20, far: 760 }); sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .5; scene.add(sun);
   const pmrem = new THREE.PMREMGenerator(renderer), envScene = new THREE.Scene(); envScene.add(new THREE.Mesh(skyGeo, skyMat)); let envRT = null;
   const rebuildEnv = () => { if (envRT) envRT.dispose(); envRT = pmrem.fromScene(envScene, .04, .1, 3000); scene.environment = envRT.texture; };
@@ -1219,7 +1219,7 @@ void main(){ vec2 d = vUv - uC; vec2 da = vec2(d.x * uAsp, d.y); float r = lengt
   /* ---------- camera moves & tour ---------- */
   const clock = new THREE.Clock();
   const V = (t, r, ph, th) => ({ t: new THREE.Vector3(t[0], groundAt(t[0], t[1]), t[1]), r, ph, th });
-  const VIEW = DM ? { over: V([0, 0], 470, .62, .44), play: V(PLAZA.b.map(v => v * .8), 38, .8, 0) } : { over: V([0, 0], 245, .62, 0), play: V([-60, 60], 38, .8, 0) };
+  const VIEW = DM ? { over: V([0, 0], 405, .62, .44), play: V(PLAZA.b.map(v => v * .8), 38, .8, 0) } : { over: V([0, 0], 245, .62, 0), play: V([-60, 60], 38, .8, 0) };
   const topT = LC.top.getPointAt(.36), bushP = bushPts[0] || [-60, 0];
   const STOPS = DM ? [['ฐานทีมฟ้า · ปลายแหลมของเกาะ', V(PLAZA.b, 62, .95, .45)], ['เลนบน · เลียบขอบเกาะด้านบน', V(LANES.top[3], 44, .9, .44)], ['ป่าปีศาจ · ต้นไม้มืด หินยักษ์ คริสตัลเรืองแสง', V(WP(330, 380), 40, 1.0, .9)],
     ['บัฟน้ำเงิน · ฟื้นมานาและลดคูลดาวน์', V(CB.blue, 30, .98, .5)], ['บัฟแดง · ตีแรงขึ้นและทำให้ศัตรูช้าลง', V(CB.red, 30, .98, .5)], ['บัลลังก์โกเลม · บอสตัวเดียวกลางเกาะ ล้มได้ทั้งทีมได้บัฟ', V(PIT_G, 62, .95, .44)],
