@@ -9,6 +9,8 @@ const PHASE = {
   night: { top: '#0f1a3e', hor: '#33498a', bot: '#1c2850', sun: '#b4c8ff', sunI: 1.3, hs: '#7d92d4', hg: '#2c3048', hi: 1.15, exp: 1.2, water: .62, stars: 1, glow: 1 },
   dawn:  { top: '#4a5aa8', hor: '#f4a98a', bot: '#8a6a7a', sun: '#ffc49a', sunI: 2.5, hs: '#ffdcc4', hg: '#6a6050', hi: 1.2, exp: 1.12, water: .85, stars: .15, glow: .35 },
   day:   { top: '#2f7fd6', hor: '#cfe8f7', bot: '#9cc2d8', sun: '#fff1d6', sunI: 2.6, hs: '#bfe3ff', hg: '#5b6b3a', hi: 1.1, exp: 1.05, water: 1, stars: 0, glow: 0 },
+  /* Dec 2026 — the demon forest's endless violet twilight (locked, no day/night) */
+  abyss: { top: '#0c1122', hor: '#4a3c5c', bot: '#18141f', sun: '#c8d4ff', sunI: 2.2, hs: '#8c9ccc', hg: '#2c2a30', hi: 1.0, exp: 1.12, water: .8, stars: .85, glow: 1 },   /* realistic: cold moonlight key, muted violet haze */
   dusk:  { top: '#3d4f9e', hor: '#ffb07a', bot: '#7d5a6e', sun: '#ffb070', sunI: 2.5, hs: '#ffd0a8', hg: '#6a5050', hi: 1.15, exp: 1.12, water: .85, stars: .2, glow: .6 }
 };
 const KEYS = [[0, 'night'], [4.8, 'night'], [6, 'dawn'], [7.6, 'day'], [16.6, 'day'], [18, 'dusk'], [19.4, 'night'], [24, 'night']];
@@ -24,7 +26,10 @@ export const SEASONS = {
     weather: { col: '#ffffff', n: 1400, speed: 7, drift: 1.2, size: 1.4, shape: 'snow' } },
   /* Dec 2026 — the volcano map: dry olive scrub, sand and ash, embers drifting on the hot wind (not one of the rotating seasons) */
   desert: { name: 'แห้งแล้ง', leaves: ['#8a8a4a', '#9a8a52', '#7a7444', '#a8945a', '#6e6a3e', '#b09a62'], tint: { top: ['#d9a070', .25], hor: ['#e8b888', .45], hg: ['#c09068', .45] },
-    weather: { col: '#ff9a4a', n: 500, speed: 1.6, drift: 2.6, size: 1.1, shape: 'snow' } }
+    weather: { col: '#ff9a4a', n: 500, speed: 1.6, drift: 2.6, size: 1.1, shape: 'snow' } },
+  /* Dec 2026 — the demon forest map: violet-black foliage with teal and magenta, purple ground, green spirit motes drifting up */
+  demon: { name: 'ป่าปีศาจ', phase: 'abyss', leaves: ['#1f3326', '#28402e', '#1c2c24', '#33453a', '#2c3a3e', '#3a3446', '#24362a', '#2a2f3c'], tint: {},
+    weather: { col: '#e2ff9a', n: 450, speed: -.8, drift: 2.2, size: .85, shape: 'snow', glow: true } }   /* fireflies */
 };
 export const SEASON_KEYS = ['spring', 'summer', 'winter'];   // autumn removed at the user's request (Dec 2026); its data stays unused
 
@@ -138,6 +143,7 @@ export function createAtmos(THREE, { scene, renderer, world, fow, game, mobile, 
         if (k === 'spring') { r = r * 1.03 + 4; g = g * 1.07 + 6; b = b * 1.02; if (green > .5 && ((i * 2654435761) >>> 0) % 997 === 0) { r = 255; g = 190; b = 215; } }
         else if (k === 'autumn') { const t = green * .8; r += (g * .98 + 22 - r) * t; g += (g * .84 - g) * t; b *= 1 - .45 * t; }
         else if (k === 'desert') { const lum = Math.max(.55, Math.min(1.1, (r + g + b) / 300)), t = .35 + .55 * green; r += (206 * lum - r) * t; g += (170 * lum - g) * t; b += (116 * lum - b) * t; }
+        else if (k === 'demon') { const lum = Math.max(.42, Math.min(1.05, (r + g + b) / 330)), t = .6 + .35 * green; r += (66 * lum - r) * t; g += (70 * lum - g) * t; b += (66 * lum - b) * t; }   /* dark mossy earth */
         else if (k === 'winter') { const lum = Math.max(.5, Math.min(1.08, (r + g + b) / 330)), sn = .55 + .35 * green; r += (226 * lum - r) * sn; g += (234 * lum - g) * sn; b += (244 * lum - b) * sn; }
         d[i] = r; d[i + 1] = g; d[i + 2] = b;
       }
@@ -150,7 +156,7 @@ export function createAtmos(THREE, { scene, renderer, world, fow, game, mobile, 
   const CA = new THREE.Color();
   function applyWeather(k) {
     const S = SEASONS[k]; wCfg = S.weather; weather.visible = !!wCfg;
-    if (wCfg) { wCount = Math.round(wCfg.n * (mobile ? .4 : 1)); wg.setDrawRange(0, wCount); wMat.map = flake[wCfg.shape]; wMat.color.set(wCfg.col); wMat.size = wCfg.size; wMat.needsUpdate = true; seedWeather(lastCam.x, lastCam.z); }
+    if (wCfg) { wCount = Math.round(wCfg.n * (mobile ? .4 : 1)); wg.setDrawRange(0, wCount); wMat.map = flake[wCfg.shape]; wMat.color.set(wCfg.col); wMat.size = wCfg.size; wMat.blending = wCfg.glow ? THREE.AdditiveBlending : THREE.NormalBlending; wMat.needsUpdate = true; seedWeather(lastCam.x, lastCam.z); }
   }
   function setSeason(k, instant) {
     if (!SEASONS[k] || (k === season && !tr && !instant)) return;
@@ -195,7 +201,7 @@ export function createAtmos(THREE, { scene, renderer, world, fow, game, mobile, 
     /* h = game hour 0..24, sunDir = normalised direction to the sun/moon, light handles from main */
     update(dt, t, h, { sun, hemi, fog, camera, camTarget, camDist }) {
       stepSeason(dt);
-      const L = blend(h), S = SEASONS[season], night = L.stars > .5, F = fromS, fp = tr ? (tr.p * tr.p * (3 - 2 * tr.p)) : 1;
+      const S0 = SEASONS[season], L = S0 && S0.phase ? P[S0.phase] : blend(h), S = S0, night = L.stars > .5, F = fromS, fp = tr ? (tr.p * tr.p * (3 - 2 * tr.p)) : 1;
       const tt = (base, key) => { tint(C1.copy(base), S.tint[key], night); if (F) C1.lerp(tint(C2.copy(base), F.tint[key], night), 1 - fp); return C1; };
       skyMat.uniforms.top.value.copy(tt(L.top, 'top'));
       skyMat.uniforms.hor.value.copy(tt(L.hor, 'hor'));
@@ -218,11 +224,12 @@ export function createAtmos(THREE, { scene, renderer, world, fow, game, mobile, 
         for (let i = 0; i < wCount; i++) {
           const k = i * 3, v = wv[i];
           wp[k + 1] -= wCfg.speed * v * dt; wp[k] += Math.sin(t * .8 + i) * wCfg.drift * dt; wp[k + 2] += Math.cos(t * .6 + i * .7) * wCfg.drift * .5 * dt;
+          if (wp[k + 1] > 60) { wp[k + 1] = Math.random() * 3; wp[k] = camTarget.x + (Math.random() - .5) * wBox; wp[k + 2] = camTarget.z + (Math.random() - .5) * wBox; }   /* rising motes start again at the ground */
           if (wp[k + 1] < 0) { wp[k + 1] = 70 + Math.random() * 20; wp[k] = camTarget.x + (Math.random() - .5) * wBox; wp[k + 2] = camTarget.z + (Math.random() - .5) * wBox; }
           if (wp[k] < camTarget.x - half) wp[k] += wBox; else if (wp[k] > camTarget.x + half) wp[k] -= wBox;
           if (wp[k + 2] < camTarget.z - half) wp[k + 2] += wBox; else if (wp[k + 2] > camTarget.z + half) wp[k + 2] -= wBox;
         }
-        wg.attributes.position.needsUpdate = true; wMat.opacity = (night ? .6 : .9) * wFade;
+        wg.attributes.position.needsUpdate = true; wMat.opacity = (night && !wCfg.glow ? .6 : .9) * wFade;
       }
       lastCam.x = camTarget.x; lastCam.z = camTarget.z;
       syncGlows(L.glow);

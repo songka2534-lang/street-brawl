@@ -10,7 +10,7 @@ const NL = 48;
 const RACE = { human: { flame: '#ffb455', light: '#ffa040' }, orc: { flame: '#ff8a30', light: '#ff7020' }, demon: { flame: '#c070ff', light: '#a050ff' }, elf: { flame: '#7fe8ff', light: '#50c8ff' } };
 const AURA = { human: '#ffd27a', orc: '#ff8a3a', demon: '#c070ff', elf: '#7fe8ff' };
 
-export function createGlow(THREE, { scene, world, game, fow, camera, renderer, heightAt, waterMask, forestDensity, HALF, mobile }) {
+export function createGlow(THREE, { scene, world, game, fow, camera, renderer, heightAt, waterMask, forestDensity, HALF, mobile, MAP_TYPE }) {
   const rand = (() => { let s = 4211; return () => { s = s * 16807 % 2147483647; return s / 2147483647; }; })();
   const U = { uL: { value: Array.from({ length: NL }, () => new THREE.Vector4(0, 0, 1, 0)) }, uLC: { value: Array.from({ length: NL }, () => new THREE.Vector3()) },
     uNight: { value: 0 }, uTime: { value: 0 }, uCloud: { value: 1 }, uCloudDir: { value: new THREE.Vector2(1, .4) } };
@@ -84,7 +84,7 @@ float gN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); 
 
   /* ---------- mushrooms along forest edges (glow at night) ---------- */
   const mush = []; const L = HALF - 12;
-  for (let k = 0; k < 40000 && mush.length < (mobile ? 160 : 320); k++) { const x = (rand() - .5) * 2 * L, z = (rand() - .5) * 2 * L, d = forestDensity(x, z); if (d < .3 || d > .75 || waterMask(x, z) > .05) continue; mush.push({ x, z, y: heightAt(x, z), c: rand() < .6 ? '#5ff0d0' : rand() < .5 ? '#a07aff' : '#7ab8ff', s: .7 + rand() * .7 }); }
+  for (let k = 0; k < 40000 && mush.length < (mobile ? 160 : 320) * (MAP_TYPE === 'demon' ? 1.7 : 1); k++) { const x = (rand() - .5) * 2 * L, z = (rand() - .5) * 2 * L, d = forestDensity(x, z); if (d < .3 || d > .75 || waterMask(x, z) > .05) continue; mush.push({ x, z, y: heightAt(x, z), c: rand() < .6 ? '#5ff0d0' : rand() < .5 ? '#a07aff' : '#7ab8ff', s: .7 + rand() * .7 }); }
   const capGeo = new THREE.SphereGeometry(.35, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, .45, 0), stemGeo = new THREE.CylinderGeometry(.08, .1, .5, 5).translate(0, .25, 0);
   const capM = fow.patch(new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0, roughness: .6 })), stemM = fow.patch(new THREE.MeshStandardMaterial({ color: '#e8e0cc', roughness: .8 }));
   const caps = new THREE.InstancedMesh(capGeo, capM, mush.length), stems = new THREE.InstancedMesh(stemGeo, stemM, mush.length);

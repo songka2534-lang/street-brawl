@@ -11,6 +11,7 @@ export function createBossFx(THREE, { scene, heightAt, glow, theme, mobile }) {
     sea: { c1: '#7af0ff', c2: '#1a9ab8', light: '#3ad0e8', mote: ['#c8fbff', '#7ae0f0', '#ffffff'] },
     titan: { c1: '#ffb36a', c2: '#ff5a10', light: '#ff7a2a', mote: ['#ffcf8a', '#ff8a3a', '#b8a088'] },
     fire: { c1: '#ffcf5a', c2: '#ff3a0a', light: '#ff5a1a', mote: ['#ffe08a', '#ff8a2a', '#ff4a10'] },
+    rune: { c1: '#eafff0', c2: '#30ff70', light: '#4aff7a', mote: ['#e0ffe8', '#7dffa0', '#ffffff', '#c8b0ff'] },
     frost: { c1: '#e8faff', c2: '#6ac8ff', light: '#8adcff', mote: ['#ffffff', '#c8f0ff', '#8adcff'] }
   }[theme] || null;
   if (!TH) return { update() { }, onFx() { } };
@@ -66,13 +67,20 @@ export function createBossFx(THREE, { scene, heightAt, glow, theme, mobile }) {
     else if (theme === 'fire') { for (let i = 0; i < 3; i++) { const g = x.createRadialGradient(0, 0, 150 + i * 30, 0, 0, 250); g.addColorStop(0, 'rgba(255,80,10,0)'); g.addColorStop(.5, 'rgba(255,120,20,.5)'); g.addColorStop(1, 'rgba(255,60,0,0)'); x.fillStyle = g; x.beginPath(); x.arc(0, 0, 250, 0, 7); x.fill(); } for (let a = 0; a < 40; a++) { x.rotate(Math.PI * 2 / 40); x.fillStyle = 'rgba(255,190,60,.5)'; x.beginPath(); x.moveTo(190, -8); x.quadraticCurveTo(250, 0, 190, 8); x.fill(); } }
     else if (theme === 'frost') { for (let a = 0; a < 6; a++) { x.rotate(Math.PI / 3); x.strokeStyle = 'rgba(220,250,255,.75)'; x.lineWidth = 6; x.beginPath(); x.moveTo(0, 0); x.lineTo(240, 0); for (let k = 60; k < 240; k += 50) { x.moveTo(k, 0); x.lineTo(k + 34, 30); x.moveTo(k, 0); x.lineTo(k + 34, -30); } x.stroke(); } x.strokeStyle = 'rgba(160,230,255,.6)'; x.lineWidth = 10; x.beginPath(); x.arc(0, 0, 238, 0, 7); x.stroke(); }
     else if (theme === 'titan') { x.strokeStyle = 'rgba(255,120,30,.9)'; x.lineCap = 'round'; for (let a = 0; a < 14; a++) { let px = 0, py = 0, ang = a / 14 * 6.28 + Math.random() * .3; x.lineWidth = 10; x.beginPath(); x.moveTo(20 * Math.cos(ang), 20 * Math.sin(ang)); for (let r = 40; r < 250; r += 26) { ang += (Math.random() - .5) * .5; px = Math.cos(ang) * r; py = Math.sin(ang) * r; x.lineTo(px, py); } x.stroke(); } }
+    else if (theme === 'rune') {   /* white rune circle: rings, a hexagram, and a band of glyphs */
+      x.strokeStyle = 'rgba(255,255,255,.95)'; x.lineWidth = 5; for (const r of [244, 226, 150, 132]) { x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke(); }
+      x.lineWidth = 4; for (let k = 0; k < 2; k++) { x.beginPath(); for (let i = 0; i <= 3; i++) { const a = k * Math.PI / 3 + i * Math.PI * 2 / 3 - Math.PI / 2; x.lineTo(Math.cos(a) * 226, Math.sin(a) * 226); } x.stroke(); }
+      x.font = 'bold 22px serif'; x.fillStyle = 'rgba(255,255,255,.95)'; x.textAlign = 'center'; x.textBaseline = 'middle'; const G = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ';
+      for (let i = 0; i < 30; i++) { const a = i / 30 * Math.PI * 2; x.save(); x.rotate(a); x.translate(0, -235); x.fillText(G[i % G.length], 0, 0); x.restore(); }
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 - Math.PI / 2; x.beginPath(); x.arc(Math.cos(a) * 141, Math.sin(a) * 141, 16, 0, 7); x.stroke(); } }
     else { x.strokeStyle = 'rgba(200,170,255,.8)'; x.lineWidth = 6; for (const r of [120, 200, 240]) { x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke(); } for (let a = 0; a < 8; a++) { x.rotate(Math.PI / 4); x.beginPath(); x.moveTo(120, 0); x.lineTo(200, 30); x.lineTo(240, 0); x.lineTo(200, -30); x.closePath(); x.stroke(); } }
     const t = new THREE.CanvasTexture(c); return t; })();
-  const decal = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: decalTex, color: TH.c1, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  const decal = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: decalTex, color: theme === 'rune' ? '#ffffff' : TH.c1, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   decal.renderOrder = 3; scene.add(decal);
   /* titan: boulders orbiting; frost: ice crystals standing round the boss */
   const orb = [];
   if (theme === 'titan') { const mat = new THREE.MeshStandardMaterial({ color: '#8a8070', roughness: .9, flatShading: true, emissive: '#ff4a10', emissiveIntensity: .25 }); for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(rnd(.8, 1.9), 0), mat); m.castShadow = true; scene.add(m); orb.push({ m, a: i / 12 * 6.28, r: rnd(11, 16), h: rnd(3, 11), sp: rnd(.25, .5), bob: rnd(0, 6) }); } }
+  if (theme === 'rune') { const mat = new THREE.MeshStandardMaterial({ color: '#c8ffd8', roughness: .2, emissive: '#30ff70', emissiveIntensity: 1.6, transparent: true, opacity: .9, flatShading: true }); for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(rnd(.9, 1.5), 0), mat); m.scale.y = 1.8; scene.add(m); orb.push({ m, a: i / 8 * 6.28, r: rnd(13, 17), h: rnd(6, 12), sp: .35, bob: rnd(0, 6) }); } }
   if (theme === 'frost') { const mat = new THREE.MeshStandardMaterial({ color: '#cdf2ff', roughness: .15, metalness: .1, transparent: true, opacity: .85, emissive: '#5ab8ff', emissiveIntensity: .45, flatShading: true }); for (let i = 0; i < 16; i++) { const h = rnd(3, 8), m = new THREE.Mesh(new THREE.ConeGeometry(rnd(.7, 1.3), h, 5), mat); scene.add(m); orb.push({ m, a: i / 16 * 6.28 + rnd(-.1, .1), r: rnd(13, 17), h, tilt: rnd(-.35, .35), fixed: true }); } }
 
   let boss = null, lightT = 0, boltT = 1, T = 0, deadFade = 0;
@@ -88,7 +96,7 @@ export function createBossFx(THREE, { scene, heightAt, glow, theme, mobile }) {
     const body = boss.mesh.children[0]; (body || boss.mesh).getWorldPosition(bp);
     const x = bp.x, z = bp.z, g = gy(boss.x, boss.z), top = bp.y + (theme === 'sea' ? 14 : theme === 'titan' ? 10 : 6);
     const R = theme === 'titan' ? 30 : 34;
-    decal.position.set(boss.x, g + .25, boss.z); decal.scale.set(R * 1.15, 1, R * 1.15); decal.rotation.y = T * (theme === 'sea' ? .7 : theme === 'frost' ? -.12 : .18) * (theme === 'titan' ? 0 : 1);
+    decal.position.set(boss.x, g + .25, boss.z); decal.scale.set(R * 1.15, 1, R * 1.15); decal.rotation.y = T * (theme === 'sea' ? .7 : theme === 'frost' ? -.12 : theme === 'rune' ? .1 : .18) * (theme === 'titan' ? 0 : 1);
     decal.material.opacity = theme === 'titan' ? .55 + .35 * Math.sin(T * 2.2) : .65 + .2 * Math.sin(T * 1.7);
     /* steady coloured ground light, pulsing */
     lightT -= dt; if (lightT <= 0 && glow) { lightT = .45; try { glow.flash(boss.x, boss.z, TH.light, 30 + 6 * Math.sin(T), .9, .55); } catch (e) { } }
@@ -110,6 +118,13 @@ export function createBossFx(THREE, { scene, heightAt, glow, theme, mobile }) {
       for (let i = 0; i < n(3.2); i++) { const a = rnd(0, 6.28), r = rnd(17, 21); GL.emit({ x: boss.x + Math.cos(a) * r, y: g + .3, z: boss.z + Math.sin(a) * r, vx: rnd(-.5, .5), vy: rnd(3, 7), vz: rnd(-.5, .5), size: rnd(1.4, 2.6), grow: -.5, life: rnd(.5, .9), c: pick(MOTE) }); }
       for (let i = 0; i < n(2); i++) GL.emit({ x: x + rnd(-6, 6), y: bp.y + rnd(-2, 3), z: z + rnd(-6, 6), vx: rnd(-1.5, 1.5), vy: rnd(3, 8), vz: rnd(-1.5, 1.5), drag: .5, size: rnd(.3, .7), life: rnd(1.4, 2.6), c: pick(MOTE) });
       for (let i = 0; i < n(.7); i++) SM.emit({ x: boss.x + rnd(-14, 14), y: g + rnd(2, 6), z: boss.z + rnd(-14, 14), vx: rnd(-1, 1), vy: rnd(2, 4), vz: rnd(-1, 1), size: rnd(7, 13), grow: 1, a: .35, life: rnd(2.5, 4), c: C(pick(['#3a2a26', '#4a3630', '#2a1e1a'])) });
+    } else if (theme === 'rune') {
+      /* green spirit fire rising off the circle, white sparks, rune crystals circling, and now and then a beam of light */
+      for (const o of orb) { o.a += o.sp * dt; o.m.position.set(boss.x + Math.cos(o.a) * o.r, g + o.h + Math.sin(T * 1.6 + o.bob) * 1.4, boss.z + Math.sin(o.a) * o.r); o.m.rotation.y += dt * 1.4; if (Math.random() < dt * 6) GL.emit({ x: o.m.position.x, y: o.m.position.y, z: o.m.position.z, vy: rnd(-1, 1), size: rnd(.5, 1), life: rnd(.5, 1), c: pick(MOTE) }); }
+      for (let i = 0; i < n(3.4); i++) { const a = rnd(0, 6.28), r = rnd(0, 1) < .6 ? rnd(17, 19.5) : rnd(2, 17); GL.emit({ x: boss.x + Math.cos(a) * r, y: g + .3, z: boss.z + Math.sin(a) * r, vx: rnd(-.4, .4), vy: rnd(2.5, 7), vz: rnd(-.4, .4), size: rnd(.6, 1.6), grow: -.3, life: rnd(.8, 1.8), c: pick(MOTE) }); }
+      for (let i = 0; i < n(1.2); i++) GL.emit({ x: x + rnd(-4, 4), y: bp.y + rnd(2, 12), z: z + rnd(-4, 4), vx: rnd(-1, 1), vy: rnd(.5, 2), vz: rnd(-1, 1), size: rnd(.4, .9), life: rnd(1, 2), c: C('#ffffff') });
+      for (let i = 0; i < n(.5); i++) { const a = rnd(0, 6.28), r = rnd(6, 26); SM.emit({ x: boss.x + Math.cos(a) * r, y: g + rnd(.5, 2), z: boss.z + Math.sin(a) * r, cx: boss.x, cz: boss.z, orbit: .3, size: rnd(9, 15), grow: .6, a: .22, life: rnd(3, 4.5), c: C('#3a2a5a') }); }
+      boltT -= dt; if (boltT <= 0) { boltT = rnd(1.4, 2.6); const a = rnd(0, 6.28), sx = boss.x + Math.cos(a) * 19, sz = boss.z + Math.sin(a) * 19; if (glow) glow.pillar(sx, sz, '#7dffa0', 24, 1.4); for (let k = 0; k < 12; k++) GL.emit({ x: sx, y: g + 1, z: sz, vx: rnd(-3, 3), vy: rnd(4, 12), vz: rnd(-3, 3), g: 6, size: rnd(.5, 1.1), life: rnd(.6, 1.2), c: pick(MOTE) }); }
     } else if (theme === 'frost') {
       for (const o of orb) { o.m.position.set(boss.x + Math.cos(o.a) * o.r, g + o.h * .42, boss.z + Math.sin(o.a) * o.r); o.m.rotation.set(o.tilt, o.a, o.tilt * .6); }
       for (let i = 0; i < n(3.2); i++) { const a = rnd(0, 6.28), r = rnd(3, 20), h = rnd(0, 22); GL.emit({ x: boss.x + Math.cos(a) * r, y: g + h, z: boss.z + Math.sin(a) * r, cx: boss.x, cz: boss.z, orbit: 2.2 - r * .05, vy: rnd(-.5, 1.5), size: rnd(.4, 1), life: rnd(1.2, 2.2), c: pick(MOTE) }); }
@@ -153,6 +168,10 @@ export function createBossFx(THREE, { scene, heightAt, glow, theme, mobile }) {
     } else if (k === 'sea') {   /* tidal wave: a wall of water rings out, foam and spray behind */
       for (let w = 0; w < 3; w++) setTimeout(() => { ring(x, z, '#c8fbff', 17 + w * 2, 90, 4); for (let i = 0; i < 40; i++) { const a = rnd(0, 6.28), r = rnd(2, 6); SM.emit({ x: x + Math.cos(a) * r, y: gy(x, z) + 1, z: z + Math.sin(a) * r, vx: Math.cos(a) * rnd(14, 20), vy: rnd(4, 9), vz: Math.sin(a) * rnd(14, 20), g: 14, drag: 1, size: rnd(4, 8), grow: .6, a: .45, life: rnd(.9, 1.3), c: C('#e8fbff') }); } }, w * 180);
       if (glow) glow.flash(x, z, '#3ad0e8', 40, 1, 1.6);
+    } else if (k === 'rune') {   /* the circle flares: a white shock ring, green fire rings out, and six beams of light rise from the circle's stars */
+      ring(x, z, '#ffffff', 17, 90, 2); setTimeout(() => ring(x, z, '#7dffa0', 15, 80, 6), 120);
+      for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 - Math.PI / 2, sx = x + Math.cos(a) * 9.5, sz = z + Math.sin(a) * 9.5; setTimeout(() => { bolt(V(sx, gy(sx, sz), sz), V(sx, gy(sx, sz) + 30, sz), '#b8ffd0', .4, .4, .3); if (glow) glow.pillar(sx, sz, '#7dffa0', 22, 1); for (let k = 0; k < 16; k++) GL.emit({ x: sx, y: gy(sx, sz) + 1, z: sz, vx: rnd(-4, 4), vy: rnd(6, 16), vz: rnd(-4, 4), g: 8, size: rnd(.6, 1.4), life: rnd(.6, 1.2), c: pick(MOTE) }); }, i * 60); }
+      if (glow) glow.flash(x, z, '#4aff7a', 42, 1.1, 1.8);
     } else if (k === 'titan') {   /* ground slam: shockwave, dust and a ring of rock spikes bursting up */
       ring(x, z, '#ffb36a', 15, 70, 3); for (let i = 0; i < 40; i++) { const a = rnd(0, 6.28), r = rnd(2, 8); SM.emit({ x: x + Math.cos(a) * r, y: gy(x, z) + 1, z: z + Math.sin(a) * r, vx: Math.cos(a) * rnd(10, 16), vy: rnd(1, 4), vz: Math.sin(a) * rnd(10, 16), drag: 1.5, size: rnd(6, 12), grow: 1, a: .45, life: rnd(1.4, 2.2), c: C('#b8a890') }); }
       const mat = new THREE.MeshStandardMaterial({ color: '#7c7468', roughness: .95, flatShading: true, emissive: '#ff4a10', emissiveIntensity: .35 });

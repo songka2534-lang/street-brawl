@@ -16,7 +16,7 @@ import { kayReady, makeKayHero, kayWeapon } from './kayhero.js?v=24';
 import { KU, kuReady, makeKayUnit } from './kayunit.js?v=25';
 import { makeHawk, animateHawk } from './hawk.js?v=22';
 import { decorate, tickSmoke, BUILDING_FIT } from './decor.js?v=22';
-import { MINES, BASES, RACES, CAMPS, TOWERS, BOSS, MAP_TYPE, heightAt } from './layout.js?v=27';
+import { MINES, BASES, RACES, CAMPS, TOWERS, BOSS, MAP_TYPE, heightAt } from './layout.js?v=28';
 /* Dec 2026: every map has its own boss — the storm dragon of the forest, a sea leviathan on the islands, a stone titan in the canyon,
    a fire dragon on the volcano and a frost dragon in the snow. bossfx.js draws their auras; here they get their look and special attack. */
 export const BOSS_THEMES = {
@@ -24,6 +24,7 @@ export const BOSS_THEMES = {
   islands: { k: 'sea', name: 'ราชันทะเลลึก', creature: 'apato', csize: 30, hover: 0, tint: '#2fb8c8', atk: 'nova', radius: 17, dmg: 65, cd: 8, desc: 'อสรพิษยักษ์จากทะเลลึก ซัดคลื่นยักษ์รอบตัว' },
   canyon: { k: 'titan', name: 'ไททันศิลา', creature: null, atk: 'nova', radius: 15, dmg: 85, cd: 9, hp: 5600, desc: 'ยักษ์หินโบราณ กระแทกพื้นจนแผ่นดินแยก' },
   volcano: { k: 'fire', name: 'มังกรเพลิงลาวา', tint: '#ff4a1a', atk: 'line', meteors: 4, desc: 'มังกรไฟจากปากปล่อง พ่นเพลิงและเรียกฝนอุกกาบาต' },
+  demon: { k: 'rune', name: 'โกเลมปีศาจ', creature: null, atk: 'nova', radius: 17, dmg: 85, cd: 8, hp: 6000, desc: 'ยักษ์หินรูปคนแห่งป่าปีศาจ เรืองแสงเขียว ยืนบนวงเวทสีขาว ปลดพลังวงเวทใส่ทุกคนรอบตัว' },
   snow: { k: 'frost', name: 'มังกรน้ำแข็งนิรันดร์', tint: '#8fe0ff', atk: 'line', slow: 3, desc: 'มังกรแห่งพายุหิมะ ลมหายใจเยือกแข็งทำให้ช้าลง' }
 };
 export const BOSS_THEME = BOSS_THEMES[MAP_TYPE] || BOSS_THEMES.classic;
@@ -124,7 +125,7 @@ export function createGame(THREE, { scene, grid, world, fow, toast, shadows = tr
     else if (def.creature) { const c = makeCreature(THREE, def.creature, { size: def.csize || 3, by: def.cby || (def.flying ? 'len' : 'h'), lift: def.hover || 0, ghostly: !!def.ghost, tint: def.tint || def.ghost || null, inject: fow.inject }); if (def.hover) c.play('fly'); u.mesh = c.root; u.cre = c; if (def.flying) u.bank = 0; }
     else if (def.flying) { u.mesh = makeHawk(THREE, m => fow.patch(m)); u.mesh.scale.setScalar(kind === 'gryphon' ? 2.3 : .95); u.bank = 0; }
     else if (def.siege) { u.mesh = makeCatapult(THREE, m => fow.patch(m), pl.hex); u.mesh.scale.setScalar(1.15); }
-    else if (kind === 'golem' && !def.creature) { u.mesh = makeGolem(THREE, m => fow.patch(m)); u.mesh.scale.setScalar(def.bossK === 'titan' ? 2.3 : 1.25); if (def.bossK === 'titan') u.mesh.traverse(o => { if (o.material && o.material.emissive && o.material.emissive.getHex() !== 0) { o.material.color.set('#ffb36a'); o.material.emissive.set('#ff5a10'); o.material.emissiveIntensity = 2.4; } }); }
+    else if (kind === 'golem' && !def.creature) { u.mesh = makeGolem(THREE, m => fow.patch(m)); u.mesh.scale.setScalar(def.bossK === 'titan' || def.bossK === 'rune' ? 2.3 : 1.25); if (def.bossK === 'titan' || def.bossK === 'rune') { const G = def.bossK === 'rune', seen = new Set(); u.mesh.traverse(o => { if (!o.material || seen.has(o.material)) return; seen.add(o.material); if (o.material && o.material.emissive && o.material.emissive.getHex() !== 0) { o.material.color.set(G ? '#b8ffc8' : '#ffb36a'); o.material.emissive.set(G ? '#20ff60' : '#ff5a10'); o.material.emissiveIntensity = G ? 3 : 2.4; } else if (G && o.material && o.material.color) { o.material.color.lerp(new THREE.Color('#585a6e'), .6); if (o.material.emissive) { o.material.emissive.set('#1aff5a'); o.material.emissiveIntensity = .06; } } }); } }
     else {
       const p = makePerson(THREE, def.role, { team: pl.hex, inject: fow.inject, shadows, height: def.height || 5.6 });
       u.mesh = p.root; u.rig = p; u.tool = p.tool; u.nug = p.gold; u.log = p.log;

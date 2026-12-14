@@ -1,9 +1,9 @@
 /* Asni Wars — step 2 round 1: economy. RTS camera, minimap, fog of war, day/night, selection, orders, building. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, cliffMask, forestDensity, clamp, lerp, smooth, SIZE, HALF, WORLD, WHALF, MAP_KEY, MAP_TYPE } from './layout.js?v=27';
+import { BASES, RACES, PLAYER_RACE, heightAt, waterMask, cliffMask, forestDensity, clamp, lerp, smooth, SIZE, HALF, WORLD, WHALF, MAP_KEY, MAP_TYPE } from './layout.js?v=28';
 import { createFow } from './fow.js?v=22';
-import { buildWorld } from './world.js?v=31';
+import { buildWorld } from './world.js?v=33';
 import { createGrid } from './grid.js?v=28';
 import { loadAssets, ghost as makeGhost } from './assets.js?v=22';
 import { loadPeople } from './people.js?v=22';
@@ -11,7 +11,7 @@ import { loadKay, makeKayHero, kayReady } from './kayhero.js?v=24';
 import { KU, makeKayUnit, kuReady } from './kayunit.js?v=25';
 import { wallMesh } from './walls.js?v=1';
 import { createSfx } from '../moba/sfx.js?v=1210d';
-import { createGame } from './game.js?v=45';
+import { createGame } from './game.js?v=48';
 import { createAudio } from './audio.js?v=25';
 const audio = createAudio();
 addEventListener('pointerdown', () => audio.unlock(), { capture: true }); addEventListener('keydown', () => audio.unlock(), { capture: true });
@@ -23,10 +23,10 @@ import { loadCreatures } from './creatures.js?v=24';
 import { commands, renderCommands, renderInfo, setIconSource } from './hud.js?v=35';
 import { createIcons } from './icons.js?v=32';
 import { createWeather } from './weather.js?v=2';
-import { createBossFx } from './bossfx.js?v=2';
-import { createAtmos, PHASE_NAME, SEASONS, SEASON_KEYS } from './atmos.js?v=27';
+import { createBossFx } from './bossfx.js?v=4';
+import { createAtmos, PHASE_NAME, SEASONS, SEASON_KEYS } from './atmos.js?v=29';
 import { createSparkle } from './sparkle.js?v=2';
-import { createGlow } from './glowfx.js?v=5';
+import { createGlow } from './glowfx.js?v=7';
 import { createBot } from './bot.js?v=31';
 import { makePortrait } from './portrait.js?v=23';
 
@@ -841,11 +841,11 @@ const atmos = createAtmos(THREE, { scene, renderer, world, fow, game, mobile, HA
 atmos.onGroundRepaint = () => paintMinimapBg();
 const sparkle = createSparkle(THREE, { scene, fow, game, camera, renderer, heightAt, waterMask, forestDensity, HALF, mobile });
 window.__sparkle = sparkle;
-const glow = createGlow(THREE, { scene, world, game, fow, camera, renderer, heightAt, waterMask, forestDensity, HALF, mobile });
-const bossFx = createBossFx(THREE, { scene, heightAt, glow, mobile, theme: { classic: 'storm', islands: 'sea', canyon: 'titan', volcano: 'fire', snow: 'frost' }[MAP_TYPE] });
+const glow = createGlow(THREE, { scene, world, game, fow, camera, renderer, heightAt, waterMask, forestDensity, HALF, mobile, MAP_TYPE });
+const bossFx = createBossFx(THREE, { scene, heightAt, glow, mobile, theme: { classic: 'storm', islands: 'sea', canyon: 'titan', volcano: 'fire', snow: 'frost', demon: 'rune' }[MAP_TYPE] });
 game.onFx = (t, x, z, o) => { glow.onFx(t, x, z, o); bossFx.onFx(t, x, z, o); }; window.__glow = glow; window.__bossFx = bossFx;
 window.__atmos = { atmos, clock }; window.__world = world;   // test hooks
-const seasonMode = MAP_TYPE === 'snow' ? 'winter' : MAP_TYPE === 'volcano' ? 'desert' : SEASON_KEYS.includes(choiceSeason) ? choiceSeason : 'auto', seasonStart = Math.floor(Math.random() * SEASON_KEYS.length);
+const seasonMode = MAP_TYPE === 'demon' ? 'demon' : MAP_TYPE === 'snow' ? 'winter' : MAP_TYPE === 'volcano' ? 'desert' : SEASON_KEYS.includes(choiceSeason) ? choiceSeason : 'auto', seasonStart = Math.floor(Math.random() * SEASON_KEYS.length);
 atmos.setSeason(seasonMode === 'auto' ? SEASON_KEYS[seasonStart] : seasonMode, true);
 const C1 = new THREE.Color(), SUN = new THREE.Vector3();
 const COL = { daySky: new THREE.Color('#9fc8e8'), nightSky: new THREE.Color('#0c1528'), sunDay: new THREE.Color('#fff1d6'), sunWarm: new THREE.Color('#ffb070'), moon: new THREE.Color('#8fa8ff'), hemiDay: new THREE.Color('#bfe3ff'), hemiNight: new THREE.Color('#2a3c6e'), gDay: new THREE.Color('#5b6b3a'), gNight: new THREE.Color('#141824') };
@@ -862,7 +862,7 @@ function updateLight(dt) {
   const LT = atmos.update(dt, TT, h, { sun, hemi, fog: scene.fog, camera, camTarget: cam, camDist: cam.dist });
   /* rain turned off at the user's request (Dec 2026) — weather.js stays for later, but is never run */
   sparkle.update(dt, TT, LT);
-  glow.update(dt, LT, clock.h, cam); bossFx.update(dt, game.units);
+  glow.update(dt, LT, MAP_TYPE === 'demon' ? 21.5 : clock.h, cam);   /* the demon forest is always in its glowing twilight */ bossFx.update(dt, game.units);
   const hh = Math.floor(h), mmn = Math.floor((h - hh) * 60);
   const txt = `ฤดู${SEASONS[atmos.season].name} · ${PHASE_NAME(h)}${weather.raining ? ' · ฝนตก' : ''} ${String(hh).padStart(2, '0')}:${String(mmn).padStart(2, '0')}`;
   if (txt !== updateLight.last) { $('#clockTxt').textContent = txt; updateLight.last = txt; }
@@ -903,7 +903,8 @@ function frame(now) {
   if (mouse.in && !touchUI && !drag && !mmDrag && document.hasFocus() && !$('#help').open) { const E = 10; if (mouse.x < E) px--; if (mouse.x > innerWidth - E) px++; if (mouse.y < E) pz--; if (mouse.y > innerHeight - E) pz++; }
   if (px || pz) { const sp = cam.dist * 1.25 * dt; cam.x += px * sp; cam.z += pz * sp; }
   cam.dist += (cam.want - cam.dist) * Math.min(1, dt * 10);
-  scene.fog.near = cam.dist * 1.8; scene.fog.far = cam.dist * 3.6 + 200;
+  if (MAP_TYPE === 'demon') { scene.fog.near = cam.dist * 1.15; scene.fog.far = cam.dist * 2.7 + 150; }   /* thick forest haze for depth */
+  else { scene.fog.near = cam.dist * 1.8; scene.fog.far = cam.dist * 3.6 + 200; }
   placeCamera();
   if ((px || pz) && mode && mode.act === 'place' && !touchUI) updateGhost(mouse.x, mouse.y);
 

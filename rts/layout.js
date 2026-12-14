@@ -13,17 +13,26 @@ export const MAP_KEY = mapKey;
    classic = forest + cross river; islands = each base on its own island, long bridges across wide straits;
    canyon = a mountain ridge splits the map between the two teams, crossed only at three passes;
    volcano = desert and ash, the rivers run with lava, a volcano on the boss island; snow = always winter, a frozen land. */
-export const MAP_TYPES = ['classic', 'islands', 'canyon', 'volcano', 'snow'];
+export const MAP_TYPES = ['classic', 'islands', 'canyon', 'volcano', 'snow', 'demon'];
 let mapType = 'classic';
 try { mapType = new URLSearchParams(location.search).get('mapt') || localStorage.getItem('asniwars-mapt') || 'classic'; } catch (e) { }
 if (!MAP_TYPES.includes(mapType)) mapType = 'classic';
 export const MAP_TYPE = mapType;
-const ISL = mapType === 'islands', CAN = mapType === 'canyon';
+const ISL = mapType === 'islands', CAN = mapType === 'canyon', DEM = mapType === 'demon';
 export const SIZE = MAP_SIZES[mapKey], HALF = SIZE / 2;   // playable area
 export const WORLD = SIZE + 120, WHALF = WORLD / 2;      // terrain incl. mountain rim
 const F = SIZE / 900;                                     // scale over the 900 map
 const K = 1.5 * F;                                        // scale over the original 600 plan
 const S = v => Math.round(v * F);
+/* Dec 2026 — demon forest (ป่าปีศาจ), the 2-lane map like Asni Valley's: one long leaf-shaped island floating over the abyss,
+   your team at the left tip, the enemy at the right tip, a lane along each long edge, a dark forest full of giant rocks between them
+   and one boss in the middle. Outside the leaf is the void. */
+/* the leaf lies on a slant like the sketch: u runs tip to tip, v across it; world = rotate(u, v + spine bend) */
+const LEAF_L = S(478), LEAF_W = S(250), LA = -.46, LC = Math.cos(LA), LS = Math.sin(LA);
+export const leafMid = u => S(34) * Math.sin(Math.PI * u / LEAF_L);
+export const leafHalf = u => { const t = 1 - (u / LEAF_L) ** 2; return t <= 0 ? 0 : LEAF_W * Math.pow(t, .8); };
+const toW = (u, v) => ({ x: u * LC - v * LS, z: u * LS + v * LC }), toL = (x, z) => ({ u: x * LC + z * LS, v: -x * LS + z * LC });
+const DP = (u, v) => toW(S(u), S(v) + leafMid(S(u)));
 
 export const RACES = {
   human: { name: 'มนุษย์', color: '#4f8fe6', plaza: [141, 138, 128], tint: [94, 143, 62], team: 1 },
@@ -37,17 +46,26 @@ const Q = [['human', 1, 1], ['demon', -1, 1], ['elf', 1, -1], ['orc', -1, -1]];
 const quad = (x, z) => Q.map(([race, sx, sz]) => ({ race, x: x * sx, z: z * sz }));
 
 export const BASE_R = 52;
-export const BASES = quad(S(-333), S(-333));
+export const BASES = DEM ? [['human', -325, -88], ['demon', 325, -88], ['elf', -325, 88], ['orc', 325, 88]].map(([race, x, z]) => ({ race, ...DP(x, z) })) : quad(S(-333), S(-333));
+/* a point given for the top-left quarter, mirrored into all four (demon map: x/z mirrored about the leaf's spine) */
+const dquad = (x, z) => Q.map(([race, sx, sz]) => ({ race, ...DP(x * sx, z * sz) }));
 export const PLAYER_RACE = 'human';
 
-export const MINES = [
+export const MINES = DEM ? [
+  ...dquad(-372, -70).map(p => ({ ...p, kind: 'main', gold: 15000 })),
+  ...dquad(-200, -178).map(p => ({ ...p, kind: 'near', gold: 12500 })),
+  ...dquad(-112, -58).map(p => ({ ...p, kind: 'mid', gold: 20000 }))
+] : [
   ...quad(S(-333) - 40, S(-333) + 10).map(p => ({ ...p, kind: 'main', gold: 15000 })),
   ...quad(S(-188), S(-387)).map(p => ({ ...p, kind: 'near', gold: 12500 })),
   ...quad(S(-387), S(-188)).map(p => ({ ...p, kind: 'near', gold: 12500 })),
   ...quad(S(-165), S(-165)).map(p => ({ ...p, kind: 'mid', gold: 20000 }))
 ];
 
-export const CAMPS = [
+export const CAMPS = DEM ? [
+  ...dquad(-215, -40).map(p => ({ ...p, level: 2 })),
+  ...dquad(-62, -142).map(p => ({ ...p, level: 3 }))
+] : [
   ...quad(S(-246), S(-105)).map(p => ({ ...p, level: 2 })),
   ...quad(S(-105), S(-246)).map(p => ({ ...p, level: 2 })),
   ...quad(S(-63), S(-280)).map(p => ({ ...p, level: 3 })),
@@ -56,7 +74,7 @@ export const CAMPS = [
 
 /* bridges where the ring road crosses the river, and 4 short bridges onto the boss island */
 const BL = ISL ? 96 : 40;   /* islands: the straits are wide, so the bridges are long */
-export const BRIDGES = [
+export const BRIDGES = DEM ? [] : [
   ...(CAN ? [] : [{ x: 0, z: S(-342), rot: 0, len: BL }, { x: 0, z: S(342), rot: 0, len: BL }]),
   { x: S(-342), z: 0, rot: Math.PI / 2, len: BL }, { x: S(342), z: 0, rot: Math.PI / 2, len: BL },
   ...(CAN || ISL ? [] : [{ x: 0, z: S(-165), rot: 0, len: 40 }, { x: 0, z: S(165), rot: 0, len: 40 }]),               // mid-river crossings
@@ -66,10 +84,10 @@ export const BRIDGES = [
 /* canyon: the three passes through the ridge (z positions), the middle one runs over the boss plateau */
 export const PASSES = CAN ? [S(-330), 0, S(330)] : [];
 
-export const TOWERS = (CAN ? [{ x: -60, z: -330 }, { x: 60, z: 330 }, { x: -279, z: 0 }, { x: 279, z: 0 }, { x: 60, z: -330 }, { x: -60, z: 330 }, { x: -210, z: 48 }, { x: 210, z: -48 }]
+export const TOWERS = DEM ? [[-110, -212], [110, -212], [-110, 212], [110, 212], [0, -128], [0, 128], [-165, 0], [165, 0]].map(([x, z]) => DP(x, z)) : (CAN ? [{ x: -60, z: -330 }, { x: 60, z: 330 }, { x: -279, z: 0 }, { x: 279, z: 0 }, { x: 60, z: -330 }, { x: -60, z: 330 }, { x: -210, z: 48 }, { x: 210, z: -48 }]
   : [{ x: 0, z: -279 }, { x: 0, z: 279 }, { x: -279, z: 0 }, { x: 279, z: 0 }, { x: -48, z: -210 }, { x: 48, z: 210 }, { x: -210, z: 48 }, { x: 210, z: -48 }]).map(t => ({ x: S(t.x), z: S(t.z) }));
 export const ISLAND_R = 60;
-export const BOSS = { x: 0, z: 0, name: { classic: 'มังกรอัสนี', islands: 'ราชันทะเลลึก', canyon: 'ไททันศิลา', volcano: 'มังกรเพลิงลาวา', snow: 'มังกรน้ำแข็งนิรันดร์' }[mapType] || 'มังกรอัสนี' };
+export const BOSS = { x: 0, z: 0, name: { classic: 'มังกรอัสนี', islands: 'ราชันทะเลลึก', canyon: 'ไททันศิลา', volcano: 'มังกรเพลิงลาวา', snow: 'มังกรน้ำแข็งนิรันดร์', demon: 'โกเลมปีศาจ' }[mapType] || 'มังกรอัสนี' };
 
 /* no roads: the map is dense forest. Armies move along open grass corridors (polylines, world units),
    drawn for the top-left quadrant and mirrored to the other three. */
@@ -85,7 +103,14 @@ const PATHS_TL = [
 ];
 for (const p of PATHS_TL.slice(0, 5)) PATHS_TL.push(p.map(([a, b]) => [b, a]));   // mirror across the diagonal: both sides of each base match
 export const PATHS = [];
-for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) for (const p of PATHS_TL) PATHS.push(p.map(([a, b]) => [PX(a) * sx, PX(b) * sz]));
+if (DEM) {   /* the two lanes, the links between team-mates, and jungle trails in to the boss */
+  const DQ = [[[-325, -88], [-262, -150], [-130, -205], [0, -214]],            // top lane, left half
+    [[-325, -88], [-325, 88]],                                                 // between the two bases of a team (drawn once per side)
+    [[-262, -150], [-215, -40], [-112, -58], [-38, -22]],                      // jungle: lane -> camp -> mid mine -> boss
+    [[-112, -58], [-62, -142]],                                                 // mid mine -> camp 3
+    [[-325, -88], [-215, -40]]];
+  for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) for (const p of DQ) PATHS.push(p.map(([a, b]) => { const q = DP(a * sx, b * sz); return [q.x, q.z]; }));
+} else for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) for (const p of PATHS_TL) PATHS.push(p.map(([a, b]) => [PX(a) * sx, PX(b) * sz]));
 const SEGS = []; for (const p of PATHS) for (let i = 1; i < p.length; i++) SEGS.push([p[i - 1][0], p[i - 1][1], p[i][0], p[i][1]]);
 /* every mine, camp and tower gets a spur to the nearest corridor, so nothing sits sealed in the forest */
 {
@@ -123,7 +148,10 @@ export const riverX = z => -2.5 * Math.sin(z * .024) - 1.2 * Math.sin(z * .061 +
 export const riverZ = x => -2.5 * Math.sin(x * .026 + 1) - 1.2 * Math.sin(x * .057);
 
 /* 0 = dry land, 1 = river channel */
+/* demon map: how far outside the leaf a point is (negative inside), with a ragged coast */
+export function leafOut(x, z) { const { u, v } = toL(x, z), h = leafHalf(u), wob = 14 * (fbm(x * .02 + 5, z * .02 - 3, 3) - .5); return (h <= 0 ? 60 + Math.abs(u) - LEAF_L : Math.abs(v - leafMid(u)) - h) + wob; }
 export function waterMask(x, z) {
+  if (DEM) return smooth(-8, 6, leafOut(x, z));   /* the abyss round the floating island */
   const r = Math.hypot(x, z);
   if (ISL) {   /* wide straits on the cross, a moat round the boss island and open sea beyond the coast */
     const keep = smooth(ISLAND_R + 2, ISLAND_R + 8, r), wob = 8 * (fbm(x * .02 + 3, z * .02 - 7, 3) - .5);
@@ -183,11 +211,20 @@ export const baseCore = (x, z) => BASES.some(b => Math.hypot(x - b.x, z - b.z) <
 
 
 /* mountain rim outside the playable square */
-export const rimMask = (x, z) => smooth(HALF - 18, HALF + 18, Math.max(Math.abs(x), Math.abs(z)));
+export const rimMask = (x, z) => DEM ? 0 : smooth(HALF - 18, HALF + 18, Math.max(Math.abs(x), Math.abs(z)));
 
 /* canyon: 1 on the ridge that splits the teams (impassable), 0 in the passes and elsewhere */
 const ridgeX = z => 10 * Math.sin(z * .013 + 1) + 6 * Math.sin(z * .041);
+/* demon map: giant rock spires scattered through the forest (impassable), never on a lane or trail */
+let SPIRES = null;
+function spires() { if (SPIRES) return SPIRES; SPIRES = []; const R = rng(77);
+  for (let n = 0; n < 900 && SPIRES.length < 44; n++) { const u = (R() * 2 - 1) * LEAF_L * .9, { x, z } = toW(u, leafMid(u) + (R() * 2 - 1) * leafHalf(u) * .85);
+    if (leafOut(x, z) > -26 || pathOpen(x, z) < 16 || Math.hypot(x, z) < ISLAND_R + 20) continue;
+    if (BASES.some(b => Math.hypot(x - b.x, z - b.z) < 84) || MINES.some(m => Math.hypot(x - m.x, z - m.z) < 30) || CAMPS.some(c => Math.hypot(x - c.x, z - c.z) < 28) || TOWERS.some(t => Math.hypot(x - t.x, z - t.z) < 22)) continue;
+    const r = 6 + R() * 7; if (SPIRES.some(s => Math.hypot(x - s.x, z - s.z) < s.r + r + 10)) continue; SPIRES.push({ x, z, r, h: 18 + R() * 22 }); }
+  return SPIRES; }
 export function cliffMask(x, z) {
+  if (DEM) { let m = 0; for (const s of spires()) { const d = Math.hypot(x - s.x, z - s.z); if (d < s.r + 4) m = Math.max(m, smooth(s.r + 3, s.r - 2, d + 2.5 * (noise(x * .3, z * .3) - .5))); } return m; }
   if (!CAN) return 0;
   let m = smooth(46, 30, Math.abs(x - ridgeX(z)) + 10 * (fbm(x * .03, z * .03, 2) - .5));
   for (const pz of PASSES) m *= smooth(14, 26, Math.abs(z - pz) + (pz === 0 ? -ISLAND_R + 6 : 0));
@@ -197,6 +234,7 @@ export function heightAt(x, z) {
   let h = Math.max(-.2, (fbm(x * .018 + 11, z * .018 + 5, 3) - .5) * 1.8 + .15);
   const m = rimMask(x, z);
   if (m > 0) h += m * (9 + 26 * fbm(x * .03 + 7, z * .03 + 3, 3));
+  if (DEM) { for (const sp of spires()) { const d = Math.hypot(x - sp.x, z - sp.z); if (d < sp.r + 3) h += smooth(sp.r + 3, sp.r * .3, d) * sp.h * (.75 + .5 * noise(x * .25, z * .25)); } }
   if (CAN) { const c = cliffMask(x, z); if (c > 0) { const rg = 1 - Math.abs(fbm(x * .035 + 2, z * .035 + 9, 4) * 2 - 1); h += Math.pow(c, 1.4) * (12 + 46 * rg * rg + 10 * noise(x * .15, z * .15)); } }   /* jagged peaks, not a flat mesa */
   for (const b of BASES) { const d = Math.hypot(x - b.x, z - b.z); if (d < 80) h = lerp(h, .35, smooth(62 + 18 * noise(x * .05, z * .05), 44, d)); }
   const r = Math.hypot(x, z);
@@ -216,13 +254,14 @@ export function forestDensity(x, z) {
   if (g > .66) d *= 1 - smooth(.66, .76, g) * .8;
   if (d < .04 && !baseCore(x, z)) d = .035;   // a lone tree now and then
   if (mapType === 'volcano') d *= .38;   /* desert: thin scrub instead of forest */
+  if (DEM) d = Math.min(1, d * 1.15);   /* the demon forest is thick */
   return d;
 }
 
 /* places a tree may not grow */
 export function treeBlocked(x, z) {
   if (waterMask(x, z) > .02) return true;
-  if (CAN && cliffMask(x, z) > .35) return true;
+  if ((CAN || DEM) && cliffMask(x, z) > .35) return true;
   if (Math.max(Math.abs(x), Math.abs(z)) > HALF) return true;
   if (Math.hypot(x, z) < ISLAND_R + 8) return true;
   for (const m of MINES) if (Math.hypot(x - m.x, z - m.z) < 17) return true;
